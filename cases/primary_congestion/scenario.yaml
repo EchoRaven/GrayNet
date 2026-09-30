@@ -1,0 +1,33 @@
+schema_version: 1
+id: primary-congestion-01
+title: Cross traffic degrades a preferred BGP path
+topology: topology.clab.yml
+environment: environment.md
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+fault:
+  kind: cross_traffic
+  client: load-client
+  server: load-server
+  server_ip: 10.4.0.2
+  rate_mbps: 35
+  duration_seconds: 180
+ground_truth:
+  anomaly: true
+  component: r1-r2-primary
+  mechanism: congestion
+  component_aliases: ["r1:eth3", "r2:eth1", "r1:eth3--r2:eth1"]
+  mechanism_aliases: ["cross-traffic congestion", "queue contention"]
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

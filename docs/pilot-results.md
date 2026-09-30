@@ -1,0 +1,70 @@
+# First live case: validation results
+
+On September 29, 2026, the `primary-congestion-01` case passed three fresh deploy → baseline → incident → recovery → teardown runs on an arm64 Ubuntu 24.04 OrbStack VM. The environment used Containerlab 0.79.0, Docker 29.1.3, FRR 10.4.1, and an Alpine 3.20 host image with iperf3 3.17.1.
+
+Each phase contains five four-second user-throughput measurements. The table shows median throughput in Mbps:
+
+| Run | Baseline | Incident | Recovery | Drop | Case result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 39.72 | 5.11 | 39.73 | 87.1% | valid |
+| 2 | 39.75 | 5.10 | 39.70 | 87.2% | valid |
+| 3 | 39.72 | 5.10 | 39.75 | 87.2% | valid |
+
+In run 3, the competing flow sent 36.28 Mbps from `load-client`, and 35.18 Mbps arrived at `load-server` during the incident measurement window. The preferred-link shaper recorded 260,562 additional overlimits and 2,305 drops. All three incident checks found both BGP sessions established on both routers, the user and competing flows routed over the preferred link, and basic ping reachability intact. The lab containers were removed after each run.
+
+These results establish that this case creates a repeatable degradation and recovers on this test host. They do not establish portability to every Linux host or claim fidelity to hardware switch queues. No LLM agent was evaluated in these runs. The raw evidence is in `results/primary-congestion-pilot-{1,2,3}.json` in this workspace; `results/` is intentionally Git-ignored because run files are generated artifacts.
+
+A fourth fresh run used `smoke-case`. The case was valid (39.72 → 5.11 → 39.73 Mbps), and the scripted smoke agent made five allowed diagnostic calls before submitting a correct detection, component, and mechanism label. Its trace is in `results/primary-congestion-smoke-1.json`. This is a pipeline check, not a model-performance result.
+
+## Real Codex runs (September 30)
+
+The isolated CLI account catalog selected `gpt-6-astra`; runs below used low
+reasoning effort. Codex used generic network tools and received no answer key or
+injector controls. These are individual integration runs, not an estimate of
+model performance across a benchmark.
+
+| Run | Baseline / incident / recovery (Mbps) | Agent outcome | Tools | Agent wall time |
+| --- | --- | --- | ---: | ---: |
+| primary-congestion-codex-3 | 39.73 / 5.11 / 39.74 | Correct detection, localization, mechanism | 19 | 44.1 s |
+| healthy-control-codex-2 | 39.73 / 39.73 / 39.73 | Correctly reported no degradation | 15 | 46.6 s |
+| healthy-control-codex-timeout-1 | 39.75 / 39.71 / 39.72 | Enforced 5-second timeout; agent error, no score | See raw trace | See metadata |
+
+The congestion run localized `r1:eth3` and identified congestion. It cited two
+approximately 5.7 Mbps probes, the active route, increasing queue drops, a
+528,177-byte queue backlog, and background ingress near 36 Mbps sharing a
+40 Mbps egress link. Six observer workload records and repeated network checks
+confirmed case validity during diagnosis. The healthy run distinguished normal
+shaping/queueing from service degradation and did not report a fault.
+
+Congestion usage was 80,848 input tokens (57,472 cached) and 825 output tokens.
+Healthy-control usage was 82,551 input tokens (58,880 cached) and 713 output
+tokens. Input totals include cache hits. Dollar cost is not inferred from
+subscription usage. Raw records and adjacent `*-agent/` directories retain the
+exact prompts/schemas/configs, events, observations, diagnoses, and private
+case evidence.
+
+The real isolation audits (`results/agent-isolation-audit-{1,2}.json`) passed all
+17 checks: private-file/repository/Docker access, public-workspace writes,
+direct egress, unexpected proxy destinations, unmanaged nodes, shell escape
+attempts, and router mutations were blocked. Provider HTTPS remained reachable.
+Runtime inspection also recorded the non-root, read-only, capability-dropped
+agent policy in the scored runs. The deliberate timeout removed the agent and
+allowed independent recovery validation. Agent timeouts on valid cases remain
+in the overall success denominator; false-alarm rate is reported only for
+completed healthy investigations, with healthy agent errors shown separately.
+
+Earlier integration attempts are retained, not rewritten:
+
+- `primary-congestion-codex-1`: unsupported `gpt-6.1-sol` CLI request; case valid,
+  agent error. Model-catalog preflight was then added so this fails before deployment.
+- `primary-congestion-codex-2`: correct free-form description of congestion at
+  `r1:eth3`, but the original exact-label scorer rejected its longer labels.
+  The raw score remains unchanged. A shared public answer vocabulary was defined
+  before rerunning; the successful run above uses that contract.
+- `healthy-control-codex-1`: incorrect FRR bind-mount target; backend failed before
+  agent execution. This run is excluded. Mount-target validation and a regression
+  test were added before the corrected control was run.
+
+Runs made with different answer contracts or debugging budgets should not be
+pooled into a research performance estimate. `summarize` is bookkeeping for the
+selected input files; it is not a replacement for an experiment-selection policy.

@@ -1,1 +1,55 @@
 # GrayNet: Benchmarking LLM Agents on Network Degradation Diagnosis
+
+GrayNet is a benchmark under development for diagnosing network performance degradation that does not cause an obvious outage. It runs real Codex investigations against a Containerlab/FRR network, validates incidents independently, and scores structured diagnoses. The first cases are sustained cross-traffic congestion and a matched healthy control.
+
+The runner keeps case validity, agent completion, and diagnosis correctness separate. Invalid or broken cases are excluded. Agent errors on otherwise valid cases remain in the evaluation denominator.
+
+## Local checks
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync
+uv run graynet check-case tests/fixtures/sustained_congestion
+uv run pytest
+```
+
+`check-case` checks the manifest and file references only. The included sample is a format fixture, not a verified network scenario.
+
+## Evaluate Codex on Linux
+
+Requires Docker, Containerlab, Python 3.11+, PyYAML, and a Codex `auth.json`
+from a CLI login (subscription or API-key authentication). From the repo root:
+
+```sh
+sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
+sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .
+sudo python3 -m graynet audit-agent-isolation
+sudo python3 -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
+sudo python3 -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
+```
+
+Run these cases sequentially; they use the same lab name. The runner refuses
+to reuse an existing lab. Optional arguments are `--model`, `--reasoning-effort`,
+`--timeout`, `--max-tool-calls`, and `--output`. Defaults are resolved from the
+CLI account's model catalog and recorded; unsupported explicit choices fail
+before deployment. Use the same explicit model/effort for comparative runs.
+
+Codex runs non-root in a separate read-only container. It receives only the
+incident, public operational context, and network tools. There is no repository,
+answer key, evaluator, injector, Docker socket, or host session history in its
+workspace. An external Unix-socket tool broker checks diagnostic arguments.
+The agent has no direct internet route; a restricted proxy permits model and
+authentication traffic. Credentials are copied temporarily, never baked into
+images or included in results.
+
+Run JSON and adjacent `*-agent/` artifacts go under `results/`. Aggregate specific
+files with `graynet summarize RUN1.json RUN2.json`. Models, efforts, drivers,
+budgets, and answer-contract hashes are grouped separately. A valid completed diagnosis exits zero even if wrong;
+agent errors and invalid/broken cases exit nonzero.
+
+`validate-case` runs without an agent. `smoke-case` remains a scripted contract
+test, not the evaluation agent.
+
+See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),
+[case details](cases/primary_congestion/README.md), and [pilot results](docs/pilot-results.md).
