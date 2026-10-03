@@ -16,11 +16,12 @@ from graynet.containerlab import _command
 from graynet.scoring import Diagnosis
 from graynet.tools import MANAGED_INTERFACES, NetworkTools, ToolBroker, tool_definitions
 from graynet.trajectory import save_trajectory
+from graynet.integrity import MECHANISMS, audit_evidence
 
 COMPONENT_LABELS = [*MANAGED_INTERFACES, *[
     f"{node}:{interface}" for node, interfaces in MANAGED_INTERFACES.items() for interface in interfaces
 ]]
-MECHANISM_LABELS = ["congestion", "packet_loss", "delay", "endpoint_overload", "routing", "multiple", "unknown"]
+MECHANISM_LABELS = list(MECHANISMS)
 
 DIAGNOSIS_SCHEMA = {
     "type": "object",
@@ -31,7 +32,8 @@ DIAGNOSIS_SCHEMA = {
         "mechanism": {"type": ["string", "null"], "enum": [*MECHANISM_LABELS, None],
                       "description": "Choose a fault category; explain the detailed cause in explanation."},
         "explanation": {"type": "string"},
-        "evidence": {"type": "array", "items": {"type": "string"}},
+        "evidence": {"type": "array", "items": {"type": "string"},
+                     "description": "Cite unique observation_id values (obs-0001 etc.) from successful network tools, not inventory or invented observations."},
     },
     "required": ["detected", "component", "mechanism", "explanation", "evidence"],
     "additionalProperties": False,
@@ -258,6 +260,7 @@ class CodexDriver:
                 f"\n\nAnswer format: choose component from {json.dumps(self.tools.policy.components)} and mechanism from "
                 f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
                 "For a healthy network, detected must be false and both labels must be null."
+                " In evidence, cite observation_id values returned by the network tools. Explain how those observations support your conclusion in explanation."
             )
             (inputs / "prompt.txt").write_text(instruction, encoding="utf-8")
             (inputs / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
@@ -317,6 +320,9 @@ class CodexDriver:
                     raise CodexAgentError("Codex submitted without inspecting the network")
                 answer = parse_diagnosis(final, self.schema)
                 (self.artifacts / "diagnosis.json").write_text(json.dumps(asdict(answer), indent=2) + "\n", encoding="utf-8")
+                self.metadata["evidence_audit"] = audit_evidence(answer, broker.trace)
+                if not self.metadata["evidence_audit"]["passed"]:
+                    raise CodexAgentError("diagnosis cites missing, duplicate, or non-network observation IDs")
                 self.metadata["status"] = "completed"
                 return answer
             except BaseException:

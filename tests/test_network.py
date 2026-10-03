@@ -29,7 +29,7 @@ def test_backend_uses_renamed_lab_without_code_changes(tmp_path):
     topology["name"] = "renamed-lab"
     for node in ("r1", "r2"):
         topology["topology"]["nodes"][node]["binds"] = [
-            str(CASE.directory / bind.split(":")[0]) + ":" + ":".join(bind.split(":")[1:])
+            str(CASE.topology.parent / bind.split(":")[0]) + ":" + ":".join(bind.split(":")[1:])
             for bind in topology["topology"]["nodes"][node]["binds"]]
     path = tmp_path / "topology.yaml"
     path.write_text(yaml.safe_dump(topology))

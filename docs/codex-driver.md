@@ -69,6 +69,9 @@ Healthy answers use null labels. A submission without observed network evidence
 is an agent error.
 
 The scorer compares labels with the private reference and predeclared equivalences.
+The `evidence` field contains observation IDs from completed network tools.
+The driver verifies those IDs against the evaluator-owned broker trace. It does
+not use an LLM judge to establish whether the explanation is causally sufficient.
 It returns no score/validator feedback to the agent. Explanation/evidence is saved
 for inspection, not automatically graded for every causal claim. Wrong answers
 remain failures even if execution exits zero. Expired faults or failed observers

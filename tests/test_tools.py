@@ -77,6 +77,35 @@ def test_denied_calls_are_traced_and_do_not_execute():
     assert "time budget" in broker.trace[1]["error"]
 
 
+@pytest.mark.parametrize("node", ["r1", "load-client", "../../answer"])
+def test_resource_probe_is_not_a_private_file_or_controller_endpoint(node):
+    tools = make_tools()
+    tools.executor = lambda *args, **kwargs: pytest.fail("denied resource call reached Docker")
+    with pytest.raises(ValueError):
+        tools.call("resource_probe", {"node": node})
+
+
+def test_cpu_probe_reports_usage_without_processes_or_injector_names(monkeypatch):
+    from graynet.tools import cpu_statistics
+    values = iter(["usage_usec 100\nnr_throttled 0\nthrottled_usec 0\n",
+                   "usage_usec 50100\nnr_throttled 5\nthrottled_usec 20000\n", "10000 100000\n"])
+    monkeypatch.setattr("graynet.tools.time.sleep", lambda seconds: None)
+    times = iter([10.0, 10.5])
+    monkeypatch.setattr("graynet.tools.time.monotonic", lambda: next(times))
+    monkeypatch.setattr("graynet.tools._read_cgroup", lambda pid, name: next(values))
+    output = cpu_statistics(lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "1234", ""), "owned-endpoint")
+    assert output["allocation_utilization"] == 1
+    assert output["cpu_usage_cores"] == 0.1 and output["throttled_periods"] == 5
+    assert "sha256sum" not in json.dumps(output) and "/sys/" not in json.dumps(output)
+
+
+def test_every_successful_network_observation_has_a_traceable_id():
+    broker = ToolBroker(make_tools(), max_calls=2, timeout_seconds=10)
+    response = broker.dispatch(call_message("throughput_probe"))
+    output = json.loads(response["result"]["content"][0]["text"])
+    assert output["observation_id"] == broker.trace[0]["observation_id"] == "obs-0001"
+
+
 def test_broker_over_real_unix_socket():
     broker = ToolBroker(make_tools(), max_calls=5, timeout_seconds=10)
     # macOS AF_UNIX paths are limited to 104 bytes; pytest's default is longer.

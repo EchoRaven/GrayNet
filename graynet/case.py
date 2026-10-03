@@ -31,6 +31,10 @@ class ValidationSpec:
     max_baseline_cv: float
     recovery_tolerance: float
     min_affected_fraction: float
+    pattern: Literal["sustained", "bursty", "gradual"] = "sustained"
+    min_state_samples: int = 2
+    min_cycles: int = 2
+    min_trend_change: float = 0.15
 
 
 @dataclass(frozen=True)
@@ -110,8 +114,9 @@ def load_case(directory: Path | str) -> CaseDefinition:
     if topology_name.is_absolute():
         raise CaseFormatError("topology must be a path inside the case directory")
     topology = (case_dir / topology_name).resolve()
-    if not topology.is_relative_to(case_dir):
-        raise CaseFormatError("topology must be a path inside the case directory")
+    shared = Path(__file__).resolve().parents[1] / "environments"
+    if not topology.is_relative_to(case_dir) and not topology.is_relative_to(shared):
+        raise CaseFormatError("topology must be inside the case directory or repository environments/")
     if not topology.is_file():
         raise CaseFormatError(f"topology does not exist: {topology}")
     prompt = _text(prompt_path.read_text(encoding="utf-8"), "prompt.md")
@@ -154,6 +159,7 @@ def load_case(directory: Path | str) -> CaseDefinition:
         {
             "metric", "effect", "direction", "threshold", "min_samples",
             "max_baseline_cv", "recovery_tolerance", "min_affected_fraction",
+            "pattern", "min_state_samples", "min_cycles", "min_trend_change",
         },
         "validation",
     )
@@ -176,6 +182,21 @@ def load_case(directory: Path | str) -> CaseDefinition:
     affected = _number(validation.get("min_affected_fraction", 0.8), "validation.min_affected_fraction")
     if affected > 1:
         raise CaseFormatError("validation.min_affected_fraction cannot exceed 1")
+    pattern = validation.get("pattern", "sustained")
+    if pattern not in ("sustained", "bursty", "gradual"):
+        raise CaseFormatError("validation.pattern must be sustained, bursty, or gradual")
+    fault_pattern = fault.get("pattern", {})
+    if not isinstance(fault_pattern, dict) or fault_pattern.get("kind", "sustained") != pattern:
+        raise CaseFormatError("fault and validation time patterns must agree")
+    if not anomaly and pattern != "sustained":
+        raise CaseFormatError("healthy controls must use sustained validation")
+    counts = {}
+    for field in ("min_state_samples", "min_cycles"):
+        value = validation.get(field, 2)
+        if type(value) is not int or value < 2:
+            raise CaseFormatError(f"validation.{field} must be an integer of at least 2")
+        counts[field] = value
+    trend = _number(validation.get("min_trend_change", 0.15), "validation.min_trend_change", positive=True)
 
     return CaseDefinition(
         case_id=case_id,
@@ -195,6 +216,9 @@ def load_case(directory: Path | str) -> CaseDefinition:
             max_baseline_cv=max_cv,
             recovery_tolerance=tolerance,
             min_affected_fraction=affected,
+            pattern=pattern,
+            min_trend_change=trend,
+            **counts,
         ),
         environment=environment,
         network=network,

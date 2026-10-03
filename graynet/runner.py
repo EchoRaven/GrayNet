@@ -62,6 +62,7 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
     deployment_attempted = False
     injection_attempted = False
     recovered = False
+    validate = getattr(backend, "validate", lambda baseline, incident, recovery=None: validate_sustained_case(case.validation, baseline, incident, recovery))
 
     try:
         deployment_attempted = True
@@ -70,7 +71,7 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
         injection_attempted = True
         backend.inject(case)
         incident = tuple(backend.measure(case, "incident"))
-        active_report = validate_sustained_case(case.validation, baseline, incident)
+        active_report = validate(baseline, incident)
         if agent is not None and active_report.valid:
             start_window = getattr(backend, "start_agent_window", None)
             finish_window = getattr(backend, "finish_agent_window", None)
@@ -88,7 +89,7 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
         backend.recover(case)
         recovered = True
         recovery = tuple(backend.measure(case, "recovery"))
-        report = validate_sustained_case(case.validation, baseline, incident, recovery)
+        report = validate(baseline, incident, recovery)
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:

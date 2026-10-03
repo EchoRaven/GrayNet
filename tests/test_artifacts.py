@@ -39,6 +39,15 @@ def test_unique_run_ids_and_no_overwrites(tmp_path):
         RunArtifacts.create("test-case", "run-case", output=tmp_path / "old.json")
 
 
+def test_aggregation_rejects_changed_recorded_artifacts(tmp_path):
+    artifacts = RunArtifacts.create("test-case", "run-case", root=tmp_path)
+    artifacts.finish(record())
+    assert len(load_results([artifacts.directory])) == 1
+    write_json(artifacts.evaluator / "evidence.json", {"tampered": True})
+    with pytest.raises(ValueError, match="manifest"):
+        load_results([artifacts.directory])
+
+
 @pytest.mark.parametrize("error,status", [(RuntimeError("model unavailable"), "failed"), (KeyboardInterrupt(), "interrupted")])
 def test_failed_attempt_keeps_manifest_without_fabricated_result(tmp_path, error, status):
     artifacts = RunArtifacts.create("test-case", "run-case", root=tmp_path)

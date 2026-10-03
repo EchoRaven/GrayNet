@@ -12,7 +12,10 @@ The private manifest defines the workload, fault, answer key, and acceptance thr
 
 ## Run on Linux
 
-Requires Docker, Containerlab, Python 3.11+, and PyYAML. The tested environment is an arm64 Ubuntu 24.04 OrbStack VM with Containerlab 0.79.0, Docker 29.1.3, and FRR 10.4.1. From the repository root:
+Requires the Linux dependencies and locked Python environment in the root README.
+The tested environment is an arm64 Ubuntu 24.04 OrbStack VM with Containerlab
+0.79.0, Docker 29.1.3, and FRR 10.4.1. The shared topology and FRR configs are
+under `environments/two_path/`. From the repository root:
 
 ```sh
 sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts

@@ -283,6 +283,10 @@ def load_results(paths: Iterable[Path]) -> list[dict[str, Any]]:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 if manifest["status"] != "finished":
                     continue
+                for relative, expected in manifest.get("artifacts", {}).items():
+                    artifact = path.parent / relative
+                    if artifact.is_symlink() or not artifact.resolve().is_relative_to(path.parent.resolve()) or not artifact.is_file() or hashlib.sha256(artifact.read_bytes()).hexdigest() != expected["sha256"]:
+                        raise ValueError(f"artifact no longer matches its manifest: {artifact}")
                 identity = manifest.get("origin", {}).get("source_sha256") or str(path.resolve())
             else:
                 identity = hashlib.sha256(path.read_bytes()).hexdigest()

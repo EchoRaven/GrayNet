@@ -22,6 +22,7 @@ def patch_backend(monkeypatch):
         from graynet.tools import DEFAULT_POLICY
         from types import SimpleNamespace
         network = SimpleNamespace(policy=DEFAULT_POLICY)
+        environment_sha256 = "test-env"
 
         def __init__(self, case):
             pass

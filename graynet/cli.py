@@ -1,7 +1,7 @@
 """Host-side case execution and inspection of evaluator-owned run artifacts."""
 
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import os
 from pathlib import Path
@@ -15,6 +15,17 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check-case", help="validate a case manifest and its referenced files")
     check.add_argument("directory")
+    case_audit = commands.add_parser("audit-case", help="check scenario visibility and answer-contract integrity without deploying")
+    case_audit.add_argument("directory")
+    plan = commands.add_parser("plan-experiment", help="validate and print a reproducible case/agent/repetition plan without executing")
+    plan.add_argument("config", type=Path)
+    batch = commands.add_parser("run-experiment", help="run a frozen serial case/agent/repetition matrix")
+    batch.add_argument("config", type=Path)
+    batch.add_argument("--output", type=Path, required=True)
+    resume = commands.add_parser("resume-experiment", help="continue pending trials without replacing existing attempts")
+    resume.add_argument("directory", type=Path)
+    for batch_command in (batch, resume):
+        batch_command.add_argument("--auth-file", type=Path, default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json")
     summary = commands.add_parser("summarize", help="aggregate result files or run directories without dropping valid agent failures")
     summary.add_argument("runs", type=Path, nargs="+")
     imports = commands.add_parser("import-results", help="copy legacy JSON runs into structured directories, leaving originals unchanged")
@@ -34,6 +45,7 @@ def main() -> int:
     ):
         live = commands.add_parser(command, help=help_text)
         live.add_argument("directory")
+        live.add_argument("--fault-seed", type=int, help="override the packet-loss generator seed; only for link_loss cases")
         live.add_argument("--output", "--run-dir", dest="output", type=Path, help="new directory for this run (not a JSON filename)")
         if command == "run-case":
             live.add_argument("--agent", choices=["codex"], default="codex")
@@ -43,6 +55,22 @@ def main() -> int:
             live.add_argument("--max-tool-calls", type=int, default=64)
             live.add_argument("--auth-file", type=Path, default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json")
     args = parser.parse_args()
+    if args.command in ("plan-experiment", "run-experiment", "resume-experiment"):
+        from graynet.experiments import load_experiment, plan_experiment, run_experiment, resume_experiment
+        try:
+            if args.command == "resume-experiment":
+                report = resume_experiment(args.directory, auth_file=args.auth_file, progress=lambda text: print(text, flush=True))
+            else:
+                report = plan_experiment(load_experiment(args.config))
+                if args.command == "run-experiment":
+                    report = run_experiment(args.output, report, auth_file=args.auth_file, progress=lambda text: print(text, flush=True))
+        except (ValueError, OSError, KeyboardInterrupt) as exc:
+            parser.exit(130 if isinstance(exc, KeyboardInterrupt) else 1, f"experiment failed: {exc}\n")
+        print(json.dumps(report, indent=2))
+        if args.command == "plan-experiment":
+            return 0
+        counts = report["experiment"]
+        return 1 if counts["preflight_errors"] or counts["failed_case_trials"] else 0
     if args.command == "check-trajectory":
         from graynet.atif.validator import TrajectoryValidator
         validator = TrajectoryValidator()
@@ -93,20 +121,29 @@ def main() -> int:
         case = load_case(args.directory)
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
-    if args.command == "check-case":
+    if getattr(args, "fault_seed", None) is not None:
+        if case.fault["kind"] != "link_loss" or not 0 <= args.fault_seed < 2**32:
+            parser.exit(1, "--fault-seed requires link_loss and an unsigned 32-bit seed\n")
+        case = replace(case, fault={**case.fault, "seed": args.fault_seed})
+    if args.command in ("check-case", "audit-case"):
         if case.network:
-            from graynet.network import load_network
+            from graynet.containerlab import ContainerlabBackend
             try:
-                load_network(case)
+                backend = ContainerlabBackend(case)
             except (ValueError, OSError) as exc:
                 parser.exit(1, f"invalid network profile: {exc}\n")
+        elif args.command == "audit-case":
+            parser.exit(1, "audit-case requires a live environment profile\n")
+        if args.command == "audit-case":
+            print(json.dumps(backend.integrity, indent=2))
+            return 0
         print(f"case definition valid: {case.case_id}")
         return 0
 
     from graynet.containerlab import ContainerlabCongestionBackend
     from graynet.runner import run_case, validate_case
 
-    requested = {key: getattr(args, key) for key in ("agent", "model", "reasoning_effort", "timeout", "max_tool_calls") if hasattr(args, key)}
+    requested = {key: getattr(args, key) for key in ("agent", "model", "reasoning_effort", "timeout", "max_tool_calls", "fault_seed") if hasattr(args, key)}
     try:
         artifacts = RunArtifacts.create(case.case_id, args.command, output=args.output, requested=requested)
     except (ValueError, OSError) as exc:
@@ -141,9 +178,10 @@ def main() -> int:
             if not case.environment:
                 raise ValueError("a Codex case needs a public operational environment description")
             tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock,
-                                 policy=backend.network.policy)
+                                 policy=backend.network.policy, probe=getattr(backend, "probe_for_agent", None))
             driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
                 model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls)
+            driver.metadata["environment_sha256"] = backend.environment_sha256
             driver.preflight()
             backend.reserve_agent_window(args.timeout)
             artifacts.stage("evaluation")

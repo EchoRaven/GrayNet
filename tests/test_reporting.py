@@ -55,3 +55,23 @@ def test_historical_missing_reference_is_not_backfilled_or_scored():
     result = summarize([record(), incomplete])
     assert result["excluded"]["missing_reference"] == 1
     assert result["agents"][0]["valid_episodes"] == 1
+
+
+def test_environment_changes_are_not_pooled_and_small_samples_have_wide_intervals():
+    first, second = record(), record()
+    first["agent"]["environment_sha256"] = "first"
+    second["agent"]["environment_sha256"] = "second"
+    result = summarize([first, second])
+    assert len(result["agents"]) == 2
+    lo, hi = result["agents"][0]["success_rate_ci95"]
+    assert lo < 0.3 and hi > 0.99
+
+
+def test_per_case_metrics_and_failure_modes_include_timeouts():
+    first, timeout = record(), record(agent_status="error")
+    first["run"]["case_id"] = "loss"
+    timeout["run"]["case_id"] = "congestion"
+    timeout["agent"]["status"] = "timeout"
+    result = summarize([first, timeout])["agents"][0]
+    assert len(result["per_case"]) == 2 and result["failure_modes"] == {"timeout": 1}
+    assert result["measurements"]["duration_seconds"]["missing_episodes"] == 2

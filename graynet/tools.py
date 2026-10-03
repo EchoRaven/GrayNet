@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 import socketserver
 import threading
@@ -26,6 +27,61 @@ FRR_SHOW_COMMANDS = {
     "show ip route json", "show interface json",
 }
 DEFAULT_POLICY = DiagnosticPolicy(MANAGED_INTERFACES, frozenset({"r1", "r2"}), frozenset(PUBLIC_ADDRESSES), "user-client", "10.2.0.2")
+
+
+def queue_statistics(raw: str) -> str:
+    """Expose operational counters, never simulator names, handles or parameters.
+
+    This projection is identical in healthy and faulty runs. The privileged
+    evaluator keeps raw output separately for case validation.
+    """
+    rows = []
+    for block in re.split(r"(?=qdisc )", raw):
+        if not block.startswith("qdisc "):
+            continue
+        sent = re.search(r"Sent (\d+) bytes (\d+) pkt.*?dropped (\d+), overlimits (\d+)", block)
+        backlog = re.search(r"backlog (\d+)b (\d+)p", block)
+        if not sent:
+            raise ValueError("queue statistics unavailable")
+        rows.append({"sent_bytes": int(sent[1]), "sent_packets": int(sent[2]),
+                     "dropped": int(sent[3]), "overlimits": int(sent[4]),
+                     "backlog_bytes": int(backlog[1]) if backlog else 0,
+                     "backlog_packets": int(backlog[2]) if backlog else 0})
+    if not rows:
+        raise ValueError("queue statistics unavailable")
+    return json.dumps({"queues": rows})
+
+
+def cpu_statistics(executor: Callable[..., Any], container: str, *, sample_seconds: float = 1.0) -> dict[str, Any]:
+    pid = executor(["docker", "inspect", "--format", "{{.State.Pid}}", container], timeout=5).stdout.strip()
+    if not pid.isdigit() or int(pid) <= 0:
+        raise ValueError("endpoint resource namespace unavailable")
+    def read():
+        raw = _read_cgroup(pid, "cpu.stat")
+        values = {parts[0]: int(parts[1]) for line in raw.splitlines() if len(parts := line.split()) == 2}
+        if not {"usage_usec", "nr_throttled", "throttled_usec"} <= set(values):
+            raise ValueError("endpoint CPU telemetry unavailable")
+        return values
+    before = read()
+    started = time.monotonic()
+    time.sleep(sample_seconds)
+    after = read()
+    elapsed = time.monotonic() - started
+    quota = _read_cgroup(pid, "cpu.max").split()
+    if len(quota) != 2:
+        raise ValueError("endpoint CPU allocation unavailable")
+    cores = None if quota[0] == "max" else int(quota[0]) / int(quota[1])
+    used = (after["usage_usec"] - before["usage_usec"]) / elapsed / 1e6
+    return {"sample_seconds": elapsed, "cpu_usage_cores": used, "allocated_cores": cores,
+            "allocation_utilization": used / cores if cores else None,
+            "throttled_periods": after["nr_throttled"] - before["nr_throttled"],
+            "throttled_seconds": (after["throttled_usec"] - before["throttled_usec"]) / 1e6}
+
+
+def _read_cgroup(pid: str, name: str) -> str:
+    # Out-of-band read: a saturated endpoint must not starve the diagnostic
+    # process. Neither path nor PID is supplied by the evaluated agent.
+    return Path(f"/proc/{pid}/root/sys/fs/cgroup/{name}").read_text(encoding="utf-8")
 
 
 def validate_command(node: str, argv: list[str], policy: DiagnosticPolicy = DEFAULT_POLICY) -> None:
@@ -66,7 +122,8 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
                 "Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; "
                 "ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; "
                 "on either router, vtysh -c with show bgp ipv4 unicast summary json, "
-                "show bgp ipv4 unicast json, show ip route json, or show interface json."
+                "show bgp ipv4 unicast json, show ip route json, or show interface json. "
+                "Queue observations contain operational counters, not queue configuration."
             ),
             "inputSchema": {
                 "type": "object", "properties": {
@@ -79,11 +136,18 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
         {
             "name": "throughput_probe",
             "description": (
-                "Measure receiver-side TCP throughput on the operational service path for three seconds. "
+                "Measure receiver-side TCP throughput using the configured standard service workload. "
                 "The probe uses the standard service workload and is serialized with monitoring "
                 "so a second test flow does not create its own slowdown."
             ),
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {"readOnlyHint": True},
+        },
+        {
+            "name": "resource_probe",
+            "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+            "inputSchema": {"type": "object", "properties": {"node": {"type": "string", "enum": [node for node in policy.interfaces if node not in policy.routers]}},
+                            "required": ["node"], "additionalProperties": False},
             "annotations": {"readOnlyHint": True},
         },
     ]
@@ -94,12 +158,14 @@ class NetworkTools:
         self, inventory: str, *, lab_name: str, workload_lock: threading.Lock,
         executor: Callable[..., Any] = _command,
         policy: DiagnosticPolicy = DEFAULT_POLICY,
+        probe: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.inventory = inventory
         self.lab_name = lab_name
         self.workload_lock = workload_lock
         self.executor = executor
         self.policy = policy
+        self.probe = probe
 
     def call(self, name: str, arguments: dict[str, Any]) -> Any:
         if not isinstance(arguments, dict):
@@ -107,6 +173,8 @@ class NetworkTools:
         if name == "network_inventory" and not arguments:
             return {"context": self.inventory, "commands": tool_definitions(self.policy)[1]["description"]}
         if name == "throughput_probe" and not arguments:
+            if self.probe is not None:
+                return self.probe()
             with self.workload_lock:
                 result = self.executor([
                     "docker", "exec", f"clab-{self.lab_name}-{self.policy.client}",
@@ -124,7 +192,13 @@ class NetworkTools:
             result = self.executor([
                 "docker", "exec", f"clab-{self.lab_name}-{node}", *argv,
             ], timeout=12, check=False)
-            return {"stdout": result.stdout[:24000], "stderr": result.stderr[:2000], "exit_code": result.returncode}
+            output = queue_statistics(result.stdout) if argv[0] == "tc" and result.returncode == 0 else result.stdout
+            return {"stdout": output[:24000], "stderr": result.stderr[:2000], "exit_code": result.returncode}
+        if name == "resource_probe" and set(arguments) == {"node"}:
+            node = arguments["node"]
+            if not isinstance(node, str) or node not in self.policy.interfaces or node in self.policy.routers:
+                raise ValueError("resource observations are available only on managed endpoints")
+            return cpu_statistics(self.executor, f"clab-{self.lab_name}-{node}")
         raise ValueError("unknown tool or unexpected arguments")
 
 
@@ -175,7 +249,9 @@ class ToolBroker:
                     if self._calls >= self.max_calls:
                         raise RuntimeError("diagnostic tool budget exhausted")
                     self._calls += 1
+                    entry["observation_id"] = f"obs-{self._calls:04d}"
                     output = self.tools.call(params.get("name"), params.get("arguments", {}))
+                    output = {**output, "observation_id": entry["observation_id"]}
                 entry.update(status="completed", result=output)
                 result = {"content": [{"type": "text", "text": json.dumps(output)}], "isError": False}
             except Exception as exc:

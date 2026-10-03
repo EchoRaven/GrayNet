@@ -1,7 +1,54 @@
 """Aggregate only admitted cases; valid agent failures remain in the denominator."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+import math
+import statistics
 from typing import Any, Iterable
+
+
+def wilson_interval(successes: int, total: int) -> list[float] | None:
+    """95% binomial Wilson interval; repeated live trials are not deterministic."""
+    if not total:
+        return None
+    z = 1.959963984540054
+    proportion = successes / total
+    denominator = 1 + z * z / total
+    center = (proportion + z * z / (2 * total)) / denominator
+    margin = z * math.sqrt(proportion * (1 - proportion) / total + z * z / (4 * total * total)) / denominator
+    return [max(0.0, center - margin), min(1.0, center + margin)]
+
+
+def _correct(record: dict[str, Any]) -> bool:
+    if record["run"]["agent_status"] != "completed":
+        return False
+    score = record["run"].get("score") or {}
+    return score.get("detection_correct") is True and (not record["ground_truth"]["anomaly"] or score.get("localization_correct") is True and score.get("mechanism_correct") is True)
+
+
+def _measurements(episodes: list[dict[str, Any]], field: str) -> dict[str, Any]:
+    values = [episode.get("agent", {}).get(field) for episode in episodes]
+    known = [value for value in values if type(value) in (int, float) and math.isfinite(value) and value >= 0]
+    return {"observed_total": sum(known), "observed_mean": statistics.mean(known) if known else None,
+            "observed_median": statistics.median(known) if known else None,
+            "known_episodes": len(known), "missing_episodes": len(episodes) - len(known)}
+
+
+def _failures(episodes: list[dict[str, Any]]) -> dict[str, int]:
+    counts: Counter[str] = Counter()
+    for episode in episodes:
+        run, agent = episode["run"], episode.get("agent", {})
+        if run["agent_status"] != "completed":
+            counts["timeout" if agent.get("status") == "timeout" else "invalid_evidence" if agent.get("evidence_audit", {}).get("passed") is False else "agent_error"] += 1
+            continue
+        score = run.get("score") or {}
+        if score.get("detection_correct") is not True:
+            counts["missed_degradation" if episode["ground_truth"]["anomaly"] else "false_alarm"] += 1
+        elif episode["ground_truth"]["anomaly"]:
+            if score.get("localization_correct") is not True:
+                counts["wrong_component"] += 1
+            if score.get("mechanism_correct") is not True:
+                counts["wrong_mechanism"] += 1
+    return dict(counts)
 
 
 def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -21,10 +68,10 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             continue
         agent = record.get("agent", {})
         key = (agent.get("driver", "unknown"), agent.get("model"), agent.get("reasoning_effort"),
-               agent.get("timeout_seconds"), agent.get("max_tool_calls"), agent.get("answer_schema_sha256"))
+               agent.get("timeout_seconds"), agent.get("max_tool_calls"), agent.get("answer_schema_sha256"), agent.get("environment_sha256"))
         groups[key].append(record)
     summaries = []
-    for (driver, model, effort, timeout, tool_budget, schema_hash), episodes in groups.items():
+    for (driver, model, effort, timeout, tool_budget, schema_hash, environment_hash), episodes in groups.items():
         total = len(episodes)
         passed = 0
         completed = 0
@@ -48,31 +95,43 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 completed_healthy += run["agent_status"] == "completed"
                 answer = run.get("agent_answer") or {}
                 false_alarms += answer.get("detected") is True
-            passed += bool(score) and score.get("detection_correct") is True and (
-                not anomaly or score.get("localization_correct") is True and score.get("mechanism_correct") is True
-            )
+            passed += _correct(episode)
             for key in tokens:
-                value = agent.get("usage", {}).get(key)
-                if type(value) is int:
+                value = (agent.get("usage") or {}).get(key)
+                if type(value) is int and value >= 0:
                     tokens_available = True
                     tokens[key] += value
                 else:
                     missing_usage[key] += 1
+        by_case: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for episode in episodes:
+            by_case[episode["run"].get("case_id", "unknown")].append(episode)
         summaries.append({
             "driver": driver, "model": model, "reasoning_effort": effort,
             "timeout_seconds": timeout, "max_tool_calls": tool_budget, "answer_schema_sha256": schema_hash,
+            "environment_sha256": environment_hash,
             "valid_episodes": total, "completed": completed, "agent_errors": total - completed,
             "correct_diagnoses": passed, "success_rate": passed / total,
+            "success_rate_ci95": wilson_interval(passed, total),
             "detection_accuracy": detection / total,
             "localization_accuracy": localization / anomalous if anomalous else None,
             "mechanism_accuracy": mechanism / anomalous if anomalous else None,
             "healthy_episodes": healthy, "false_alarms": false_alarms,
             "completed_healthy_episodes": completed_healthy, "healthy_agent_errors": healthy - completed_healthy,
             "false_alarm_rate": false_alarms / completed_healthy if completed_healthy else None,
-            "tool_calls": sum(episode.get("agent", {}).get("tool_calls", 0) for episode in episodes),
-            "duration_seconds": sum(episode.get("agent", {}).get("duration_seconds", 0) for episode in episodes),
+            "false_alarm_rate_ci95": wilson_interval(false_alarms, completed_healthy),
+            "tool_calls": _measurements(episodes, "tool_calls")["observed_total"],
+            "duration_seconds": _measurements(episodes, "duration_seconds")["observed_total"],
+            "measurements": {field: _measurements(episodes, field) for field in ("tool_calls", "duration_seconds")},
+            "failure_modes": _failures(episodes),
+            "per_case": [{"case_id": case_id, "valid_episodes": len(case_episodes),
+                          "correct_diagnoses": sum(_correct(record) for record in case_episodes),
+                          "success_rate": sum(_correct(record) for record in case_episodes) / len(case_episodes),
+                          "success_rate_ci95": wilson_interval(sum(_correct(record) for record in case_episodes), len(case_episodes)),
+                          "failure_modes": _failures(case_episodes)} for case_id, case_episodes in sorted(by_case.items())],
             "usage": {key: value if not missing_usage[key] else None for key, value in tokens.items()} if tokens_available else None,
             "observed_usage": tokens if tokens_available else None, "episodes_with_missing_usage": missing_usage,
             "estimated_cost_usd": None,
         })
-    return {"excluded": excluded, "agents": summaries}
+    return {"excluded": excluded, "agents": summaries,
+            "interpretation": "Intervals assume independent trials within the selected cohort; small integration pilots do not estimate general benchmark performance."}

@@ -40,6 +40,8 @@ class NetworkSpec:
     queue: dict[str, str]
     background: dict[str, str]
     bound_files: tuple[Path, ...]
+    data_interfaces: dict[str, tuple[str, ...]]
+    mtu: int
 
 
 def _slug(value: Any, field: str) -> str:
@@ -63,9 +65,12 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     if not path.is_relative_to(root / "environments") or not path.is_file():
         raise ValueError("network profile does not exist inside environments/")
     profile = yaml.safe_load(path.read_text(encoding="utf-8"))
-    required = {"schema_version", "managed_nodes", "public_addresses", "bgp_peers", "routes", "queue", "background"}
+    required = {"schema_version", "managed_nodes", "public_addresses", "bgp_peers", "routes", "queue", "background", "data_plane_mtu"}
     if not isinstance(profile, dict) or set(profile) != required or type(profile["schema_version"]) is not int or profile["schema_version"] != 1:
         raise ValueError("invalid network profile fields or schema_version")
+    mtu = profile["data_plane_mtu"]
+    if type(mtu) is not int or not 576 <= mtu <= 9216:
+        raise ValueError("data_plane_mtu must be between 576 and 9216")
     topology = yaml.safe_load(case.topology.read_text(encoding="utf-8"))
     if not isinstance(topology, dict) or not isinstance(topology.get("topology"), dict):
         raise ValueError("topology must be a Containerlab mapping")
@@ -135,7 +140,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         mounts = set()
         for bind in nodes[node].get("binds", []):
             parts = bind.split(":") if isinstance(bind, str) else []
-            source = (case.directory / parts[0]).resolve() if len(parts) == 3 else None
+            source = (case.topology.parent / parts[0]).resolve() if len(parts) == 3 else None
             if len(parts) != 3 or parts[2] != "ro" or not source.is_file() or not source.is_relative_to(root):
                 raise ValueError("router configs must be repository-owned read-only bind mounts")
             mounts.add(parts[1])
@@ -143,4 +148,5 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         if mounts != {"/etc/frr/daemons", "/etc/frr/frr.conf", "/etc/frr/vtysh.conf"}:
             raise ValueError("router configuration mount targets do not match FRR")
     policy = DiagnosticPolicy({node: tuple(sorted(all_interfaces[node])) for node in managed}, routers, addresses, client, server_ip)
-    return NetworkSpec(path, topology, lab, tuple(nodes), policy, {node: tuple(values) for node, values in peers.items()}, routes, queue, background, tuple(bound_files))
+    return NetworkSpec(path, topology, lab, tuple(nodes), policy, {node: tuple(values) for node, values in peers.items()}, routes, queue, background, tuple(bound_files),
+                       {node: tuple(values) for node, values in all_interfaces.items()}, mtu)

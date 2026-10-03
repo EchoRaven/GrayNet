@@ -1,4 +1,4 @@
-"""Live backend for the first, sustained cross-traffic scenario.
+"""Profile-driven live backend for GrayNet's Linux/FRR cases.
 
 Run this on a Linux host with Docker and Containerlab. Only the host-side
 validator imports it; none of these controls belong in an agent workspace.
@@ -20,8 +20,9 @@ from typing import Any
 
 from graynet.case import CaseDefinition
 from graynet.network import load_network
+from graynet.faults import build_fault, ScheduledTraffic
 from graynet.runner import Phase
-from graynet.validation import validate_sustained_case
+from graynet.validation import validate_sustained_case, validate_temporal_case
 
 
 class BackendCommandError(RuntimeError):
@@ -57,6 +58,11 @@ class ContainerlabBackend:
     def __init__(self, case: CaseDefinition):
         self.case = case
         self.network = load_network(case)
+        from graynet.integrity import audit_case, environment_fingerprint
+        self.integrity = audit_case(case, self.network)
+        if not self.integrity["passed"]:
+            raise ValueError("case visibility/answer-contract audit failed")
+        self.environment_sha256 = environment_fingerprint(case, self.network)
         self.LAB_NAME = self.network.lab_name
         self.NODES = self.network.nodes
         self.USER_SERVER_IP = self.network.policy.server_ip
@@ -68,27 +74,25 @@ class ContainerlabBackend:
         self.queue_node = self.network.queue["node"]
         self.queue_interface = self.network.queue["interface"]
         self.owned = False
-        self.evidence: dict[str, Any] = {"phases": {}}
+        self.evidence: dict[str, Any] = {"phases": {}, "integrity": self.integrity, "environment_sha256": self.environment_sha256}
         self.workload_lock = threading.Lock()
         self._monitor_stop = threading.Event()
         self._monitor_thread: threading.Thread | None = None
         self._monitor_errors: list[str] = []
         self.duration = _positive_int(case.workload.get("duration_seconds"), "workload.duration_seconds")
+        self.cpu_limit = case.workload.get("cpu_limit_cores")
+        if self.cpu_limit is not None and not 0.01 <= _positive_number(self.cpu_limit, "cpu_limit_cores") <= 2:
+            raise ValueError("cpu_limit_cores must be between 0.01 and 2")
         self.is_control = case.fault.get("kind") == "none"
         self.fault_duration = 180 if self.is_control else _positive_int(case.fault.get("duration_seconds"), "fault.duration_seconds")
-        self.rate = 0.0 if self.is_control else _positive_number(case.fault.get("rate_mbps"), "fault.rate_mbps")
+        self.fault = build_fault(self)
+        self.rate = self.fault.rate
         if self.fault_duration <= self.duration * case.validation.min_samples:
             raise ValueError("fault duration must exceed the incident measurement window")
-        if (
-            case.workload.get("kind") != "iperf3"
-            or (not self.is_control and (
-                case.fault.get("kind") != "cross_traffic"
-                or case.fault.get("client") != self.load_client
-                or case.fault.get("server") != self.load_server
-                or case.fault.get("server_ip") != self.LOAD_SERVER_IP
-            ))
-        ):
-            raise ValueError("this backend only supports iperf3 and profile-defined cross traffic")
+        if case.workload.get("kind") != "iperf3":
+            raise ValueError("this backend only supports iperf3 workloads")
+        if case.validation.metric != "throughput_mbps":
+            raise ValueError("the iperf3 backend validates throughput_mbps, not another metric")
 
     def _container(self, node: str) -> str:
         if node not in self.NODES:
@@ -143,6 +147,7 @@ class ContainerlabBackend:
     def _service_sample(self, duration: int) -> dict[str, Any]:
         with self.workload_lock:
             started = datetime.now(timezone.utc).isoformat()
+            started_monotonic = time.monotonic()
             queue = []
             with ThreadPoolExecutor(max_workers=1) as pool:
                 future = pool.submit(self._docker, self.client, "iperf3", "-c", self.USER_SERVER_IP,
@@ -151,12 +156,16 @@ class ContainerlabBackend:
                     queue.append(self._queue_snapshot())
                     time.sleep(0.25)
                 raw = future.result()
+            finished_monotonic = time.monotonic()
             data = json.loads(raw)
             if "error" in data:
                 raise BackendCommandError(f"iperf3 error: {data['error']}")
+            from graynet.tools import cpu_statistics
+            resources = cpu_statistics(_command, self._container(self.server), sample_seconds=0.5)
             return {"started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
                     "throughput_mbps": data["end"]["sum_received"]["bits_per_second"] / 1e6,
-                    "iperf": data, "queue_samples": queue}
+                    "started_monotonic": started_monotonic, "finished_monotonic": finished_monotonic,
+                    "iperf": data, "queue_samples": queue, "resources": resources}
 
     def _host_bytes(self, node: str, direction: str) -> int:
         if node not in (self.load_client, self.load_server) or direction not in ("tx", "rx"):
@@ -172,10 +181,12 @@ class ContainerlabBackend:
         routes = {name: self._route(route["node"], route["destination"], f"via {route['via']} dev {route['interface']}")
                   for name, route in self.network.routes.items()}
         ping = self._docker(self.client, "ping", "-c", "3", "-W", "1", self.USER_SERVER_IP, timeout=8)
+        rtt = re.search(r"= [0-9.]+/([0-9.]+)/", ping)
         return {
             "bgp": peers,
             "routes": routes,
             "ping": ping.strip(),
+            "rtt_avg_ms": float(rtt.group(1)) if rtt else None,
         }
 
     def _load_running(self) -> bool:
@@ -183,6 +194,28 @@ class ContainerlabBackend:
         if result.returncode not in (0, 1):
             raise BackendCommandError(f"could not inspect cross traffic: {result.stderr.strip()}")
         return result.returncode == 0
+
+    def _disable_offloads(self) -> None:
+        """Netem must operate on wire-sized packets, not aggregated GSO skbs."""
+        records = {}
+        for node, interfaces in self.network.data_interfaces.items():
+            pid = _command(["docker", "inspect", "--format", "{{.State.Pid}}", self._container(node)], timeout=5).stdout.strip()
+            if not pid.isdigit() or int(pid) <= 0:
+                raise BackendCommandError("cannot find the owned node network namespace")
+            for interface in interfaces:
+                _command(["nsenter", "--target", pid, "--net", "ip", "link", "set", "dev", interface, "mtu", str(self.network.mtu)], timeout=5)
+                link = json.loads(_command(["nsenter", "--target", pid, "--net", "ip", "-j", "link", "show", "dev", interface], timeout=5).stdout)
+                if len(link) != 1 or link[0].get("mtu") != self.network.mtu:
+                    raise BackendCommandError("data-plane MTU was not applied")
+                prefix = ["nsenter", "--target", pid, "--net", "ethtool"]
+                _command([*prefix, "-K", interface, "tso", "off", "gso", "off", "gro", "off"], timeout=5)
+                raw = _command([*prefix, "-k", interface], timeout=5).stdout
+                for feature in ("tcp-segmentation-offload", "generic-segmentation-offload", "generic-receive-offload"):
+                    if not re.search(rf"^{feature}: off(?:\s|$)", raw, re.MULTILINE):
+                        raise BackendCommandError("data-plane packet offloads are still active")
+                records[f"{node}:{interface}"] = raw.strip()
+        self.evidence["offloads"] = records
+        self.evidence["data_plane_mtu"] = self.network.mtu
 
     def deploy(self, case: CaseDefinition) -> None:
         if case != self.case:
@@ -219,6 +252,9 @@ class ContainerlabBackend:
             self.evidence["images"][image] = {key: info.get(key) for key in ("Id", "RepoDigests", "Architecture")}
         self.owned = True
         _command(["containerlab", "deploy", "--topo", str(case.topology)], timeout=240)
+        self._disable_offloads()
+        if self.cpu_limit is not None:
+            _command(["docker", "update", "--cpus", str(self.cpu_limit), self._container(self.server)], timeout=15)
         self._wait_for_routing()
         self._docker(self.server, "iperf3", "-s", detached=True)
         self._docker(self.load_server, "iperf3", "-s", detached=True)
@@ -238,13 +274,8 @@ class ContainerlabBackend:
         raise BackendCommandError(f"BGP did not converge: {last_error}")
 
     def measure(self, case: CaseDefinition, phase: Phase) -> list[float]:
-        load_running = self._load_running()
-        if phase == "incident" and self.is_control and load_running:
-            raise BackendCommandError("cross traffic is unexpectedly active in the healthy control")
-        if phase == "incident" and not self.is_control and not load_running:
-            raise BackendCommandError("cross traffic ended before incident measurement")
-        if phase != "incident" and load_running:
-            raise BackendCommandError(f"cross traffic is unexpectedly active in {phase}")
+        self.fault.verify(phase)
+        fault_before = self.fault.snapshot()
         before = self._qdisc()
         tx_before = self._host_bytes(self.load_client, "tx")
         rx_before = self._host_bytes(self.load_server, "rx")
@@ -260,13 +291,19 @@ class ContainerlabBackend:
         rx_after = self._host_bytes(self.load_server, "rx")
         load_tx_mbps = (tx_after - tx_before) * 8 / elapsed / 1_000_000
         load_rx_mbps = (rx_after - rx_before) * 8 / elapsed / 1_000_000
-        if phase == "incident" and not self.is_control and not self._load_running():
-            raise BackendCommandError("cross traffic ended during incident measurement")
-        if phase == "incident" and not self.is_control and (load_tx_mbps < self.rate * 0.5 or load_rx_mbps < self.rate * 0.4):
+        self.fault.verify(phase)
+        expected_rate = self.fault.mean_rate(started, started + elapsed) if isinstance(self.fault, ScheduledTraffic) else self.rate
+        if phase == "incident" and self.fault.kind == "cross_traffic" and (load_tx_mbps < expected_rate * 0.5 or load_rx_mbps < expected_rate * 0.4):
             raise BackendCommandError(
                 f"cross traffic did not traverse the network: {load_tx_mbps:.2f} Mbps sent, {load_rx_mbps:.2f} Mbps received"
             )
         checks = self._checks()
+        if phase == "incident" and self.fault.kind == "link_delay":
+            baseline_rtt = self.evidence["phases"]["baseline"]["checks"]["rtt_avg_ms"]
+            if baseline_rtt is None or checks["rtt_avg_ms"] is None or checks["rtt_avg_ms"] - baseline_rtt < self.fault.value * 0.8:
+                raise BackendCommandError("the delay case did not produce the expected RTT increase")
+            if self.fault.snapshot()["dropped"]:
+                raise BackendCommandError("the delay case unintentionally dropped packets")
         after = self._qdisc()
         self.evidence["phases"][phase] = {
             "throughput_mbps": samples,
@@ -277,40 +314,49 @@ class ContainerlabBackend:
             "qdisc_delta": {key: after[key] - before[key] for key in before},
             "load_tx_mbps": load_tx_mbps,
             "load_rx_mbps": load_rx_mbps,
+            "fault_before": fault_before,
+            "fault_after": self.fault.snapshot(),
+            "timeline": self.fault.timeline() if isinstance(self.fault, ScheduledTraffic) else None,
         }
-        if phase == "incident" and not self.is_control and after["overlimits"] <= before["overlimits"]:
+        if phase == "incident" and self.fault.kind == "link_loss" and self.evidence["phases"][phase]["fault_after"]["dropped"] <= fault_before["dropped"]:
+            raise BackendCommandError("no loss was observed on the impaired interface")
+        if phase == "incident" and self.fault.kind == "endpoint_overload" and sum(
+            (record["resources"]["allocation_utilization"] or 0) >= 0.75 for record in records
+        ) / len(records) < case.validation.min_affected_fraction:
+            raise BackendCommandError("endpoint CPU allocation was not consistently saturated")
+        if phase == "incident" and self.fault.kind == "cross_traffic" and after["overlimits"] <= before["overlimits"]:
             raise BackendCommandError("primary-link queue did not register any shaper overlimits")
-        if phase == "incident" and not self.is_control and not any(
+        if phase == "incident" and self.fault.kind == "cross_traffic" and not any(
             (sample["backlog_bytes"] or 0) > 0 for record in records for sample in record["queue_samples"]
         ):
             raise BackendCommandError("no queue backlog was observed during the incident workload")
         return samples
 
     def inject(self, case: CaseDefinition) -> None:
-        if self._load_running():
-            raise BackendCommandError("cross traffic was already running")
-        if self.is_control:
-            self.evidence["injection"] = {"kind": "none"}
-            return
-        self._docker(
-            self.load_client, "iperf3", "-c", self.LOAD_SERVER_IP, "-u", "-b", f"{self.rate:g}M",
-            "-l", "1200", "-t", str(self.fault_duration), detached=True,
-        )
-        time.sleep(1)
-        if not self._load_running():
-            raise BackendCommandError("cross traffic did not start")
-        self.evidence["injection"] = {"rate_mbps": self.rate, "duration_seconds": self.fault_duration}
+        self.fault.start()
+        self.evidence["injection"] = {**case.fault, "duration_seconds": self.fault_duration}
 
     def start_agent_window(self, case: CaseDefinition) -> None:
         self._monitor_stop.clear()
         self._monitor_errors = []
         self.evidence["agent_window"] = {"records": [], "checks": []}
+        if isinstance(self.fault, ScheduledTraffic) and self.fault.pattern == "gradual":
+            # Preview admission and the scored investigation are separate,
+            # explicitly recorded epochs. Otherwise the agent would only see
+            # the plateau after pre-admission had consumed the entire ramp.
+            self.fault.stop()
+            healthy = self._service_sample(self.duration)
+            import statistics
+            baseline = statistics.median(self.evidence["phases"]["baseline"]["throughput_mbps"])
+            if abs(healthy["throughput_mbps"] - baseline) / baseline > case.validation.recovery_tolerance:
+                raise BackendCommandError("the gradual case did not reset to healthy before the scored epoch")
+            self.evidence["agent_window"]["epoch_reset"] = healthy
+            self.fault.start()
 
         def observe() -> None:
             while not self._monitor_stop.is_set():
                 try:
-                    if self._load_running() == self.is_control:
-                        raise BackendCommandError("fault state changed during the agent investigation")
+                    self.fault.verify("incident")
                     record = self._service_sample(self.duration)
                     self.evidence["agent_window"]["records"].append(record)
                     self.evidence["agent_window"]["checks"].append(self._checks())
@@ -329,36 +375,57 @@ class ContainerlabBackend:
                 raise BackendCommandError("agent-window monitor did not stop")
         if self._monitor_errors:
             raise BackendCommandError("agent-window integrity failed: " + "; ".join(self._monitor_errors))
-        if self._load_running() == self.is_control:
-            raise BackendCommandError("fault state changed before the agent submitted")
+        self.fault.verify("incident")
         records = self.evidence["agent_window"]["records"]
         # Very short agent failures still receive a measured case-validity check.
         while len(records) < case.validation.min_samples:
             records.append(self._service_sample(self.duration))
+        records.sort(key=lambda record: record["started_monotonic"])
         self.evidence["agent_window"]["final_checks"] = self._checks()
-        report = validate_sustained_case(case.validation, baseline, [record["throughput_mbps"] for record in records])
+        report = self.validate(baseline, [record["throughput_mbps"] for record in records], phase="agent_window")
         from dataclasses import asdict
         self.evidence["agent_window"]["validation"] = asdict(report)
         if not report.valid:
             raise BackendCommandError("case was not valid during diagnosis: " + ", ".join(report.reasons))
 
+    def probe_for_agent(self) -> dict[str, Any]:
+        record = self._service_sample(self.duration)
+        if "agent_window" in self.evidence:
+            record["origin"] = "agent_probe"
+            self.evidence["agent_window"]["records"].append(record)
+        return {"throughput_mbps": record["throughput_mbps"], "duration_seconds": self.duration}
+
+    def validate(self, baseline, incident, recovery=None, *, phase="incident"):
+        if self.case.validation.pattern != "sustained":
+            records = self.evidence["agent_window"]["records"] if phase == "agent_window" else self.evidence["phases"]["incident"]["records"]
+            timeline = self.fault.timeline() if phase == "agent_window" else self.evidence["phases"]["incident"]["timeline"]
+            return validate_temporal_case(self.case.validation, baseline, records, timeline, recovery)
+        return validate_sustained_case(self.case.validation, baseline, incident, recovery)
+
     def recover(self, case: CaseDefinition) -> None:
         if not self.owned:
             return
-        result = _command(["docker", "exec", self._container(self.load_client), "pkill", "-x", "iperf3"], check=False)
-        if result.returncode not in (0, 1):
-            raise BackendCommandError(f"could not stop cross traffic: {result.stderr.strip()}")
-        time.sleep(1)
-        if self._load_running():
-            raise BackendCommandError("cross traffic is still running after recovery")
+        self._monitor_stop.set()
+        if self._monitor_thread is not None:
+            self._monitor_thread.join(timeout=self.duration + 45)
+            if self._monitor_thread.is_alive():
+                raise BackendCommandError("cannot recover while the observer is still active")
+        self.fault.stop()
 
     def teardown(self, case: CaseDefinition) -> None:
         self._monitor_stop.set()
         if self.owned:
+            stop_error = None
             try:
+                try:
+                    self.fault.stop()
+                except Exception as exc:
+                    stop_error = exc
                 _command(["containerlab", "destroy", "--topo", str(case.topology), "--cleanup"], timeout=120)
             finally:
                 self.owned = False
+            if stop_error is not None:
+                raise BackendCommandError(f"fault cleanup failed before teardown: {stop_error}")
 
 
 # Compatibility for existing imports; the implementation is profile-driven.

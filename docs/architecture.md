@@ -7,7 +7,7 @@ GrayNet separates case validity from agent performance. A diagnosis is scored on
 ```text
 case/
 ├── scenario.yaml        # host-private workload, fault, ground truth, and thresholds
-├── topology.clab.yml    # host-controlled network definition
+├── topology.clab.yml    # optional case-specific topology; shared profiles live in environments/
 └── prompt.md            # public incident report shown to the agent
 ```
 
@@ -28,6 +28,15 @@ probe, and public answer vocabulary use these definitions rather than fixed node
 names or the private ground truth. Router bind mounts are checked and snapshotted.
 The current backend supports Linux/FRR and bounded iperf3 workloads; a new router
 platform still needs an explicit backend implementation.
+
+Packet-level conditions are explicit: the backend sets and verifies the profile's
+data-plane MTU and disables/verifies TSO, GSO, and GRO on the owned interfaces.
+The two-path profile has a fixed healthy 10 ms propagation delay and 40 Mbps
+shaper; all portfolio cases use the same service endpoint CPU allocation.
+`faults.py` provides bounded cross traffic, link loss/delay, and competing CPU
+work, plus a clock-driven traffic scheduler. Raw injector configuration remains
+evaluator-private. Agents receive queue counters and out-of-band CPU observations,
+not simulator parameters, controller processes, or arbitrary file access.
 
 ## One run
 
@@ -53,14 +62,30 @@ probes serialize so concurrent test flows do not cause their own slowdown.
 Observations are periodic; they do not capture every possible transient event.
 A changed fault state or failed observer prevents scoring.
 
-The first validator handles *sustained* faults only. It requires repeated nonnegative measurements, a sufficiently stable healthy baseline, a threshold-crossing median change in the specified direction, a minimum fraction of affected incident samples, and recovery close to baseline. Healthy controls instead require that the metric stay within a tolerance. Bursty or gradual cases need explicit time-window and trend checks; they must not be admitted using this sustained-fault validator.
+The sustained validator requires repeated nonnegative measurements, a stable
+healthy baseline, a threshold-crossing median change, an affected-sample fraction,
+and recovery. Healthy controls require stability. Temporal cases use a separate
+validator: each service sample is matched to actual injector intervals, with
+transition-spanning samples excluded from state/trend evidence. Bursty cases need
+multiple observed on/off cycles with degraded on-windows and healthy off-windows.
+Gradual cases need enough samples at three or more rates and a worsening trend.
+Missing coverage, aliases, overlapping intervals, and flat trends are rejected.
+
+A gradual case records a preview admission epoch, then verifies recovery before
+starting a fresh ramp for the scored investigation. This avoids presenting only
+the plateau to the agent after admission consumed the ramp. Both epochs are kept
+explicitly; this is not a silent fault restart. Agent throughput probes use the
+same workload as the observer and also contribute timestamped validation samples.
 
 The diagnosis scores detection, localization, and mechanism independently.
 Codex chooses from a public vocabulary of managed devices/interfaces and fault
 categories, with free-form explanation/evidence. The case privately declares
 equivalent labels, such as both endpoints of a link. The vocabulary is shared
 between cases, not derived from the answer key. Explanations are retained for
-review, not automatically graded for causal completeness.
+review, not automatically graded for causal completeness. Submitted evidence must
+reference real observation IDs. This prevents fabricated citations but does not
+establish semantic correctness. Static case audits check visibility and whether
+the reference can be expressed using the public answer contract.
 
 ## Agent/evaluator boundary
 
@@ -97,8 +122,16 @@ Large evidence is not duplicated in the summary. Preflight errors retain a faile
 attempt manifest without an evaluation result. Historical records can be imported
 as preserved copies with explicit provenance; imports are not new executions.
 
+`experiments.py` freezes a predeclared case/model/effort/budget/repetition matrix
+and runs it serially. It records ordering and loss seeds, source hashes, every
+attempt, and aggregate outcomes. Changed inputs cannot be resumed into the same
+cohort; incomplete trials are not silently replaced. Summaries separate cohort
+revisions and retain valid-case agent errors, with per-case results and binomial
+intervals. A small pipeline pilot is not a research performance estimate.
+
 ## Design references
 
 - [Terminal-Bench 2 task format](https://docs.harborframework.com/core-concepts/tasks/overview) and [separate verifier](https://docs.harborframework.com/core-concepts/tasks/separate-verifier)
+- [iproute2 netem behavior and limits](https://man7.org/linux/man-pages/man8/tc-netem.8.html)
 - [SREGym's problem lifecycle](https://github.com/SREGym/SREGym/blob/045c1032f856f334a1caddc2a8892140be047384/sregym/conductor/problems/base.py) and [integration validator](https://github.com/SREGym/SREGym/blob/045c1032f856f334a1caddc2a8892140be047384/tests/integration/validate_problem.py)
 - [SREGym Codex driver](https://github.com/SREGym/SREGym/blob/1a668ee5aab5c5622ae748fe92c51d9f80458021/clients/codex/driver.py), [adapter](https://github.com/SREGym/SREGym/blob/1a668ee5aab5c5622ae748fe92c51d9f80458021/clients/codex/codex_agent.py), and [container runner](https://github.com/SREGym/SREGym/blob/1a668ee5aab5c5622ae748fe92c51d9f80458021/sregym/service/container_runner.py)

@@ -1,0 +1,34 @@
+schema_version: 1
+id: link-loss-01
+title: packet_loss on the server access link
+topology: ../../environments/two_path/topology.clab.yml
+network: two_path
+environment: environment.md
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_loss
+  node: r2
+  interface: eth3
+  loss_percent: 2
+  seed: 11
+  duration_seconds: 180
+ground_truth:
+  anomaly: true
+  component: r2:eth3
+  component_aliases: [user-server:eth1]
+  mechanism: packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

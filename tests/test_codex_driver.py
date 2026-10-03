@@ -12,7 +12,7 @@ from graynet.tools import NetworkTools, ToolBroker
 
 
 ANSWER = {"detected": True, "component": "r1:eth3", "mechanism": "congestion",
-          "explanation": "The forwarding path is congested.", "evidence": ["Queue counters increased while service throughput was low."]}
+          "explanation": "The forwarding path is congested.", "evidence": ["obs-0001"]}
 
 
 def isolation_info(network="private"):

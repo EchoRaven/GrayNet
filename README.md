@@ -1,6 +1,24 @@
 # GrayNet: Benchmarking LLM Agents on Network Degradation Diagnosis
 
-GrayNet is a benchmark under development for diagnosing network performance degradation that does not cause an obvious outage. It runs real Codex investigations against a Containerlab/FRR network, validates incidents independently, and scores structured diagnoses. The first cases are sustained cross-traffic congestion and a matched healthy control.
+GrayNet is a benchmark under development for diagnosing network performance degradation that does not cause an obvious outage. It runs real Codex investigations against a Containerlab/FRR network, validates incidents independently, and scores structured diagnoses.
+
+The initial portfolio shares one two-path environment and operational view:
+
+| Case | Injected mechanism | Independent checks |
+| --- | --- | --- |
+| `healthy_control` | None | Stable service performance |
+| `primary_congestion` | Sustained cross traffic | Traffic delivery, queue buildup, throughput loss |
+| `link_loss` | 2% loss on the server access link | Drop counters, throughput loss |
+| `link_delay` | 200 ms added access-link delay | RTT increase, no unintended drops, throughput loss |
+| `endpoint_overload` | Competing CPU work | CPU saturation, throughput loss |
+| `bursty_congestion` | 10-second on/off cross traffic | Degraded on-windows, healthy off-windows, repeated cycles |
+| `gradual_congestion` | Increasing cross-traffic rates | Coverage of rate levels and a worsening throughput trend |
+
+All cases require a stable healthy baseline, intact routing/reachability, and
+recovery. The shared topology/configs are under `environments/two_path/`.
+The environment uses a 1500-byte data-plane MTU, verified disabled packet
+offloads, a fixed healthy propagation delay, and the same endpoint CPU allocation
+in every phase. These choices are recorded, not selected from agent outcomes.
 
 The runner keeps case validity, agent completion, and diagnosis correctness separate. Invalid or broken cases are excluded. Agent errors on otherwise valid cases remain in the evaluation denominator.
 
@@ -18,7 +36,8 @@ uv run pytest
 
 ## Evaluate Codex on Linux
 
-Requires Docker, Containerlab, Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
+Requires Docker, Containerlab, `ethtool`, `nsenter` (util-linux), iproute2,
+Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
 from a CLI login (subscription or API-key authentication). From the repo root:
 
 Use `uv sync --locked` on the Linux host, then `sudo .venv/bin/python -m graynet`
@@ -92,6 +111,36 @@ exits zero even if wrong; agent errors and invalid/broken cases exit nonzero.
 
 `validate-case` runs without an agent. `smoke-case` remains a scripted contract
 test, not the evaluation agent.
+
+## Experiments and integrity
+
+```sh
+uv run graynet audit-case cases/link_loss
+uv run graynet plan-experiment experiments/pilot.yaml
+sudo .venv/bin/python -m graynet run-experiment experiments/pilot.yaml --output results/experiments/pilot --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet resume-experiment results/experiments/pilot --auth-file /absolute/path/to/auth.json
+```
+
+The YAML configuration lists cases, explicit model/effort/budget configurations,
+repetitions, and seeds. The runner shuffles a predeclared serial matrix, retains
+every attempt, and writes `experiment.json`, `runs/`, `logs/`, and `summary.json`.
+Packet-loss seeds vary by repetition; the ordering seed controls trial order,
+not deterministic Linux execution. It freezes scenario/runtime hashes and refuses
+changed inputs, overwrites, or silent retries of unfinished trials. Resume only
+executes pending trials. Failed cleanup stops dispatching further trials.
+
+Every real tool observation has an ID. Codex must cite IDs from its actual
+network observations; fabricated, duplicate, inventory-only, and failed-tool
+references fail the answer contract. This checks provenance, **not** whether the
+explanation follows logically from the observations. Explanations remain available
+for manual review. Queue tools return counters without simulator configuration;
+CPU telemetry is collected out of band so endpoint contention cannot starve it.
+
+Summaries separate environment and answer-contract revisions, retain valid agent
+errors in the denominator, and include per-case outcomes, failure categories,
+observed tool/time statistics, and 95% Wilson intervals. Recorded artifact hashes
+are checked before aggregation. The one-repetition pilot is an integration test;
+research comparisons need a predeclared repeated matrix and manual failure review.
 
 See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),
 [case details](cases/primary_congestion/README.md), and [pilot results](docs/pilot-results.md).
