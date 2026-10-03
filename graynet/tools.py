@@ -217,7 +217,7 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
         },
         {
             "name": "healthy_reference",
-            "description": "Read normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters. Compare like measurement types and workloads. This is history, not current network health.",
+            "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
             "annotations": {"readOnlyHint": True},
         },

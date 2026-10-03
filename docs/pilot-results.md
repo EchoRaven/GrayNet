@@ -179,3 +179,19 @@ between client completion and server readiness, rather than establishing it
 conclusively. A new controller check waits for the expected next server generation
 before starting each workload. Subsequent checks must test this change; the
 excluded attempt remains unchanged.
+
+The readiness stress run (`endpoint-readiness-stress-1`, `5c5448b`) completed all
+40 incident probes, with 95% crossing the original degradation threshold and
+37.88 / 6.47 / 37.95 Mbps phase medians. All 50 baseline/incident/recovery server
+generations matched; one readiness check needed an additional 269 ms. The final
+seven-case regression (`portfolio-integration-5`) admitted every case and all
+diagnoses were correct. This checks integration, not general model performance.
+All native ATIF, visibility audits and artifact hashes validated.
+
+Final integrity review found another potential shortcut: the public normal
+reference returned five flows for sustained cases but twelve for temporal cases,
+following the private admission budget. There is no evidence here that agents
+used this count, but it should not be available as a case-type hint. The reference
+now always projects five real healthy flows, with duration and queue counters
+computed only over that window. Original scores and traces stay unchanged;
+reference-normalized runs use a new cohort.

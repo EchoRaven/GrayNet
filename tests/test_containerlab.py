@@ -133,7 +133,8 @@ def test_normal_reference_distinguishes_idle_and_loaded_rtt_without_answer_key()
     from graynet.containerlab import ContainerlabBackend
     record = {"throughput_mbps": 38, "iperf": {"end": {"streams": [{"sender": {"mean_rtt": 105000}}]}},
               "queue_samples": [{"backlog_bytes": 500000, "raw": "qdisc tbf private"}]}
-    phase = {"records": [record] * 5, "checks": {"rtt_avg_ms": 10}, "qdisc_delta": {"dropped": 50}, "measurement_seconds": 25}
+    phase = {"records": [{**record, "started_monotonic": index * 5, "finished_monotonic": index * 5 + 4} for index in range(5)],
+             "checks": {"rtt_avg_ms": 10}, "qdisc_delta": {"dropped": 50}, "measurement_seconds": 25}
     references = []
     for name in ("healthy_control", "link_loss", "endpoint_overload"):
         case = load_case(Path(__file__).parents[1] / "cases" / name)
@@ -142,11 +143,27 @@ def test_normal_reference_distinguishes_idle_and_loaded_rtt_without_answer_key()
         reference = backend.healthy_reference()
         assert reference["tcp_mean_rtt_ms"] == [105] * 5 and reference["idle_ping_rtt_ms"] == 10
         assert reference["queue"]["max_backlog_bytes"] == 500000
-        assert reference["reference_flows"] == 5 and reference["measurement_seconds"] == 25
+        assert reference["reference_flows"] == 5 and reference["measurement_seconds"] == 24
         import json
         assert not any(secret in json.dumps(reference) for secret in (case.case_id, "qdisc", "ground_truth", "workers", "loss_percent"))
         references.append(reference)
     assert references[0] == references[1] == references[2]
+
+
+def test_public_history_does_not_expose_private_admission_sample_count():
+    records = [{"throughput_mbps": 38, "started_monotonic": index * 5, "finished_monotonic": index * 5 + 4,
+                "queue_samples": [{"backlog_bytes": index * 100, "raw": f"dropped {index * 10}"}]}
+               for index in range(12)]
+    references = []
+    for count in (5, 12):
+        backend = ContainerlabCongestionBackend(CASE)
+        backend.evidence["phases"]["baseline"] = {"records": records[:count], "checks": {"rtt_avg_ms": 10},
+                                                  "qdisc_delta": {"dropped": count * 10}, "measurement_seconds": count * 5}
+        references.append(backend.healthy_reference())
+    assert references[0] == references[1]
+    assert references[0]["reference_flows"] == 5
+    assert references[0]["measurement_seconds"] == 24
+    assert references[0]["queue"] == {"node": "r1", "interface": "eth3", "max_backlog_bytes": 400, "drops_during_reference": 40}
 
 
 def test_waits_for_next_server_generation_without_retrying_workload(monkeypatch):

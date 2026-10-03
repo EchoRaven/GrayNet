@@ -140,7 +140,7 @@ Linux/FRR interface views exclude emulator and management metadata, and route
 and socket views exclude management traffic. Known private markers in returned
 observations invalidate an episode. This guard is not an exhaustive shortcut
 audit. CPU telemetry is collected out of band so endpoint contention cannot starve it.
-`healthy_reference` returns measured normal service history under the same
+`healthy_reference` returns five measured normal service observations under the same
 workload, including loaded TCP RTT and idle ping RTT separately. Queueing and
 some drops can occur in healthy saturating TCP runs. History is not a current
 health oracle: a diagnosis still requires observations of the current network.

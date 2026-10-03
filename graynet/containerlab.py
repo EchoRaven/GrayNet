@@ -498,18 +498,25 @@ class ContainerlabBackend:
     def healthy_reference(self) -> dict[str, Any]:
         """Operational history only, never injector selection or oracle status."""
         phase = self.evidence.get("phases", {}).get("baseline", {})
-        records = phase.get("records", [])
-        if not records or "checks" not in phase:
+        # Public operational history has a fixed window. Private admission
+        # sample counts differ for temporal cases and must not identify them.
+        records = phase.get("records", [])[:5]
+        if len(records) != 5 or "checks" not in phase:
             raise ValueError("normal workload reference is unavailable")
-        queue = [sample.get("backlog_bytes") for record in records for sample in record.get("queue_samples", [])]
+        queue_samples = [sample for record in records for sample in record.get("queue_samples", [])]
+        queue = [sample.get("backlog_bytes") for sample in queue_samples]
+        drop_counts = [int(match.group(1)) for sample in queue_samples
+                       if (match := re.search(r"dropped (\d+)", sample.get("raw", "")))]
+        first, last = records[0].get("started_monotonic"), records[-1].get("finished_monotonic")
+        span = last - first if type(first) in (int, float) and type(last) in (int, float) and last >= first else None
         return {"workload_duration_seconds": self.duration,
-                "reference_flows": len(records), "measurement_seconds": phase.get("measurement_seconds"),
+                "reference_flows": len(records), "measurement_seconds": span,
                 "throughput_mbps": [record["throughput_mbps"] for record in records],
                 "tcp_mean_rtt_ms": [self._tcp_mean_rtt(record) for record in records],
                 "idle_ping_rtt_ms": phase["checks"].get("rtt_avg_ms"),
                 "queue": {"node": self.queue_node, "interface": self.queue_interface,
                           "max_backlog_bytes": max((value for value in queue if type(value) is int), default=None),
-                          "drops_during_reference": phase.get("qdisc_delta", {}).get("dropped")},
+                          "drops_during_reference": drop_counts[-1] - drop_counts[0] if drop_counts and drop_counts[-1] >= drop_counts[0] else None},
                 "context": "Normal observations under the same standard workload. Loaded TCP RTT is not idle ping RTT; queueing and some drops can occur in normal runs."}
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident"):
