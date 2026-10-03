@@ -354,6 +354,7 @@ class ContainerlabBackend:
                 raise BackendCommandError("the delay case unintentionally dropped packets")
         after = self._qdisc()
         self.evidence["phases"][phase] = {
+            "measurement_seconds": elapsed,
             "throughput_mbps": samples,
             "records": records,
             "checks": checks,
@@ -445,7 +446,31 @@ class ContainerlabBackend:
         if "agent_window" in self.evidence:
             record["origin"] = "agent_probe"
             self.evidence["agent_window"]["records"].append(record)
-        return {"throughput_mbps": record["throughput_mbps"], "duration_seconds": self.duration}
+        return {"throughput_mbps": record["throughput_mbps"], "duration_seconds": self.duration,
+                "tcp_mean_rtt_ms": self._tcp_mean_rtt(record)}
+
+    @staticmethod
+    def _tcp_mean_rtt(record) -> float | None:
+        streams = record.get("iperf", {}).get("end", {}).get("streams", [])
+        value = streams[0].get("sender", {}).get("mean_rtt") if streams else None
+        return value / 1000 if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
+
+    def healthy_reference(self) -> dict[str, Any]:
+        """Operational history only, never injector selection or oracle status."""
+        phase = self.evidence.get("phases", {}).get("baseline", {})
+        records = phase.get("records", [])
+        if not records or "checks" not in phase:
+            raise ValueError("normal workload reference is unavailable")
+        queue = [sample.get("backlog_bytes") for record in records for sample in record.get("queue_samples", [])]
+        return {"workload_duration_seconds": self.duration,
+                "reference_flows": len(records), "measurement_seconds": phase.get("measurement_seconds"),
+                "throughput_mbps": [record["throughput_mbps"] for record in records],
+                "tcp_mean_rtt_ms": [self._tcp_mean_rtt(record) for record in records],
+                "idle_ping_rtt_ms": phase["checks"].get("rtt_avg_ms"),
+                "queue": {"node": self.queue_node, "interface": self.queue_interface,
+                          "max_backlog_bytes": max((value for value in queue if type(value) is int), default=None),
+                          "drops_during_reference": phase.get("qdisc_delta", {}).get("dropped")},
+                "context": "Normal observations under the same standard workload. Loaded TCP RTT is not idle ping RTT; queueing and some drops can occur in normal runs."}
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident"):
         if self.case.validation.pattern != "sustained":

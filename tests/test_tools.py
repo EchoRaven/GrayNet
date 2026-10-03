@@ -106,6 +106,18 @@ def test_every_successful_network_observation_has_a_traceable_id():
     assert output["observation_id"] == broker.trace[0]["observation_id"] == "obs-0001"
 
 
+def test_normal_reference_is_read_only_bounded_and_citable_history():
+    tools = make_tools()
+    tools.reference = lambda: {"tcp_mean_rtt_ms": [105], "idle_ping_rtt_ms": 10}
+    broker = ToolBroker(tools, max_calls=1, timeout_seconds=10)
+    result = broker.dispatch(call_message("healthy_reference"))
+    output = json.loads(result["result"]["content"][0]["text"])
+    assert output["tcp_mean_rtt_ms"] == [105] and output["observation_id"] == "obs-0001"
+    assert broker.dispatch(call_message("healthy_reference"))["result"]["isError"]
+    with pytest.raises(ValueError):
+        tools.call("healthy_reference", {"path": "/private/answer"})
+
+
 @pytest.mark.parametrize("argv", [["ip", "-j", "addr", "show"], ["ip", "-j", "-s", "link", "show"],
                                  ["ip", "-j", "-s", "link", "show", "dev", "eth3"]])
 def test_all_interface_views_hide_simulator_and_management_artifacts(argv):

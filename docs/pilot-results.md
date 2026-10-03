@@ -146,3 +146,24 @@ workload-server logging, two fresh validation runs passed: 37.90 / 6.84 / 37.72
 Mbps and 37.94 / 6.61 / 37.92 Mbps (`endpoint-affinity-{3,4}`). The threshold and
 affected-sample requirement were unchanged. These admission runs are not agent
 evaluations; further end-to-end checks use a new frozen revision.
+
+The first revised endpoint Codex run (`endpoint-final-codex-1`) was valid during
+diagnosis but the agent misclassified secondary queue drops as an independent
+fault. Its incorrect component/mechanism labels remain unchanged. The next
+seven-case batch (`portfolio-integration-3`, `d6a0fd8`) admitted every case and
+produced five correct diagnoses; the endpoint was valid and correctly diagnosed.
+
+Trace review then found an observation-contract confound in the healthy control:
+the context described approximately 10 ms RTT without specifying that it was idle
+RTT. The standard healthy TCP workload itself fills the operational queue;
+baseline TCP mean RTT was approximately 101--114 ms in that episode. Codex
+flagged loaded latency as degradation despite meeting the throughput expectation.
+The recorded false-alarm score is retained, but it is not clean evidence of an
+agent failure under an unambiguous latency expectation.
+
+The context now distinguishes idle and loaded measurements. A new
+`healthy_reference` tool returns actual normal observations under the same
+workload, without fault selection or oracle status. Current probes report loaded
+TCP RTT too. The answer contract still requires current observations: the agent
+cannot submit based only on a known-healthy historical reference. Further runs
+use a new cohort; the earlier batch is not rescored after this clarification.

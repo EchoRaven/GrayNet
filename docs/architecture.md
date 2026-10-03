@@ -73,6 +73,14 @@ still collecting recovery measurements. Probe/observer execution errors are
 separate backend errors. Completed samples and private workload-server logs are
 retained even when a later measurement fails.
 
+Agents can read normal historical throughput, loaded TCP RTT, idle ping RTT and
+queue observations through `healthy_reference`. These are projections of actual
+healthy measurements, identical in shape across incident types; no injector,
+admission decision or answer key is returned. A normal TCP flow can fill the
+operational queue and increase RTT even without an injected fault, so idle RTT
+is not a loaded-latency target. Current throughput probes report the same TCP
+timing type. History alone cannot satisfy the investigation/evidence contract.
+
 The sustained validator requires repeated nonnegative measurements, a stable
 healthy baseline, a threshold-crossing median change, an affected-sample fraction,
 and recovery. Healthy controls require stability. Temporal cases use a separate

@@ -260,6 +260,7 @@ class CodexDriver:
                 "Do not change network configuration. Work autonomously. Investigate before concluding, and "
                 "submit a structured diagnosis with observations supporting your conclusion. Do not assume "
                 "that a reported slowdown establishes a fault: a healthy network is also a possible answer. "
+                "Use healthy_reference to compare observations under the same workload. Idle ping RTT is not the normal RTT under a saturating TCP workload. "
                 f"You have {self.timeout_seconds} seconds and at most {self.max_tool_calls} network tool calls.\n\n"
                 f"Incident report:\n{prompt}\n\nOperational context:\n{self.tools.inventory}"
                 f"\n\nAnswer format: choose component from {json.dumps(self.tools.policy.components)} and mechanism from "
@@ -320,7 +321,7 @@ class CodexDriver:
                     and event["item"].get("type") == "agent_message"), None)
                 if process.returncode != 0:
                     raise CodexAgentError(f"Codex exited with status {process.returncode}; inspect its stderr and event artifacts")
-                if not any(entry["status"] == "completed" and entry["tool"] != "network_inventory"
+                if not any(entry["status"] == "completed" and entry["tool"] not in ("network_inventory", "healthy_reference")
                            and entry["result"].get("exit_code", 0) == 0 for entry in broker.trace):
                     raise CodexAgentError("Codex submitted without inspecting the network")
                 answer = parse_diagnosis(final, self.schema)

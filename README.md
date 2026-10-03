@@ -38,7 +38,7 @@ uv run pytest
 
 ## Evaluate Codex on Linux
 
-Requires Docker, Containerlab, `ethtool`, `nsenter` (util-linux), iproute2,
+Requires Linux with cgroup v2, Docker, Containerlab, `ethtool`, `nsenter` (util-linux), iproute2,
 Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
 from a CLI login (subscription or API-key authentication). From the repo root:
 
@@ -140,6 +140,10 @@ Linux/FRR interface views exclude emulator and management metadata, and route
 and socket views exclude management traffic. Known private markers in returned
 observations invalidate an episode. This guard is not an exhaustive shortcut
 audit. CPU telemetry is collected out of band so endpoint contention cannot starve it.
+`healthy_reference` returns measured normal service history under the same
+workload, including loaded TCP RTT and idle ping RTT separately. Queueing and
+some drops can occur in healthy saturating TCP runs. History is not a current
+health oracle: a diagnosis still requires observations of the current network.
 
 Summaries separate environment and answer-contract revisions, retain valid agent
 errors in the denominator, and include per-case outcomes, failure categories,

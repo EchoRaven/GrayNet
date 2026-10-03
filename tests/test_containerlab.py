@@ -127,3 +127,23 @@ def test_phase_measurement_failure_keeps_completed_samples(monkeypatch):
     phase = backend.evidence["phases"]["baseline"]
     assert phase["throughput_mbps"] == [38] and phase["records"] == [{"throughput_mbps": 38}]
     assert "second measurement failed" in phase["measurement_error"]
+
+
+def test_normal_reference_distinguishes_idle_and_loaded_rtt_without_answer_key():
+    from graynet.containerlab import ContainerlabBackend
+    record = {"throughput_mbps": 38, "iperf": {"end": {"streams": [{"sender": {"mean_rtt": 105000}}]}},
+              "queue_samples": [{"backlog_bytes": 500000, "raw": "qdisc tbf private"}]}
+    phase = {"records": [record] * 5, "checks": {"rtt_avg_ms": 10}, "qdisc_delta": {"dropped": 50}, "measurement_seconds": 25}
+    references = []
+    for name in ("healthy_control", "link_loss", "endpoint_overload"):
+        case = load_case(Path(__file__).parents[1] / "cases" / name)
+        backend = ContainerlabBackend(case)
+        backend.evidence["phases"]["baseline"] = phase
+        reference = backend.healthy_reference()
+        assert reference["tcp_mean_rtt_ms"] == [105] * 5 and reference["idle_ping_rtt_ms"] == 10
+        assert reference["queue"]["max_backlog_bytes"] == 500000
+        assert reference["reference_flows"] == 5 and reference["measurement_seconds"] == 25
+        import json
+        assert not any(secret in json.dumps(reference) for secret in (case.case_id, "qdisc", "ground_truth", "workers", "loss_percent"))
+        references.append(reference)
+    assert references[0] == references[1] == references[2]

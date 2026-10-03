@@ -179,7 +179,8 @@ def main() -> int:
             if not case.environment:
                 raise ValueError("a Codex case needs a public operational environment description")
             tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock,
-                                 policy=backend.network.policy, probe=getattr(backend, "probe_for_agent", None))
+                                 policy=backend.network.policy, probe=getattr(backend, "probe_for_agent", None),
+                                 reference=getattr(backend, "healthy_reference", None))
             driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
                 model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls,
                 runtime_context=lambda: {"environment_runtime_sha256": runtime_environment_fingerprint(backend.evidence)})

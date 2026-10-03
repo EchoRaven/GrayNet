@@ -105,5 +105,5 @@ def test_agent_probe_uses_the_same_workload_and_records_validation_evidence(monk
     backend = ContainerlabBackend(load_case(ROOT / "cases/link_loss"))
     backend.evidence["agent_window"] = {"records": []}
     monkeypatch.setattr(backend, "_service_sample", lambda duration: {"throughput_mbps": 8, "started_monotonic": 1, "finished_monotonic": 5})
-    assert backend.probe_for_agent() == {"throughput_mbps": 8, "duration_seconds": 4}
+    assert backend.probe_for_agent() == {"throughput_mbps": 8, "duration_seconds": 4, "tcp_mean_rtt_ms": None}
     assert backend.evidence["agent_window"]["records"][0]["origin"] == "agent_probe"

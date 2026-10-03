@@ -208,10 +208,16 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
         {
             "name": "throughput_probe",
             "description": (
-                "Measure receiver-side TCP throughput using the configured standard service workload. "
+                "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. "
                 "The probe uses the standard service workload and is serialized with monitoring "
                 "so a second test flow does not create its own slowdown."
             ),
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {"readOnlyHint": True},
+        },
+        {
+            "name": "healthy_reference",
+            "description": "Read normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters. Compare like measurement types and workloads. This is history, not current network health.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
             "annotations": {"readOnlyHint": True},
         },
@@ -231,6 +237,7 @@ class NetworkTools:
         executor: Callable[..., Any] = _command,
         policy: DiagnosticPolicy = DEFAULT_POLICY,
         probe: Callable[[], dict[str, Any]] | None = None,
+        reference: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.inventory = inventory
         self.lab_name = lab_name
@@ -238,12 +245,17 @@ class NetworkTools:
         self.executor = executor
         self.policy = policy
         self.probe = probe
+        self.reference = reference
 
     def call(self, name: str, arguments: dict[str, Any]) -> Any:
         if not isinstance(arguments, dict):
             raise ValueError("tool arguments must be an object")
         if name == "network_inventory" and not arguments:
             return {"context": self.inventory, "commands": tool_definitions(self.policy)[1]["description"]}
+        if name == "healthy_reference" and not arguments:
+            if self.reference is None:
+                raise ValueError("normal workload reference is unavailable")
+            return self.reference()
         if name == "throughput_probe" and not arguments:
             if self.probe is not None:
                 return self.probe()

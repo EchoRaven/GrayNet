@@ -75,7 +75,8 @@ def audit_evidence(answer: Diagnosis, trace: list[dict[str, Any]]) -> dict[str, 
     references = list(answer.evidence)
     invalid = [reference for reference in references if not re.fullmatch(r"obs-[0-9]{4,}", reference) or reference not in observed]
     duplicate = len(set(references)) != len(references)
-    return {"passed": bool(references) and not invalid and not duplicate,
+    current = any(reference in observed and observed[reference]["tool"] != "healthy_reference" for reference in references)
+    return {"passed": bool(references) and not invalid and not duplicate and current,
             "references": references, "invalid_references": invalid, "duplicate_references": duplicate,
             "observed_tools": [observed[reference]["tool"] for reference in references if reference in observed],
             "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."}

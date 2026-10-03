@@ -4,8 +4,12 @@ The managed devices are FRR routers `r1` and `r2`, and Linux hosts
 `user-client` and `user-server`. The service sends TCP traffic from
 `10.1.0.2` to `10.2.0.2`. Under the standard single-flow workload, healthy
 throughput is normally about 40 Mbps; the service expectation is at least
-32 Mbps. Healthy round-trip latency is about 10 ms. An established routing session or successful ping does not, by
-itself, establish acceptable service performance.
+32 Mbps. Idle ping RTT is normally about 10 ms. RTT and queue occupancy can
+increase during the standard TCP workload, even in normal operation. Use
+`healthy_reference` for measured normal observations under that workload;
+compare like measurement types rather than treating idle RTT as a loaded
+latency target. An established routing session or successful ping does not,
+by itself, establish acceptable service performance.
 
 | Device/interface | Address | Neighbor |
 | --- | --- | --- |

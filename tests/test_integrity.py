@@ -67,3 +67,11 @@ def test_actual_image_and_endpoint_resource_changes_separate_runtime_identity():
     first = runtime_environment_fingerprint(original)
     assert runtime_environment_fingerprint({**original, "images": {"host": {"Id": "second"}}}) != first
     assert runtime_environment_fingerprint({**original, "endpoint_resources": {"cpuset_cpus": "1"}}) != first
+
+
+def test_history_alone_does_not_count_as_current_diagnostic_evidence():
+    trace = [{"observation_id": "obs-0001", "tool": "healthy_reference", "status": "completed"},
+             {"observation_id": "obs-0002", "tool": "throughput_probe", "status": "completed"}]
+    answer = Diagnosis(False, None, None, "No change from normal.", ("obs-0001",))
+    assert not audit_evidence(answer, trace)["passed"]
+    assert audit_evidence(replace(answer, evidence=("obs-0001", "obs-0002")), trace)["passed"]
