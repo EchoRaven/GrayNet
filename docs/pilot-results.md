@@ -81,3 +81,15 @@ Recorded agent trajectories have also been converted to ATIF v1.7. The old
 custom trajectory JSON and Markdown are archived in each run's
 `agent/legacy/pre-atif/`. Raw logs, diagnosis scores and recorded usage are
 unchanged; only derived views and manifest artifact hashes were updated.
+
+## Committed artifact-pipeline check
+
+Fresh Codex episodes exercised commit `61cdaa2` on the same Linux VM, using
+locked Python dependencies, `gpt-6-astra` / low, a 180-second deadline, and
+40 tool calls. Congestion was valid at 39.73 / 5.10 / 39.72 Mbps and Codex
+correctly detected, localized, and classified it (23 calls, 73.7 seconds).
+The matched healthy episode was valid at 39.74 / 39.73 / 39.75 Mbps and Codex
+correctly reported no degradation. Both native ATIF exports validated and both
+run manifests matched every artifact hash. These remain integration checks,
+not an estimate of benchmark performance. Records are under
+`results/checkpoints/61cdaa2-{congestion,healthy}/`.

@@ -18,9 +18,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from graynet.case import CaseDefinition
+from graynet.network import load_network
 from graynet.runner import Phase
 from graynet.validation import validate_sustained_case
 
@@ -52,20 +51,22 @@ def _positive_number(value: Any, name: str) -> float:
     return float(value)
 
 
-class ContainerlabCongestionBackend:
-    """Deploy, verify, and clean up the primary-path congestion case.
-
-    The fixed node names and addresses are deliberate: this first backend
-    accepts one known topology, not arbitrary commands from a YAML manifest.
-    """
-
-    LAB_NAME = "graynet-primary-congestion"
-    NODES = ("r1", "r2", "user-client", "user-server", "load-client", "load-server")
-    USER_SERVER_IP = "10.2.0.2"
-    LOAD_SERVER_IP = "10.4.0.2"
+class ContainerlabBackend:
+    """Run bounded fault primitives against a topology and environment profile."""
 
     def __init__(self, case: CaseDefinition):
         self.case = case
+        self.network = load_network(case)
+        self.LAB_NAME = self.network.lab_name
+        self.NODES = self.network.nodes
+        self.USER_SERVER_IP = self.network.policy.server_ip
+        self.LOAD_SERVER_IP = self.network.background["server_ip"]
+        self.client = case.workload["client"]
+        self.server = case.workload["server"]
+        self.load_client = self.network.background["client"]
+        self.load_server = self.network.background["server"]
+        self.queue_node = self.network.queue["node"]
+        self.queue_interface = self.network.queue["interface"]
         self.owned = False
         self.evidence: dict[str, Any] = {"phases": {}}
         self.workload_lock = threading.Lock()
@@ -80,37 +81,14 @@ class ContainerlabCongestionBackend:
             raise ValueError("fault duration must exceed the incident measurement window")
         if (
             case.workload.get("kind") != "iperf3"
-            or case.workload.get("client") != "user-client"
-            or case.workload.get("server") != "user-server"
-            or case.workload.get("server_ip") != self.USER_SERVER_IP
             or (not self.is_control and (
                 case.fault.get("kind") != "cross_traffic"
-                or case.fault.get("client") != "load-client"
-                or case.fault.get("server") != "load-server"
+                or case.fault.get("client") != self.load_client
+                or case.fault.get("server") != self.load_server
                 or case.fault.get("server_ip") != self.LOAD_SERVER_IP
             ))
         ):
-            raise ValueError("this backend only supports the primary_congestion case layout")
-        try:
-            topology = yaml.safe_load(case.topology.read_text(encoding="utf-8"))
-        except yaml.YAMLError as exc:
-            raise ValueError(f"invalid Containerlab topology YAML: {exc}") from exc
-        if not isinstance(topology, dict) or not isinstance(topology.get("topology"), dict):
-            raise ValueError("topology must be a Containerlab mapping")
-        nodes = topology["topology"].get("nodes")
-        if topology.get("name") != self.LAB_NAME or not isinstance(nodes, dict) or set(nodes) != set(self.NODES):
-            raise ValueError("topology name or nodes do not match the primary_congestion backend")
-        for router in ("r1", "r2"):
-            binds = nodes[router].get("binds", [])
-            expected_mounts = {"/etc/frr/daemons", "/etc/frr/frr.conf", "/etc/frr/vtysh.conf"}
-            actual_mounts = set()
-            for bind in binds:
-                parts = bind.split(":")
-                if len(parts) != 3 or parts[2] != "ro" or not (case.directory / parts[0]).is_file():
-                    raise ValueError("router configs must be existing read-only bind mounts")
-                actual_mounts.add(parts[1])
-            if actual_mounts != expected_mounts:
-                raise ValueError("router configuration mount targets do not match FRR")
+            raise ValueError("this backend only supports iperf3 and profile-defined cross traffic")
 
     def _container(self, node: str) -> str:
         if node not in self.NODES:
@@ -131,8 +109,8 @@ class ContainerlabCongestionBackend:
             raise BackendCommandError(f"{node} did not return a BGP JSON summary: {raw[-500:]}")
         summary = json.loads(raw[start:])
         peers = summary.get("peers", {})
-        if len(peers) != 2 or any(peer.get("state") != "Established" for peer in peers.values()):
-            raise BackendCommandError(f"{node} BGP sessions are not both established: {peers}")
+        if set(peers) != set(self.network.bgp_peers[node]) or any(peer.get("state") != "Established" for peer in peers.values()):
+            raise BackendCommandError(f"{node} expected BGP sessions are not established: {peers}")
         return {"peers": {address: peer["state"] for address, peer in peers.items()}, "prefixes_received": {address: peer.get("pfxRcd") for address, peer in peers.items()}}
 
     def _route(self, node: str, destination: str, expected: str) -> str:
@@ -142,7 +120,7 @@ class ContainerlabCongestionBackend:
         return route
 
     def _qdisc(self) -> dict[str, int]:
-        raw = self._docker("r1", "tc", "-s", "qdisc", "show", "dev", "eth3")
+        raw = self._docker(self.queue_node, "tc", "-s", "qdisc", "show", "dev", self.queue_interface)
         if "qdisc tbf" not in raw:
             raise BackendCommandError(f"primary-link shaper is absent: {raw}")
         matches = {key: re.search(rf"{key} (\d+)", raw) for key in ("dropped", "overlimits")}
@@ -151,7 +129,7 @@ class ContainerlabCongestionBackend:
         return {key: int(match.group(1)) for key, match in matches.items()}
 
     def _queue_snapshot(self) -> dict[str, Any]:
-        raw = self._docker("r1", "tc", "-s", "qdisc", "show", "dev", "eth3")
+        raw = self._docker(self.queue_node, "tc", "-s", "qdisc", "show", "dev", self.queue_interface)
         backlog = re.search(r"backlog (\d+)b (\d+)p", raw)
         return {"timestamp": datetime.now(timezone.utc).isoformat(), "raw": raw.strip(),
                 "backlog_bytes": int(backlog.group(1)) if backlog else None,
@@ -167,7 +145,7 @@ class ContainerlabCongestionBackend:
             started = datetime.now(timezone.utc).isoformat()
             queue = []
             with ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(self._docker, "user-client", "iperf3", "-c", self.USER_SERVER_IP,
+                future = pool.submit(self._docker, self.client, "iperf3", "-c", self.USER_SERVER_IP,
                                      "-t", str(duration), "-J", timeout=duration + 20)
                 while not future.done():
                     queue.append(self._queue_snapshot())
@@ -181,30 +159,27 @@ class ContainerlabCongestionBackend:
                     "iperf": data, "queue_samples": queue}
 
     def _host_bytes(self, node: str, direction: str) -> int:
-        if node not in ("load-client", "load-server") or direction not in ("tx", "rx"):
+        if node not in (self.load_client, self.load_server) or direction not in ("tx", "rx"):
             raise ValueError("unsupported host counter")
-        raw = self._docker(node, "ip", "-j", "-s", "link", "show", "dev", "eth1")
+        raw = self._docker(node, "ip", "-j", "-s", "link", "show", "dev", self.network.background["interface"])
         try:
             return int(json.loads(raw)[0]["stats64"][direction]["bytes"])
         except (IndexError, KeyError, TypeError, ValueError) as exc:
             raise BackendCommandError(f"cannot read {node} interface counters: {raw[-500:]}") from exc
 
     def _checks(self) -> dict[str, Any]:
-        r1 = self._bgp_summary("r1")
-        r2 = self._bgp_summary("r2")
-        user_route = self._route("r1", self.USER_SERVER_IP, "via 10.12.0.2 dev eth3")
-        return_route = self._route("r2", "10.1.0.2", "via 10.12.0.1 dev eth1")
-        load_route = self._route("r1", self.LOAD_SERVER_IP, "via 10.12.0.2 dev eth3")
-        load_return_route = self._route("r2", "10.3.0.2", "via 10.12.0.1 dev eth1")
-        ping = self._docker("user-client", "ping", "-c", "3", "-W", "1", self.USER_SERVER_IP, timeout=8)
+        peers = {node: self._bgp_summary(node) for node in self.network.bgp_peers}
+        routes = {name: self._route(route["node"], route["destination"], f"via {route['via']} dev {route['interface']}")
+                  for name, route in self.network.routes.items()}
+        ping = self._docker(self.client, "ping", "-c", "3", "-W", "1", self.USER_SERVER_IP, timeout=8)
         return {
-            "bgp": {"r1": r1, "r2": r2},
-            "routes": {"user": user_route, "return": return_route, "load": load_route, "load_return": load_return_route},
+            "bgp": peers,
+            "routes": routes,
             "ping": ping.strip(),
         }
 
     def _load_running(self) -> bool:
-        result = _command(["docker", "exec", self._container("load-client"), "pgrep", "-x", "iperf3"], check=False)
+        result = _command(["docker", "exec", self._container(self.load_client), "pgrep", "-x", "iperf3"], check=False)
         if result.returncode not in (0, 1):
             raise BackendCommandError(f"could not inspect cross traffic: {result.stderr.strip()}")
         return result.returncode == 0
@@ -218,7 +193,6 @@ class ContainerlabCongestionBackend:
         existing = set(names) & {self._container(node) for node in self.NODES}
         if existing:
             raise BackendCommandError(f"refusing to reuse an existing lab: {', '.join(sorted(existing))}")
-        _command(["docker", "image", "inspect", "graynet-host:0.1"], timeout=15)
         self.evidence["runtime"] = {
             "containerlab": _command(["containerlab", "version"], timeout=15).stdout.strip(),
             "docker": _command(["docker", "version", "--format", "{{.Server.Version}}"], timeout=15).stdout.strip(),
@@ -233,21 +207,21 @@ class ContainerlabCongestionBackend:
         sources += list(repository.joinpath("docker").rglob("*"))
         sources += [repository / "pyproject.toml", repository / "uv.lock"]
         # Include bound FRR configs for the healthy control, which reuses them.
-        sources += list(repository.joinpath("cases/primary_congestion/frr").glob("*"))
+        sources += [self.network.path, *self.network.bound_files]
         self.evidence["source_snapshot"] = {
             str(path.relative_to(repository)): {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                               "content": path.read_text(encoding="utf-8")}
             for path in sources if path.is_file() and "clab-" not in str(path)
         }
         self.evidence["images"] = {}
-        for image in ("graynet-host:0.1", "quay.io/frrouting/frr:10.4.1"):
+        for image in sorted({node["image"] for node in self.network.topology["topology"]["nodes"].values()}):
             info = json.loads(_command(["docker", "image", "inspect", image], timeout=15).stdout)[0]
             self.evidence["images"][image] = {key: info.get(key) for key in ("Id", "RepoDigests", "Architecture")}
         self.owned = True
         _command(["containerlab", "deploy", "--topo", str(case.topology)], timeout=240)
         self._wait_for_routing()
-        self._docker("user-server", "iperf3", "-s", detached=True)
-        self._docker("load-server", "iperf3", "-s", detached=True)
+        self._docker(self.server, "iperf3", "-s", detached=True)
+        self._docker(self.load_server, "iperf3", "-s", detached=True)
         time.sleep(1)
         self.evidence["post_deploy"] = self._checks()
 
@@ -272,8 +246,8 @@ class ContainerlabCongestionBackend:
         if phase != "incident" and load_running:
             raise BackendCommandError(f"cross traffic is unexpectedly active in {phase}")
         before = self._qdisc()
-        tx_before = self._host_bytes("load-client", "tx")
-        rx_before = self._host_bytes("load-server", "rx")
+        tx_before = self._host_bytes(self.load_client, "tx")
+        rx_before = self._host_bytes(self.load_server, "rx")
         started = time.monotonic()
         samples = []
         records = []
@@ -282,8 +256,8 @@ class ContainerlabCongestionBackend:
             records.append(record)
             samples.append(record["throughput_mbps"])
         elapsed = time.monotonic() - started
-        tx_after = self._host_bytes("load-client", "tx")
-        rx_after = self._host_bytes("load-server", "rx")
+        tx_after = self._host_bytes(self.load_client, "tx")
+        rx_after = self._host_bytes(self.load_server, "rx")
         load_tx_mbps = (tx_after - tx_before) * 8 / elapsed / 1_000_000
         load_rx_mbps = (rx_after - rx_before) * 8 / elapsed / 1_000_000
         if phase == "incident" and not self.is_control and not self._load_running():
@@ -319,7 +293,7 @@ class ContainerlabCongestionBackend:
             self.evidence["injection"] = {"kind": "none"}
             return
         self._docker(
-            "load-client", "iperf3", "-c", self.LOAD_SERVER_IP, "-u", "-b", f"{self.rate:g}M",
+            self.load_client, "iperf3", "-c", self.LOAD_SERVER_IP, "-u", "-b", f"{self.rate:g}M",
             "-l", "1200", "-t", str(self.fault_duration), detached=True,
         )
         time.sleep(1)
@@ -371,7 +345,7 @@ class ContainerlabCongestionBackend:
     def recover(self, case: CaseDefinition) -> None:
         if not self.owned:
             return
-        result = _command(["docker", "exec", self._container("load-client"), "pkill", "-x", "iperf3"], check=False)
+        result = _command(["docker", "exec", self._container(self.load_client), "pkill", "-x", "iperf3"], check=False)
         if result.returncode not in (0, 1):
             raise BackendCommandError(f"could not stop cross traffic: {result.stderr.strip()}")
         time.sleep(1)
@@ -385,3 +359,7 @@ class ContainerlabCongestionBackend:
                 _command(["containerlab", "destroy", "--topo", str(case.topology), "--cleanup"], timeout=120)
             finally:
                 self.owned = False
+
+
+# Compatibility for existing imports; the implementation is profile-driven.
+ContainerlabCongestionBackend = ContainerlabBackend

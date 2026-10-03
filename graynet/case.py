@@ -45,6 +45,7 @@ class CaseDefinition:
     ground_truth: GroundTruth
     validation: ValidationSpec
     environment: str = ""
+    network: str | None = None
 
 
 def _object(value: Any, field: str) -> dict[str, Any]:
@@ -92,7 +93,7 @@ def load_case(directory: Path | str) -> CaseDefinition:
         raise CaseFormatError(f"invalid YAML in {manifest}: {exc}") from exc
     _allowed_keys(
         raw,
-        {"schema_version", "id", "title", "topology", "workload", "fault", "ground_truth", "validation", "environment"},
+        {"schema_version", "id", "title", "topology", "workload", "fault", "ground_truth", "validation", "environment", "network"},
         "scenario",
     )
     if type(raw.get("schema_version")) is not int or raw["schema_version"] != 1:
@@ -102,6 +103,9 @@ def load_case(directory: Path | str) -> CaseDefinition:
     if re.fullmatch(r"[a-z0-9][a-z0-9_-]*", case_id) is None:
         raise CaseFormatError("id must be a lowercase slug")
     title = _text(raw.get("title"), "title")
+    network = raw.get("network")
+    if network is not None and (not isinstance(network, str) or re.fullmatch(r"[a-z0-9][a-z0-9_-]*", network) is None):
+        raise CaseFormatError("network must be an environment profile slug")
     topology_name = Path(_text(raw.get("topology"), "topology"))
     if topology_name.is_absolute():
         raise CaseFormatError("topology must be a path inside the case directory")
@@ -193,4 +197,5 @@ def load_case(directory: Path | str) -> CaseDefinition:
             min_affected_fraction=affected,
         ),
         environment=environment,
+        network=network,
     )

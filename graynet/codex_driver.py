@@ -1,6 +1,7 @@
 """Codex CLI adapter with a disposable container and evaluator-side MCP tools."""
 
 from dataclasses import asdict
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -41,12 +42,18 @@ class CodexAgentError(RuntimeError):
     pass
 
 
-def parse_diagnosis(text: str) -> Diagnosis:
+def diagnosis_schema(components: list[str]) -> dict[str, Any]:
+    schema = deepcopy(DIAGNOSIS_SCHEMA)
+    schema["properties"]["component"]["enum"] = [*components, None]
+    return schema
+
+
+def parse_diagnosis(text: str, schema: dict[str, Any] = DIAGNOSIS_SCHEMA) -> Diagnosis:
     try:
         value = json.loads(text)
     except (ValueError, TypeError) as exc:
         raise CodexAgentError("Codex did not submit valid diagnosis JSON") from exc
-    if not isinstance(value, dict) or set(value) != set(DIAGNOSIS_SCHEMA["required"]):
+    if not isinstance(value, dict) or set(value) != set(schema["required"]):
         raise CodexAgentError("Codex diagnosis has missing or unexpected fields")
     if type(value["detected"]) is not bool:
         raise CodexAgentError("detected must be a boolean")
@@ -56,7 +63,7 @@ def parse_diagnosis(text: str) -> Diagnosis:
             raise CodexAgentError(f"{field} must be a nonempty string or null")
         if value["detected"] != (label is not None):
             raise CodexAgentError("a detected incident needs component and mechanism; a healthy answer needs null labels")
-        if label not in DIAGNOSIS_SCHEMA["properties"][field]["enum"]:
+        if label not in schema["properties"][field]["enum"]:
             raise CodexAgentError(f"{field} is not in the public answer vocabulary")
     if not isinstance(value["explanation"], str) or not value["explanation"].strip():
         raise CodexAgentError("diagnosis must explain its conclusion")
@@ -135,6 +142,7 @@ class CodexDriver:
         if type(timeout_seconds) is not int or timeout_seconds < 1 or type(max_tool_calls) is not int or max_tool_calls < 1:
             raise ValueError("agent time and tool budgets must be positive integers")
         self.tools = tools
+        self.schema = diagnosis_schema(tools.policy.components)
         self.auth_file = auth_file
         self.artifacts = artifacts
         self.model = model
@@ -147,8 +155,8 @@ class CodexDriver:
             "timeout_seconds": timeout_seconds, "max_tool_calls": max_tool_calls, "estimated_cost_usd": None,
             "tool_definitions": [{"type": "function", "function": {
                 "name": definition["name"], "description": definition["description"], "parameters": definition["inputSchema"],
-            }} for definition in tool_definitions()],
-            "answer_schema_sha256": hashlib.sha256(json.dumps(DIAGNOSIS_SCHEMA, sort_keys=True).encode()).hexdigest()}
+            }} for definition in tool_definitions(tools.policy)],
+            "answer_schema_sha256": hashlib.sha256(json.dumps(self.schema, sort_keys=True).encode()).hexdigest()}
 
     def preflight(self) -> None:
         if self.auth_file.is_symlink() or not self.auth_file.is_file():
@@ -234,7 +242,7 @@ class CodexDriver:
             public.mkdir(mode=0o755)
             socket_dir.mkdir(mode=0o755)
             (public / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
-            (public / "diagnosis.schema.json").write_text(json.dumps(DIAGNOSIS_SCHEMA), encoding="utf-8")
+            (public / "diagnosis.schema.json").write_text(json.dumps(self.schema), encoding="utf-8")
             (public / "incident.md").write_text(prompt, encoding="utf-8")
             (public / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
             auth = root / "auth.json"
@@ -247,14 +255,14 @@ class CodexDriver:
                 "that a reported slowdown establishes a fault: a healthy network is also a possible answer. "
                 f"You have {self.timeout_seconds} seconds and at most {self.max_tool_calls} network tool calls.\n\n"
                 f"Incident report:\n{prompt}\n\nOperational context:\n{self.tools.inventory}"
-                f"\n\nAnswer format: choose component from {json.dumps(COMPONENT_LABELS)} and mechanism from "
+                f"\n\nAnswer format: choose component from {json.dumps(self.tools.policy.components)} and mechanism from "
                 f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
                 "For a healthy network, detected must be false and both labels must be null."
             )
             (inputs / "prompt.txt").write_text(instruction, encoding="utf-8")
             (inputs / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
             (inputs / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
-            (inputs / "diagnosis.schema.json").write_text(json.dumps(DIAGNOSIS_SCHEMA, indent=2) + "\n", encoding="utf-8")
+            (inputs / "diagnosis.schema.json").write_text(json.dumps(self.schema, indent=2) + "\n", encoding="utf-8")
             try:
                 broker.start(socket_dir / "tools.sock")
                 created_network = True
@@ -307,7 +315,7 @@ class CodexDriver:
                 if not any(entry["status"] == "completed" and entry["tool"] != "network_inventory"
                            and entry["result"].get("exit_code", 0) == 0 for entry in broker.trace):
                     raise CodexAgentError("Codex submitted without inspecting the network")
-                answer = parse_diagnosis(final)
+                answer = parse_diagnosis(final, self.schema)
                 (self.artifacts / "diagnosis.json").write_text(json.dumps(asdict(answer), indent=2) + "\n", encoding="utf-8")
                 self.metadata["status"] = "completed"
                 return answer

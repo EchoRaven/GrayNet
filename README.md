@@ -21,6 +21,11 @@ uv run pytest
 Requires Docker, Containerlab, Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
 from a CLI login (subscription or API-key authentication). From the repo root:
 
+Use `uv sync --locked` on the Linux host, then `sudo .venv/bin/python -m graynet`
+instead of system Python below. If the checkout is shared with macOS, give Linux
+its own environment with `UV_PROJECT_ENVIRONMENT=/opt/graynet-runtime/venv uv sync --locked`
+and use that environment's Python; do not reuse a macOS virtual environment.
+
 ```sh
 sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
 sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .

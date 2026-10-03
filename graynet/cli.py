@@ -28,7 +28,7 @@ def main() -> int:
     audit = commands.add_parser("audit-agent-isolation", help="test the agent sandbox and shortcut rejection without calling a model")
     audit.add_argument("--output", type=Path)
     for command, help_text in (
-        ("validate-case", "validate the first live Containerlab scenario on Linux"),
+        ("validate-case", "validate a live Containerlab scenario on Linux"),
         ("smoke-case", "run the live scenario with a scripted diagnostic smoke agent"),
         ("run-case", "evaluate Codex in an isolated container on a live network case"),
     ):
@@ -94,6 +94,12 @@ def main() -> int:
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
     if args.command == "check-case":
+        if case.network:
+            from graynet.network import load_network
+            try:
+                load_network(case)
+            except (ValueError, OSError) as exc:
+                parser.exit(1, f"invalid network profile: {exc}\n")
         print(f"case definition valid: {case.case_id}")
         return 0
 
@@ -134,7 +140,8 @@ def main() -> int:
             artifacts.stage("preflight")
             if not case.environment:
                 raise ValueError("a Codex case needs a public operational environment description")
-            tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock)
+            tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock,
+                                 policy=backend.network.policy)
             driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
                 model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls)
             driver.preflight()

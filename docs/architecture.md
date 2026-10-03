@@ -20,6 +20,15 @@ not live network behavior.
 
 The fixture in `tests/fixtures/sustained_congestion` illustrates the format. It is not an admitted benchmark case: its topology is only a contract fixture, and it has no live fault implementation.
 
+Live cases select a named profile under `environments/`. The profile defines
+managed device roles, permitted addresses, expected BGP peers/routes, the shaped
+interface, and background workload endpoints. Data-plane interfaces and lab/node
+identities come from the case topology. The backend, tool permissions, throughput
+probe, and public answer vocabulary use these definitions rather than fixed node
+names or the private ground truth. Router bind mounts are checked and snapshotted.
+The current backend supports Linux/FRR and bounded iperf3 workloads; a new router
+platform still needs an explicit backend implementation.
+
 ## One run
 
 ```text

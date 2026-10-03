@@ -19,6 +19,9 @@ def patch_backend(monkeypatch):
         LAB_NAME = "test"
         evidence = {"phases": {"baseline": [10]}}
         workload_lock = threading.Lock()
+        from graynet.tools import DEFAULT_POLICY
+        from types import SimpleNamespace
+        network = SimpleNamespace(policy=DEFAULT_POLICY)
 
         def __init__(self, case):
             pass

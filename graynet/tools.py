@@ -9,6 +9,7 @@ import time
 from typing import Any, Callable
 
 from graynet.containerlab import _command
+from graynet.network import DiagnosticPolicy
 
 MANAGED_INTERFACES = {
     "r1": ("eth1", "eth2", "eth3", "eth4"),
@@ -24,32 +25,33 @@ FRR_SHOW_COMMANDS = {
     "show bgp ipv4 unicast summary json", "show bgp ipv4 unicast json",
     "show ip route json", "show interface json",
 }
+DEFAULT_POLICY = DiagnosticPolicy(MANAGED_INTERFACES, frozenset({"r1", "r2"}), frozenset(PUBLIC_ADDRESSES), "user-client", "10.2.0.2")
 
 
-def validate_command(node: str, argv: list[str]) -> None:
+def validate_command(node: str, argv: list[str], policy: DiagnosticPolicy = DEFAULT_POLICY) -> None:
     """No shell, files, processes, management network, or config changes."""
-    if node not in MANAGED_INTERFACES:
+    if node not in policy.interfaces:
         raise ValueError("node is not a managed device")
     if not isinstance(argv, list) or not argv or any(not isinstance(part, str) for part in argv):
         raise ValueError("argv must be a nonempty list of strings")
     allowed = argv in (["ip", "-j", "addr", "show"], ["ip", "-j", "route", "show"], ["ss", "-tin"])
     if argv[:4] == ["ip", "-j", "-s", "link"]:
         allowed = argv == ["ip", "-j", "-s", "link", "show"] or (
-            len(argv) == 7 and argv[4:6] == ["show", "dev"] and argv[6] in MANAGED_INTERFACES[node]
+            len(argv) == 7 and argv[4:6] == ["show", "dev"] and argv[6] in policy.interfaces[node]
         )
     if argv[:3] == ["ip", "route", "get"]:
-        allowed = len(argv) == 4 and argv[3] in PUBLIC_ADDRESSES
+        allowed = len(argv) == 4 and argv[3] in policy.addresses
     if argv[:5] == ["tc", "-s", "qdisc", "show", "dev"]:
-        allowed = len(argv) == 6 and argv[5] in MANAGED_INTERFACES[node]
+        allowed = len(argv) == 6 and argv[5] in policy.interfaces[node]
     if argv[:2] == ["vtysh", "-c"]:
-        allowed = node in ("r1", "r2") and len(argv) == 3 and argv[2] in FRR_SHOW_COMMANDS
+        allowed = node in policy.routers and len(argv) == 3 and argv[2] in FRR_SHOW_COMMANDS
     if argv[:1] == ["ping"]:
-        allowed = len(argv) == 6 and argv[:5] == ["ping", "-c", "3", "-W", "1"] and argv[5] in PUBLIC_ADDRESSES
+        allowed = len(argv) == 6 and argv[:5] == ["ping", "-c", "3", "-W", "1"] and argv[5] in policy.addresses
     if not allowed:
         raise ValueError("command is not an allowed read-only network operation")
 
 
-def tool_definitions() -> list[dict[str, Any]]:
+def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str, Any]]:
     return [
         {
             "name": "network_inventory",
@@ -68,7 +70,7 @@ def tool_definitions() -> list[dict[str, Any]]:
             ),
             "inputSchema": {
                 "type": "object", "properties": {
-                    "node": {"type": "string", "enum": list(MANAGED_INTERFACES)},
+                    "node": {"type": "string", "enum": list(policy.interfaces)},
                     "argv": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
                 }, "required": ["node", "argv"], "additionalProperties": False,
             },
@@ -77,7 +79,7 @@ def tool_definitions() -> list[dict[str, Any]]:
         {
             "name": "throughput_probe",
             "description": (
-                "Measure receiver-side TCP throughput from user-client to user-server for three seconds. "
+                "Measure receiver-side TCP throughput on the operational service path for three seconds. "
                 "The probe uses the standard service workload and is serialized with monitoring "
                 "so a second test flow does not create its own slowdown."
             ),
@@ -91,22 +93,24 @@ class NetworkTools:
     def __init__(
         self, inventory: str, *, lab_name: str, workload_lock: threading.Lock,
         executor: Callable[..., Any] = _command,
+        policy: DiagnosticPolicy = DEFAULT_POLICY,
     ) -> None:
         self.inventory = inventory
         self.lab_name = lab_name
         self.workload_lock = workload_lock
         self.executor = executor
+        self.policy = policy
 
     def call(self, name: str, arguments: dict[str, Any]) -> Any:
         if not isinstance(arguments, dict):
             raise ValueError("tool arguments must be an object")
         if name == "network_inventory" and not arguments:
-            return {"context": self.inventory, "commands": tool_definitions()[1]["description"]}
+            return {"context": self.inventory, "commands": tool_definitions(self.policy)[1]["description"]}
         if name == "throughput_probe" and not arguments:
             with self.workload_lock:
                 result = self.executor([
-                    "docker", "exec", f"clab-{self.lab_name}-user-client",
-                    "iperf3", "-c", "10.2.0.2", "-t", "3", "-J",
+                    "docker", "exec", f"clab-{self.lab_name}-{self.policy.client}",
+                    "iperf3", "-c", self.policy.server_ip, "-t", "3", "-J",
                 ], timeout=15)
             data = json.loads(result.stdout)
             if "error" in data:
@@ -116,7 +120,7 @@ class NetworkTools:
             node, argv = arguments["node"], arguments["argv"]
             if not isinstance(node, str):
                 raise ValueError("node must be a string")
-            validate_command(node, argv)
+            validate_command(node, argv, self.policy)
             result = self.executor([
                 "docker", "exec", f"clab-{self.lab_name}-{node}", *argv,
             ], timeout=12, check=False)
@@ -157,7 +161,7 @@ class ToolBroker:
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": tool_definitions()}
+            result = {"tools": tool_definitions(self.tools.policy)}
         elif method == "tools/call":
             started = time.monotonic()
             entry = {"timestamp": datetime.now(timezone.utc).isoformat(), "tool": params.get("name"),
