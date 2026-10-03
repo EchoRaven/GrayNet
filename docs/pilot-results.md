@@ -68,3 +68,16 @@ Earlier integration attempts are retained, not rewritten:
 Runs made with different answer contracts or debugging budgets should not be
 pooled into a research performance estimate. `summarize` is bookkeeping for the
 selected input files; it is not a replacement for an experiment-selection policy.
+
+## Storage update
+
+The historical files above remain unchanged at their original paths. Preserved
+copies are also available under `results/imported/<case-id>/<old-name>-<hash>/`,
+with a readable `agent/trajectory.md`, separate evaluator evidence, and import
+provenance. This is a storage conversion, not a new experiment. New attempts use
+one run directory; see [the current artifact layout](codex-driver.md#artifacts).
+
+Recorded agent trajectories have also been converted to ATIF v1.7. The old
+custom trajectory JSON and Markdown are archived in each run's
+`agent/legacy/pre-atif/`. Raw logs, diagnosis scores and recorded usage are
+unchanged; only derived views and manifest artifact hashes were updated.

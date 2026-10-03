@@ -136,4 +136,11 @@ def test_driver_runs_or_times_out_and_cleans_all_resources(monkeypatch, tmp_path
     assert driver.metadata["usage"]["input_tokens"] == 100
     assert auth.read_text() == '{"tokens":{"access_token":"private-test-token"}}'
     assert not list(driver.artifacts.rglob("auth.json"))
-    assert "private-test-token" not in "".join(path.read_text() for path in driver.artifacts.iterdir())
+    assert "private-test-token" not in "".join(path.read_text() for path in driver.artifacts.rglob("*") if path.is_file())
+    assert (driver.artifacts / "input/environment.md").read_text() == tools.inventory
+    assert (driver.artifacts / "logs/events.jsonl").is_file()
+    trajectory = json.loads((driver.artifacts / "trajectory.json").read_text())
+    assert trajectory["schema_version"] == "ATIF-v1.7"
+    assert trajectory["extra"]["graynet"]["status"] == ("timeout" if timeout else "completed")
+    assert any(step.get("tool_calls") for step in trajectory["steps"])
+    assert "Agent trajectory" in (driver.artifacts / "trajectory.md").read_text()

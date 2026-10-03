@@ -15,6 +15,10 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         if run["agent_status"] == "not_run":
             excluded["no_agent"] += 1
             continue
+        reference = record.get("ground_truth")
+        if not isinstance(reference, dict) or type(reference.get("anomaly")) is not bool:
+            excluded["missing_reference"] = excluded.get("missing_reference", 0) + 1
+            continue
         agent = record.get("agent", {})
         key = (agent.get("driver", "unknown"), agent.get("model"), agent.get("reasoning_effort"),
                agent.get("timeout_seconds"), agent.get("max_tool_calls"), agent.get("answer_schema_sha256"))

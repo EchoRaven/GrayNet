@@ -18,7 +18,7 @@ uv run pytest
 
 ## Evaluate Codex on Linux
 
-Requires Docker, Containerlab, Python 3.11+, PyYAML, and a Codex `auth.json`
+Requires Docker, Containerlab, Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
 from a CLI login (subscription or API-key authentication). From the repo root:
 
 ```sh
@@ -43,10 +43,47 @@ The agent has no direct internet route; a restricted proxy permits model and
 authentication traffic. Credentials are copied temporarily, never baked into
 images or included in results.
 
-Run JSON and adjacent `*-agent/` artifacts go under `results/`. Aggregate specific
-files with `graynet summarize RUN1.json RUN2.json`. Models, efforts, drivers,
-budgets, and answer-contract hashes are grouped separately. A valid completed diagnosis exits zero even if wrong;
-agent errors and invalid/broken cases exit nonzero.
+Each attempt has one directory under `results/<case-id>/<timestamp-command-id>/`:
+
+```text
+run.json                identity, lifecycle status, artifact paths and hashes
+result.json             case validity, agent outcome, score, reference, and metadata
+agent/
+  trajectory.md         readable investigation, including tool outputs
+  trajectory.json       validated ATIF v1.7, with linked calls and observations
+  tools.json            timestamped broker observations and denied calls
+  diagnosis.json        submitted answer, if present
+  metadata.json         resolved model, isolation, timing, and tokens
+  input/                exact prompt, environment, config, and answer schema
+  logs/                 raw Codex events, stderr, and proxy log
+evaluator/evidence.json private measurements, checks, and source/runtime snapshots
+```
+
+`--output` (or `--run-dir`) now names a **new directory**, not a JSON file.
+Existing directories are never overwritten. Preflight failures retain `run.json`
+with the error/stage but no fabricated evaluation result. Isolation audits use
+`results/audits/` and `audit.json`, separate from scored episodes.
+
+```sh
+graynet summarize results/<case-id>/<run-id>
+graynet summarize results/<case-id>
+graynet import-results results/old-run.json
+graynet convert-trajectories results/imported
+graynet check-trajectory results/<case-id>/<run-id>/agent/trajectory.json
+```
+
+Legacy imports are copies under `results/imported/<case-id>/`; originals remain
+unchanged. Original bytes, scores, timestamps, and provenance are retained.
+Directory summaries discover only finished `result.json` records, not raw logs,
+audits, or archived originals. Overlapping selections are deduplicated. Explicit
+legacy JSON files still work. Select comparable research runs; do not mix pilot
+debugging attempts into a performance estimate. Models, efforts, drivers, budgets,
+and answer-contract hashes are grouped separately. ATIF models are reused from
+SREGym's standalone converter; `check-trajectory` uses Harbor's vendored validator.
+Conversion archives previous custom views under `agent/legacy/pre-atif/`, preserves
+scores/raw logs, and updates manifest hashes. `--refresh` can regenerate existing
+ATIF from its sources; the previous ATIF/Markdown are also archived. A valid completed diagnosis
+exits zero even if wrong; agent errors and invalid/broken cases exit nonzero.
 
 `validate-case` runs without an agent. `smoke-case` remains a scripted contract
 test, not the evaluation agent.

@@ -78,6 +78,16 @@ JSONL events, calls, submission, wall time, and tokens. Missing usage is unknown
 the driver does not invent a dollar cost for subscription usage. See
 [the driver note](codex-driver.md).
 
+Each attempt now owns one directory: `run.json` for identity/status and artifact
+hashes, `result.json` for the evaluation summary, `agent/` for input/trajectory/logs,
+and `evaluator/evidence.json` for network observations and reproducibility records.
+The canonical `agent/trajectory.json` uses validated ATIF v1.7 reference models
+from SREGym. Tool observations reference their calls; custom metadata stays in
+`extra`. `trajectory.md` is a readable view of the same ATIF document.
+Large evidence is not duplicated in the summary. Preflight errors retain a failed
+attempt manifest without an evaluation result. Historical records can be imported
+as preserved copies with explicit provenance; imports are not new executions.
+
 ## Design references
 
 - [Terminal-Bench 2 task format](https://docs.harborframework.com/core-concepts/tasks/overview) and [separate verifier](https://docs.harborframework.com/core-concepts/tasks/separate-verifier)

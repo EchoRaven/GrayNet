@@ -47,3 +47,11 @@ def test_different_budgets_and_answer_contracts_are_not_pooled():
     second["agent"].update(timeout_seconds=5, answer_schema_sha256="contract-a")
     third["agent"].update(timeout_seconds=180, answer_schema_sha256="contract-b")
     assert len(summarize([first, second, third])["agents"]) == 3
+
+
+def test_historical_missing_reference_is_not_backfilled_or_scored():
+    incomplete = record()
+    incomplete["ground_truth"] = None
+    result = summarize([record(), incomplete])
+    assert result["excluded"]["missing_reference"] == 1
+    assert result["agents"][0]["valid_episodes"] == 1

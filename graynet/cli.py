@@ -1,13 +1,12 @@
-"""Small host-side CLI for checking case definitions before they are run."""
+"""Host-side case execution and inspection of evaluator-owned run artifacts."""
 
 import argparse
 from dataclasses import asdict
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import uuid
 
+from graynet.artifacts import RunArtifacts, convert_run_trajectories, import_legacy_run, load_results, write_json
 from graynet.case import CaseFormatError, load_case
 
 
@@ -16,8 +15,16 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check-case", help="validate a case manifest and its referenced files")
     check.add_argument("directory")
-    summary = commands.add_parser("summarize", help="aggregate JSON runs without dropping valid agent failures")
+    summary = commands.add_parser("summarize", help="aggregate result files or run directories without dropping valid agent failures")
     summary.add_argument("runs", type=Path, nargs="+")
+    imports = commands.add_parser("import-results", help="copy legacy JSON runs into structured directories, leaving originals unchanged")
+    imports.add_argument("runs", type=Path, nargs="+")
+    imports.add_argument("--root", type=Path, default=Path("results/imported"))
+    convert = commands.add_parser("convert-trajectories", help="regenerate ATIF for recorded runs, preserving old derived views")
+    convert.add_argument("runs", type=Path, nargs="+")
+    convert.add_argument("--refresh", action="store_true", help="regenerate existing ATIF too, preserving the previous version")
+    trajectory_check = commands.add_parser("check-trajectory", help="validate ATIF with the vendored Harbor validator")
+    trajectory_check.add_argument("file", type=Path)
     audit = commands.add_parser("audit-agent-isolation", help="test the agent sandbox and shortcut rejection without calling a model")
     audit.add_argument("--output", type=Path)
     for command, help_text in (
@@ -27,7 +34,7 @@ def main() -> int:
     ):
         live = commands.add_parser(command, help=help_text)
         live.add_argument("directory")
-        live.add_argument("--output", type=Path, help="path for the complete JSON run and evidence")
+        live.add_argument("--output", "--run-dir", dest="output", type=Path, help="new directory for this run (not a JSON filename)")
         if command == "run-case":
             live.add_argument("--agent", choices=["codex"], default="codex")
             live.add_argument("--model", help="Codex model ID; omitted uses the CLI default")
@@ -36,18 +43,50 @@ def main() -> int:
             live.add_argument("--max-tool-calls", type=int, default=64)
             live.add_argument("--auth-file", type=Path, default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json")
     args = parser.parse_args()
+    if args.command == "check-trajectory":
+        from graynet.atif.validator import TrajectoryValidator
+        validator = TrajectoryValidator()
+        if not validator.validate(args.file):
+            parser.exit(1, "invalid ATIF: " + "; ".join(validator.get_errors()) + "\n")
+        print(f"valid ATIF: {args.file}")
+        return 0
+    if args.command == "convert-trajectories":
+        try:
+            for trajectory in convert_run_trajectories(args.runs, refresh=args.refresh):
+                print(trajectory)
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"trajectory conversion failed: {exc}\n")
+        return 0
+    if args.command == "import-results":
+        try:
+            for source in args.runs:
+                print(import_legacy_run(source, root=args.root))
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"import failed: {exc}\n")
+        return 0
     if args.command == "audit-agent-isolation":
         from graynet.isolation import audit_agent_isolation
-        report = audit_agent_isolation()
-        content = json.dumps(report, indent=2) + "\n"
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(content, encoding="utf-8")
-        print(content)
+        try:
+            artifacts = RunArtifacts.create("agent-isolation", args.command, output=args.output, root=Path("results/audits"))
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"cannot create audit directory: {exc}\n")
+        print(f"audit directory: {artifacts.directory}", flush=True)
+        try:
+            artifacts.stage("audit")
+            report = audit_agent_isolation()
+            artifacts.finish_audit(report)
+        except (Exception, KeyboardInterrupt) as exc:
+            artifacts.fail(exc)
+            parser.exit(130 if isinstance(exc, KeyboardInterrupt) else 1, f"audit failed: {exc}\n")
+        print(json.dumps(report, indent=2))
         return 0 if report["passed"] else 1
     if args.command == "summarize":
         from graynet.reporting import summarize
-        print(json.dumps(summarize(json.loads(path.read_text(encoding="utf-8")) for path in args.runs), indent=2))
+        try:
+            records = load_results(args.runs)
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"cannot load results: {exc}\n")
+        print(json.dumps(summarize(records), indent=2))
         return 0
 
     try:
@@ -61,44 +100,61 @@ def main() -> int:
     from graynet.containerlab import ContainerlabCongestionBackend
     from graynet.runner import run_case, validate_case
 
+    requested = {key: getattr(args, key) for key in ("agent", "model", "reasoning_effort", "timeout", "max_tool_calls") if hasattr(args, key)}
     try:
-        backend = ContainerlabCongestionBackend(case)
+        artifacts = RunArtifacts.create(case.case_id, args.command, output=args.output, requested=requested)
     except (ValueError, OSError) as exc:
-        parser.exit(1, f"cannot run case: {exc}\n")
-    output = args.output or Path("results") / f"{case.case_id}-{args.command}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:6]}.json"
-    if output.exists():
-        parser.exit(1, f"refusing to overwrite an existing run artifact: {output}\n")
+        parser.exit(1, f"cannot create run directory: {exc}\n")
+    print(f"run directory: {artifacts.directory}", flush=True)
     trace = []
     agent_metadata = {}
-    if args.command == "smoke-case":
-        from graynet.diagnostics import PrimaryCongestionDiagnostics, SmokeDiagnosisAgent
+    driver = None
+    try:
+        backend = ContainerlabCongestionBackend(case)
+        if args.command == "smoke-case":
+            from graynet.diagnostics import PrimaryCongestionDiagnostics, SmokeDiagnosisAgent
+            from graynet.trajectory import save_trajectory
 
-        diagnostics = PrimaryCongestionDiagnostics()
-        result = run_case(case, backend, SmokeDiagnosisAgent(diagnostics))
-        trace = diagnostics.trace
-        agent_metadata = {"driver": "smoke", "tool_calls": len(trace)}
-    elif args.command == "run-case":
-        from graynet.codex_driver import CodexDriver
-        from graynet.tools import NetworkTools
+            artifacts.stage("evaluation")
+            diagnostics = PrimaryCongestionDiagnostics()
+            result = run_case(case, backend, SmokeDiagnosisAgent(diagnostics))
+            trace = diagnostics.trace
+            agent_metadata = {"driver": "smoke", "status": result.agent_status, "tool_calls": len(trace)}
+            public_input = artifacts.agent / "input"
+            public_input.mkdir(parents=True)
+            (public_input / "prompt.txt").write_text(case.prompt, encoding="utf-8")
+            (public_input / "environment.md").write_text(case.environment, encoding="utf-8")
+            if result.agent_answer is not None:
+                write_json(artifacts.agent / "diagnosis.json", asdict(result.agent_answer))
+            save_trajectory(artifacts.agent, trace=trace, metadata=agent_metadata)
+        elif args.command == "run-case":
+            from graynet.codex_driver import CodexDriver
+            from graynet.tools import NetworkTools
 
-        if not case.environment:
-            parser.exit(1, "a Codex case needs a public operational environment description\n")
-        tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock)
-        try:
-            driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=output.with_suffix("").with_name(output.stem + "-agent"),
+            artifacts.stage("preflight")
+            if not case.environment:
+                raise ValueError("a Codex case needs a public operational environment description")
+            tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock)
+            driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
                 model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls)
             driver.preflight()
-        except (ValueError, RuntimeError, OSError) as exc:
-            parser.exit(1, f"Codex preflight failed: {exc}\n")
-        backend.reserve_agent_window(args.timeout)
-        result = run_case(case, backend, driver)
-        trace = driver.trace
-        agent_metadata = driver.metadata
-    else:
-        result = validate_case(case, backend)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({"run": asdict(result), "ground_truth": asdict(case.ground_truth), "agent": agent_metadata,
-        "evidence": backend.evidence, "diagnostic_trace": trace}, indent=2) + "\n", encoding="utf-8")
+            backend.reserve_agent_window(args.timeout)
+            artifacts.stage("evaluation")
+            result = run_case(case, backend, driver)
+            trace = driver.trace
+            agent_metadata = driver.metadata
+        else:
+            artifacts.stage("evaluation")
+            result = validate_case(case, backend)
+        artifacts.finish({"run": asdict(result), "ground_truth": asdict(case.ground_truth),
+                          "agent": agent_metadata, "evidence": backend.evidence},
+                         trace=trace if agent_metadata else None)
+    except (Exception, KeyboardInterrupt) as exc:
+        if driver is not None:
+            write_json(artifacts.agent / "metadata.json", driver.metadata)
+        artifacts.fail(exc)
+        parser.exit(130 if isinstance(exc, KeyboardInterrupt) else 1,
+                    f"run failed during {artifacts.manifest['stage']}: {exc}\nartifacts: {artifacts.directory}\n")
     print(f"case {result.status}: {case.case_id}")
     if result.validation is not None:
         medians = (
@@ -118,7 +174,9 @@ def main() -> int:
             print(f"agent error: {result.agent_error}")
     for error in result.cleanup_errors:
         print(f"cleanup error: {error}")
-    print(f"evidence: {output.resolve()}")
+    print(f"result: {artifacts.directory / 'result.json'}")
+    if (artifacts.agent / "trajectory.md").is_file():
+        print(f"trajectory: {artifacts.agent / 'trajectory.md'}")
     smoke_passed = result.score is not None and all(
         (result.score.detection_correct, result.score.localization_correct, result.score.mechanism_correct)
     )

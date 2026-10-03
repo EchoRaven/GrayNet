@@ -27,6 +27,12 @@ resource limits, and external validation.
   quarter-second queue samples during tests, and observation across diagnosis.
 - `graynet/reporting.py`: aggregate admitted cases without dropping valid
   episodes whose agent failed.
+- `graynet/artifacts.py`: exclusive versioned run directories, artifact hashes,
+  preserved legacy imports, and result discovery without duplicate counting.
+- `graynet/trajectory.py`: ATIF v1.7 and readable investigations derived from
+  provider events and broker observations, without inventing missing reasoning.
+- `graynet/atif/`: reference Pydantic models reused from SREGym's standalone
+  converter, plus Harbor's validator. Provenance/licenses are included.
 
 ## Access boundary
 
@@ -70,25 +76,89 @@ prevent scoring. Agent errors on valid cases count as unsuccessful episodes.
 
 ## Artifacts
 
-The top-level JSON holds the run, reference diagnosis, private validity evidence,
-agent metadata, and trace. An adjacent `*-agent/` directory contains:
+Each attempt owns one directory under `results/<case-id>/<timestamp-command-id>/`.
+`run.json` records identity, requested options, lifecycle status, timestamps,
+relative artifact paths, and SHA-256 hashes. `result.json` is a small evaluation
+record with validity, answer, score, private reference, and agent metadata. Large
+network evidence and tool traces are stored separately, not embedded again.
 
 ```text
-prompt.txt              exact instructions
-config.toml             isolated config, without credentials
-diagnosis.schema.json   answer contract
-events.jsonl            Codex events, including partial failed runs
-stderr.txt              CLI/runtime diagnostics
-tools.json              observations and denied calls with timestamps/durations
-diagnosis.json          parsed submission, when present
-egress.jsonl            proxy denial records
-metadata.json           model, effort, image, isolation, timing, calls, tokens
+run.json
+result.json
+agent/
+  trajectory.md           human-readable messages, tool arguments/outputs, usage
+  trajectory.json         validated ATIF v1.7 with raw-source locations in extra
+  tools.json              broker observations/denials, timestamps and durations
+  diagnosis.json          parsed submission, when present
+  metadata.json           model, effort, image, isolation, timing, calls, tokens
+  input/
+    prompt.txt            exact full instructions
+    environment.md        public operational context
+    config.toml           isolated config, without credentials
+    diagnosis.schema.json answer contract
+  logs/
+    events.jsonl          original CLI output, including partial failed runs
+    stderr.txt            CLI/runtime diagnostics
+    egress.jsonl          proxy denial records
+evaluator/
+  evidence.json           private measurements and reproducibility snapshots
 ```
+
+`trajectory.json` is canonical ATIF v1.7, not a GrayNet-specific schema. It uses
+`agent`, sequential `step_id`, `source` and `message`, `tool_calls`, linked
+`observation.results`, and `final_metrics`. GrayNet-specific status, provenance,
+timing and warnings are stored in `extra`. The reference models are reused from
+SREGym; every document is validated before being saved. `trajectory.md` renders
+the same ATIF document. `check-trajectory PATH` invokes the vendored Harbor
+validator, including sequential IDs and tool-call reference checks.
+
+SREGym's Codex adapter reads rollout/session JSONL. This adapter handles the
+`codex exec --json` stream we already record; the formats are not interchangeable.
+Exec events lack per-inference boundaries, so ATIF steps represent recorded
+interactions, not necessarily individual model calls. Codex `llm_call_count`
+and per-inference metrics remain unknown. Reported reasoning summaries are
+retained without reconstructing hidden reasoning. Turn usage is kept in
+aggregate metrics, with partial/unknown coverage explicit and no invented cost.
+
+Tool initiation and completion form one linked ATIF action/observation. The raw
+source lines are retained in `extra`. Tool timestamps come from matched broker
+records; missing message timestamps stay unknown. If a timeout cuts off CLI
+output, completed broker observations are retained, but their delivery to the
+agent is marked unconfirmed. Broker-only calls have unknown relative position
+to provider messages. Original CLI output, including malformed lines, remains
+in `logs/events.jsonl`. Unknown item types are retained in root `extra` with
+warnings rather than silently dropped.
 
 Network evidence includes raw iperf output, timestamps, queue backlog samples,
 route/BGP/ping checks, source/config snapshots and hashes, Git revision/dirty
 state, image IDs/digests, and runtime versions. Generated results are Git-ignored.
-Never share the top-level private evaluator record with an agent during its run.
+The entire results directory is evaluator-owned and never mounted into the agent.
+
+Preflight failures and interruptions retain a manifest with the stage/error.
+They are not represented as evaluated cases. Agent errors after case admission
+still produce `result.json` and stay in the evaluation denominator. A stale
+`running` manifest after abrupt host termination is an unfinished attempt, not
+a successful run. Audits have `audit.json` rather than `result.json`.
+
+`import-results OLD.json` copies historical runs into `results/imported/`, keeps
+the original JSON byte-for-byte under `original/`, and copies only allowlisted
+agent artifacts. It does not change old scores, fill unknown metadata, or claim
+a new execution. `run.json` distinguishes the import time from unknown original
+run time and records the original file's hash. Originals remain at their old paths.
+Early records without a saved reference keep it unknown, and aggregate reports
+exclude those episodes as `missing_reference`; their original score is still retained.
+`summarize` accepts result files, a run directory, or a directory of runs, and
+deduplicates overlapping inputs (including legacy originals plus imported copies).
+
+`convert-trajectories RUN_DIR_OR_TREE` upgrades recorded derived views to ATIF.
+It checks existing manifest hashes first, archives old JSON/Markdown under
+`agent/legacy/pre-atif/`, then records postprocessing provenance and refreshed
+artifact hashes. Evaluation results, originals, inputs and raw logs stay unchanged.
+This is postprocessing, not a new evaluation run. Already converted ATIF records
+are validated and left unchanged. Active/unfinished runs are not rewritten.
+With `--refresh`, existing ATIF is also regenerated from its recorded sources;
+the previous ATIF and Markdown are archived in a hash-named `agent/legacy/atif-*`
+directory. This supports converter updates without erasing a prior export.
 
 Input-token totals already contain cache hits; cached input is a subset, not an
 additional total. Missing usage stays unknown. Dollar cost is null because the

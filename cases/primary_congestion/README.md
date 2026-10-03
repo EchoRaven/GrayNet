@@ -22,7 +22,7 @@ sudo python3 -m graynet validate-case cases/primary_congestion
 sudo python3 -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
-`validate-case` deploys the lab, waits for both BGP sessions, starts the two servers, measures five user-throughput samples in each phase, checks routing and reachability, and removes the lab after recovery. A timestamped JSON file under `results/` contains the raw samples and network checks. The command exits nonzero if deployment fails, the injected degradation is not repeatable, routing or basic connectivity fails, or recovery is incomplete.
+`validate-case` deploys the lab, waits for both BGP sessions, starts the two servers, measures five user-throughput samples in each phase, checks routing and reachability, and removes the lab after recovery. Each run gets a directory under `results/<case-id>/`; `result.json` holds the evaluation summary and `evaluator/evidence.json` holds raw samples and network checks. The command exits nonzero if deployment fails, the injected degradation is not repeatable, routing or basic connectivity fails, or recovery is incomplete.
 
 `smoke-case` adds a scripted diagnostic pass while the incident is active. It queries only BGP peers, the route to the server, primary-link queue counters, and a short throughput probe, then submits a structured diagnosis for the independent scorer. This checks the tool and scoring path; it is **not** an LLM baseline. Its diagnostic calls are included in the JSON trace.
 

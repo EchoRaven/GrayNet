@@ -13,7 +13,8 @@ from typing import Any
 
 from graynet.containerlab import _command
 from graynet.scoring import Diagnosis
-from graynet.tools import MANAGED_INTERFACES, NetworkTools, ToolBroker
+from graynet.tools import MANAGED_INTERFACES, NetworkTools, ToolBroker, tool_definitions
+from graynet.trajectory import save_trajectory
 
 COMPONENT_LABELS = [*MANAGED_INTERFACES, *[
     f"{node}:{interface}" for node, interfaces in MANAGED_INTERFACES.items() for interface in interfaces
@@ -144,6 +145,9 @@ class CodexDriver:
         self.trace: list[dict[str, Any]] = []
         self.metadata: dict[str, Any] = {"driver": "codex", "model": model, "reasoning_effort": effort,
             "timeout_seconds": timeout_seconds, "max_tool_calls": max_tool_calls, "estimated_cost_usd": None,
+            "tool_definitions": [{"type": "function", "function": {
+                "name": definition["name"], "description": definition["description"], "parameters": definition["inputSchema"],
+            }} for definition in tool_definitions()],
             "answer_schema_sha256": hashlib.sha256(json.dumps(DIAGNOSIS_SCHEMA, sort_keys=True).encode()).hexdigest()}
 
     def preflight(self) -> None:
@@ -213,6 +217,9 @@ class CodexDriver:
         if "image_id" not in self.metadata:
             self.preflight()
         self.artifacts.mkdir(parents=True, exist_ok=True)
+        inputs, logs = self.artifacts / "input", self.artifacts / "logs"
+        inputs.mkdir(exist_ok=True)
+        logs.mkdir(exist_ok=True)
         suffix = uuid.uuid4().hex[:12]
         name, network, proxy = (f"graynet-agent-{suffix}", f"graynet-agent-net-{suffix}", f"graynet-provider-{suffix}")
         broker = ToolBroker(self.tools, max_calls=self.max_tool_calls, timeout_seconds=self.timeout_seconds + 30)
@@ -244,9 +251,10 @@ class CodexDriver:
                 f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
                 "For a healthy network, detected must be false and both labels must be null."
             )
-            (self.artifacts / "prompt.txt").write_text(instruction, encoding="utf-8")
-            (self.artifacts / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
-            (self.artifacts / "diagnosis.schema.json").write_text(json.dumps(DIAGNOSIS_SCHEMA, indent=2) + "\n", encoding="utf-8")
+            (inputs / "prompt.txt").write_text(instruction, encoding="utf-8")
+            (inputs / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
+            (inputs / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
+            (inputs / "diagnosis.schema.json").write_text(json.dumps(DIAGNOSIS_SCHEMA, indent=2) + "\n", encoding="utf-8")
             try:
                 broker.start(socket_dir / "tools.sock")
                 created_network = True
@@ -322,15 +330,16 @@ class CodexDriver:
                 # Retain partial events and usage even for a timeout or malformed answer.
                 _, usage = parse_events(stdout)
                 self.metadata["usage"] = usage
-                (self.artifacts / "events.jsonl").write_text(stdout, encoding="utf-8")
-                (self.artifacts / "stderr.txt").write_text(stderr, encoding="utf-8")
+                (logs / "events.jsonl").write_text(stdout, encoding="utf-8")
+                (logs / "stderr.txt").write_text(stderr, encoding="utf-8")
                 (self.artifacts / "tools.json").write_text(json.dumps(self.trace, indent=2) + "\n", encoding="utf-8")
                 if created_proxy:
-                    logs = _command(["docker", "logs", proxy], timeout=10, check=False)
-                    (self.artifacts / "egress.jsonl").write_text(logs.stdout + logs.stderr, encoding="utf-8")
+                    proxy_logs = _command(["docker", "logs", proxy], timeout=10, check=False)
+                    (logs / "egress.jsonl").write_text(proxy_logs.stdout + proxy_logs.stderr, encoding="utf-8")
                     _command(["docker", "rm", "-f", proxy], timeout=15, check=False)
                 if created_network:
                     cleanup = _command(["docker", "network", "rm", network], timeout=15, check=False)
                     if cleanup.returncode != 0:
                         raise CodexAgentError("failed to remove the private agent network")
                 (self.artifacts / "metadata.json").write_text(json.dumps(self.metadata, indent=2) + "\n", encoding="utf-8")
+                save_trajectory(self.artifacts, trace=self.trace, metadata=self.metadata)
