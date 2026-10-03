@@ -103,6 +103,7 @@ class ContainerlabBackend:
         self.owned = False
         self.evidence: dict[str, Any] = {"phases": {}, "integrity": self.integrity, "environment_sha256": self.environment_sha256}
         self.workload_lock = threading.Lock()
+        self._next_workload_test = 1
         self._monitor_stop = threading.Event()
         self._monitor_thread: threading.Thread | None = None
         self._monitor_errors: list[str] = []
@@ -173,6 +174,7 @@ class ContainerlabBackend:
 
     def _service_sample(self, duration: int) -> dict[str, Any]:
         with self.workload_lock:
+            readiness = self._wait_for_workload_ready()
             started = datetime.now(timezone.utc).isoformat()
             started_monotonic = time.monotonic()
             queue = []
@@ -189,10 +191,48 @@ class ContainerlabBackend:
                 raise BackendCommandError(f"iperf3 error: {data['error']}")
             from graynet.tools import cpu_statistics
             resources = cpu_statistics(_command, self._container(self.server), sample_seconds=0.5)
+            self._next_workload_test += 1
             return {"started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
                     "throughput_mbps": data["end"]["sum_received"]["bits_per_second"] / 1e6,
                     "started_monotonic": started_monotonic, "finished_monotonic": finished_monotonic,
-                    "iperf": data, "queue_samples": queue, "resources": resources}
+                    "iperf": data, "queue_samples": queue, "resources": resources,
+                    "server_readiness": readiness}
+
+    def _read_workload_log(self, node: str) -> str:
+        if node not in (self.server, self.load_server):
+            raise ValueError("not an owned workload server")
+        pid = _command(["docker", "inspect", "--format", "{{.State.Pid}}", self._container(node)], timeout=5).stdout.strip()
+        if not pid.isdigit() or int(pid) <= 0:
+            raise BackendCommandError("workload server namespace unavailable")
+        # Read outside the endpoint CPU quota. This fixed, private log is never
+        # an agent tool. Bound the read even during long investigations.
+        with Path(f"/proc/{pid}/root/tmp/graynet-workload.log").open("rb") as stream:
+            stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, stream.tell() - 64000))
+            return stream.read(64000).decode("utf-8", errors="replace")
+
+    def _wait_for_workload_ready(self, *, timeout_seconds: float = 10.0) -> dict[str, Any]:
+        # iperf closes/reopens its listener between tests. A completed client
+        # does not establish that server cleanup has finished, especially
+        # under CPU contention. Poll readiness, not a retry of the workload.
+        started = time.monotonic()
+        record = {"expected_test": self._next_workload_test, "observed_test": None, "wait_seconds": 0.0}
+        self.evidence.setdefault("workload_readiness", []).append(record)
+        while True:
+            try:
+                raw = self._read_workload_log(self.server)
+            except FileNotFoundError:
+                raw = ""
+            generations = re.findall(r"Server listening on 5201 \(test #([1-9][0-9]*)\)", raw)
+            observed = int(generations[-1]) if generations else None
+            record.update(observed_test=observed, wait_seconds=time.monotonic() - started)
+            if observed == self._next_workload_test:
+                return record
+            if observed is not None and observed > self._next_workload_test:
+                raise BackendCommandError("unexpected workload test: another client or server state change")
+            if record["wait_seconds"] >= timeout_seconds:
+                raise BackendCommandError("workload server did not become ready for the next test")
+            time.sleep(0.25)
 
     def _host_bytes(self, node: str, direction: str) -> int:
         if node not in (self.load_client, self.load_server) or direction not in ("tx", "rx"):

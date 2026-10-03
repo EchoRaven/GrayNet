@@ -66,6 +66,12 @@ During diagnosis, a background observer repeats service measurements, samples
 queue backlog while traffic is active, and checks routing sessions, preferred
 routes, reachability, and fault state. Observer workloads and agent throughput
 probes serialize so concurrent test flows do not cause their own slowdown.
+Before each flow, the controller waits for the server's next test-generation
+readiness record. The [iperf3 server lifecycle](https://github.com/esnet/iperf/blob/3.17.1/src/iperf_server_api.c)
+closes and reopens listeners between tests; client completion is not server
+readiness. This matters under endpoint contention. Readiness is read out of band,
+bounded by a deadline and retained privately. Unexpected generations and timeouts
+are errors; failed workloads are never silently retried.
 Observations are periodic; they do not capture every possible transient event.
 A changed fault state or failed observer prevents scoring.
 A measured validity failure during the agent window invalidates the case while

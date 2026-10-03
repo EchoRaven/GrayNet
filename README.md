@@ -161,8 +161,13 @@ network without spending model tokens, run (on Linux, with Docker privileges):
 
 ```sh
 sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output results/audits/diagnostic-views
+sudo .venv/bin/python scripts/stress_workloads.py cases/endpoint_overload --samples 40 --output results/checkpoints/endpoint-stress
 python scripts/check_experiment_artifacts.py results/experiments/pilot
 ```
+
+The workload stress check preserves healthy/recovery phases and original
+thresholds while repeating incident measurements. It does not run an agent,
+retry failures or contribute to model-performance estimates.
 
 See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),
 [case details](cases/primary_congestion/README.md), and [pilot results](docs/pilot-results.md).

@@ -167,3 +167,15 @@ workload, without fault selection or oracle status. Current probes report loaded
 TCP RTT too. The answer contract still requires current observations: the agent
 cannot submit based only on a known-healthy historical reference. Further runs
 use a new cohort; the earlier batch is not rescored after this clarification.
+
+The first reference-enabled batch (`portfolio-integration-4`, `d7c60de`) finished
+all seven attempts, with six valid/correct diagnoses and one excluded endpoint
+attempt. All seven ATIF files and visibility audits checked out. The healthy
+episode correctly compared loaded TCP RTT with loaded historical RTT. Endpoint
+contention still exposed an occasional workload control reset; its correct
+diagnosis was not scored. The retained log showed the preceding flow ending and
+the next server-listening generation being recorded. This suggested a race
+between client completion and server readiness, rather than establishing it
+conclusively. A new controller check waits for the expected next server generation
+before starting each workload. Subsequent checks must test this change; the
+excluded attempt remains unchanged.

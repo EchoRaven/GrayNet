@@ -147,3 +147,82 @@ def test_normal_reference_distinguishes_idle_and_loaded_rtt_without_answer_key()
         assert not any(secret in json.dumps(reference) for secret in (case.case_id, "qdisc", "ground_truth", "workers", "loss_percent"))
         references.append(reference)
     assert references[0] == references[1] == references[2]
+
+
+def test_waits_for_next_server_generation_without_retrying_workload(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    backend._next_workload_test = 2
+    logs = iter(["Server listening on 5201 (test #1)", "Server listening on 5201 (test #2)"])
+    sleeps = []
+    monkeypatch.setattr(backend, "_read_workload_log", lambda node: next(logs))
+    monkeypatch.setattr("graynet.containerlab.time.sleep", sleeps.append)
+    ready = backend._wait_for_workload_ready()
+    assert ready["expected_test"] == ready["observed_test"] == 2
+    assert sleeps == [0.25] and backend._next_workload_test == 2
+    assert backend.evidence["workload_readiness"] == [ready]
+
+
+@pytest.mark.parametrize("log", ["", "Server listening on 5201 (test #1)"])
+def test_server_readiness_timeout_is_not_a_silent_probe_retry(monkeypatch, log):
+    backend = ContainerlabCongestionBackend(CASE)
+    backend._next_workload_test = 2
+    monkeypatch.setattr(backend, "_read_workload_log", lambda node: log)
+    with pytest.raises(BackendCommandError, match="did not become ready"):
+        backend._wait_for_workload_ready(timeout_seconds=0)
+    assert backend._next_workload_test == 2
+    assert backend.evidence["workload_readiness"][0]["expected_test"] == 2
+
+
+def test_unexpected_server_generation_is_rejected(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    monkeypatch.setattr(backend, "_read_workload_log", lambda node: "Server listening on 5201 (test #2)")
+    with pytest.raises(BackendCommandError, match="another client or server state change"):
+        backend._wait_for_workload_ready()
+
+
+def test_workload_log_read_has_fixed_owned_path_and_bounded_size(monkeypatch, tmp_path):
+    backend = ContainerlabCongestionBackend(CASE)
+    log = tmp_path / "log"
+    log.write_bytes(b"x" * 70000 + b"Server listening on 5201 (test #12)")
+    real_open = Path.open
+    observed = []
+    def open_log(path, *args, **kwargs):
+        observed.append(str(path))
+        return real_open(log, *args, **kwargs)
+    monkeypatch.setattr("graynet.containerlab._command", lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "123\n", ""))
+    monkeypatch.setattr(Path, "open", open_log)
+    result = backend._read_workload_log(backend.server)
+    assert len(result) == 64000 and result.endswith("(test #12)")
+    assert observed == ["/proc/123/root/tmp/graynet-workload.log"]
+    with pytest.raises(ValueError, match="owned workload server"):
+        backend._read_workload_log("r1")
+
+
+def test_workload_log_rejects_invalid_runtime_pid(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    monkeypatch.setattr("graynet.containerlab._command", lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "../private", ""))
+    with pytest.raises(BackendCommandError, match="namespace unavailable"):
+        backend._read_workload_log(backend.server)
+
+
+def test_service_samples_advance_generation_only_after_success(monkeypatch):
+    import json
+    backend = ContainerlabCongestionBackend(CASE)
+    seen = []
+    monkeypatch.setattr(backend, "_wait_for_workload_ready", lambda: seen.append(("ready", backend._next_workload_test)) or {"expected_test": backend._next_workload_test})
+    monkeypatch.setattr(backend, "_queue_snapshot", lambda: {})
+    monkeypatch.setattr("graynet.tools.cpu_statistics", lambda *args, **kwargs: {})
+    def flow(*args, **kwargs):
+        seen.append(("flow", backend._next_workload_test))
+        return json.dumps({"end": {"sum_received": {"bits_per_second": 38000000}}})
+    monkeypatch.setattr(backend, "_docker", flow)
+    first, second = backend._service_sample(4), backend._service_sample(4)
+    assert seen == [("ready", 1), ("flow", 1), ("ready", 2), ("flow", 2)]
+    assert first["server_readiness"]["expected_test"] == 1
+    assert second["server_readiness"]["expected_test"] == 2
+    def fail(*args, **kwargs):
+        raise BackendCommandError("control reset")
+    monkeypatch.setattr(backend, "_docker", fail)
+    with pytest.raises(BackendCommandError, match="control reset"):
+        backend._service_sample(4)
+    assert backend._next_workload_test == 3
