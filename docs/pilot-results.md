@@ -195,3 +195,38 @@ used this count, but it should not be available as a case-type hint. The referen
 now always projects five real healthy flows, with duration and queue counters
 computed only over that window. Original scores and traces stay unchanged;
 reference-normalized runs use a new cohort.
+
+## Final implementation checks (October 3)
+
+Commit `c150582` passed 212 tests on macOS and Linux. The normalized reference was
+also checked against actual saved baselines from every portfolio case: all seven
+returned five observations with approximately 24-second reference windows,
+including cases whose private admission used twelve samples. This was a read-only
+projection check, not a re-execution or rescore of historical episodes.
+
+The frozen `repeated-integration-1` experiment then ran six fresh Codex episodes
+on that revision, using `gpt-6-astra` / low, 180 seconds and 40 tool calls:
+
+| Case | Planned attempts | Valid episodes | Correct diagnoses |
+| --- | ---: | ---: | ---: |
+| Healthy control | 2 | 2 | 2 (no false alarms) |
+| Link loss | 2 | 2 | 2 |
+| Endpoint contention | 2 | 2 | 2 |
+
+The recorded loss seeds were 11 and 12, matching the frozen plan. Both endpoint
+episodes maintained degradation during diagnosis and recovered afterward; their
+incident medians were 7.92 and 5.35 Mbps against approximately 37.9 Mbps healthy
+baselines. There were no excluded cases or agent errors. All six native ATIF
+exports, visibility audits, run artifact hashes and aggregate counts verified.
+All seven exports in the earlier portfolio regression verified independently too.
+
+Fresh runtime audits at `c150582` passed 17/17 sandbox checks
+(`results/audits/final-isolation/`) and 104/104 healthy/impaired diagnostic views
+(`results/audits/final-diagnostic-views/`). These remain bounded regression checks,
+not proof that all possible shortcuts are absent.
+
+The two experiment cohorts are retained separately: the seven-case regression
+preceded public-history normalization, while the six repeated trials used the
+normalized reference. Do not pool them into a paper performance estimate. The
+70-trial two-model comparison template validates but has not been executed.
+Broader case/topology coverage and a predeclared research study remain next steps.

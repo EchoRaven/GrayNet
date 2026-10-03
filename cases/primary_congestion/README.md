@@ -20,9 +20,9 @@ under `environments/two_path/`. From the repository root:
 ```sh
 sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
 sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .
-sudo python3 -m graynet check-case cases/primary_congestion
-sudo python3 -m graynet validate-case cases/primary_congestion
-sudo python3 -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet check-case cases/primary_congestion
+sudo .venv/bin/python -m graynet validate-case cases/primary_congestion
+sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
 `validate-case` deploys the lab, waits for both BGP sessions, starts the two servers, measures five user-throughput samples in each phase, checks routing and reachability, and removes the lab after recovery. Each run gets a directory under `results/<case-id>/`; `result.json` holds the evaluation summary and `evaluator/evidence.json` holds raw samples and network checks. The command exits nonzero if deployment fails, the injected degradation is not repeatable, routing or basic connectivity fails, or recovery is incomplete.

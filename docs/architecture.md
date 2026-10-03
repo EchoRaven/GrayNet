@@ -86,7 +86,8 @@ admission decision or answer key is returned.
 The public window always contains five flows, regardless of the private
 admission sample count. Its duration and queue counters cover only those flows;
 longer temporal validation histories cannot identify a case through tool metadata.
-A normal TCP flow can fill the operational queue and increase RTT even without an injected fault, so idle RTT
+A normal TCP flow can fill the operational queue and increase RTT even without
+an injected fault, so idle RTT
 is not a loaded-latency target. Current throughput probes report the same TCP
 timing type. History alone cannot satisfy the investigation/evidence contract.
 

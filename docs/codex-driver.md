@@ -17,8 +17,15 @@ resource limits, and external validation.
 - `graynet/mcp_stdio.py`: public stdio-to-Unix-socket transport, without private
   evaluator imports or case-file reads.
 - `graynet/tools.py`: evaluator-side MCP broker for public inventory, generic
-  read-only commands, and a bounded throughput probe. Both routers and all
+  read-only commands, bounded throughput/TCP RTT probes, endpoint CPU telemetry,
+  and a fixed five-flow normal reference. Both routers and all
   managed interfaces can be inspected. Denied attempts are traced and budgeted.
+- `graynet/network.py`: topology-derived device roles, diagnostic permissions,
+  addresses and private environment checks.
+- `graynet/faults.py`: bounded private injectors and recorded traffic schedules.
+- `graynet/integrity.py`: visibility/evidence checks and reproducibility fingerprints.
+- `graynet/experiments.py`: frozen serial matrices, seeds, attempts, resume rules,
+  and artifact-verified aggregates.
 - `graynet/egress_proxy.py`: CONNECT-only provider HTTPS proxy. Other hosts,
   ports, and non-public resolved IPs are rejected. No TLS interception/browsing API.
 - `graynet/isolation.py`: common shortcut checks against the actual sandbox
@@ -54,6 +61,11 @@ Commands include BGP/routes/interfaces, queues on any managed interface, socket
 statistics, and bounded pings to known data-plane addresses. Throughput probes
 and monitoring serialize so simultaneous test flows do not create degradation.
 Background traffic is visible through network counters, not injector processes.
+Normal-reference history does not expose private admission counts. A submission
+must cite current observations too; historical healthy data alone is insufficient.
+Interface, route, queue and socket views exclude simulator/management metadata.
+CPU samples are collected out of band, and throughput probes wait for server
+readiness without retrying failed workloads.
 
 The audit tests private-file/Docker access, score writes, direct egress, unexpected
 destinations, unmanaged nodes, shell escapes, and router mutations. These are
@@ -182,6 +194,8 @@ compute performance. Scripted `smoke-case` remains only a contract test and is
 reported separately.
 
 Aggregation also separates different time/tool budgets and answer-schema hashes.
+It separates operational context/configs, runtime source, tool definitions,
+actual network/agent images, host software and resolved endpoint resources too.
 Records predating contract hashing have an unknown hash; select only comparable
 records, rather than pooling debugging attempts with research episodes. Healthy
 agent errors are reported separately from false alarms on completed investigations.

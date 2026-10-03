@@ -9,7 +9,7 @@ It checks false alarms: a reported slowdown or a normal link shaper is not proof
 of a fault. It is not a separate topology or a new fault mechanism.
 
 ```sh
-sudo python3 -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
 Run sequentially with the congestion case; both use the same lab name.
