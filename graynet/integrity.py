@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from os.path import relpath
 import re
 from typing import Any
 
@@ -56,8 +57,15 @@ def environment_fingerprint(case: CaseDefinition, network: NetworkSpec) -> str:
     # Excludes the selected fault and private reference so matched cases share
     # an environment cohort. Any operational/workload/config change separates it.
     value = {"profile": network.path.read_text(), "topology": case.topology.read_text(),
-             "configs": {path.name: path.read_text() for path in network.bound_files},
+             "configs": {relpath(path, network.path.parent): path.read_text() for path in network.bound_files},
              "workload": case.workload, "prompt": case.prompt, "environment": case.environment}
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def runtime_environment_fingerprint(evidence: dict[str, Any]) -> str:
+    runtime = evidence.get("runtime", {})
+    value = {"images": evidence.get("images", {}), "endpoint_resources": evidence.get("endpoint_resources", {}),
+             "runtime": {key: runtime.get(key) for key in ("kernel", "architecture", "containerlab", "docker")}}
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 

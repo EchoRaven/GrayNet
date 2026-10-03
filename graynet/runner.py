@@ -55,6 +55,7 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
     incident: tuple[float, ...] = ()
     recovery: tuple[float, ...] = ()
     report: ValidationReport | None = None
+    window_report: ValidationReport | None = None
     error: str | None = None
     cleanup_errors: list[str] = []
     agent_status: Literal["not_run", "completed", "error"] = "not_run"
@@ -86,11 +87,15 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
                 agent_error = f"{type(exc).__name__}: {exc}"
             finally:
                 if finish_window is not None:
-                    finish_window(case, baseline)
+                    checked = finish_window(case, baseline)
+                    if isinstance(checked, ValidationReport):
+                        window_report = checked
         backend.recover(case)
         recovered = True
         recovery = tuple(backend.measure(case, "recovery"))
         report = validate(baseline, incident, recovery)
+        if window_report is not None and not window_report.valid:
+            report = replace(report, valid=False, reasons=(*report.reasons, *("agent_window:" + reason for reason in window_report.reasons)))
         if agent is not None and not audit_observations(getattr(agent, "trace", []))["passed"]:
             report = replace(report, valid=False, reasons=(*report.reasons, "private_artifact_exposed"))
     except Exception as exc:

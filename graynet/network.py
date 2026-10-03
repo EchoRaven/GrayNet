@@ -42,6 +42,7 @@ class NetworkSpec:
     bound_files: tuple[Path, ...]
     data_interfaces: dict[str, tuple[str, ...]]
     mtu: int
+    endpoint_cpu_affinity: str = "unrestricted"
 
 
 def _slug(value: Any, field: str) -> str:
@@ -66,8 +67,11 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         raise ValueError("network profile does not exist inside environments/")
     profile = yaml.safe_load(path.read_text(encoding="utf-8"))
     required = {"schema_version", "managed_nodes", "public_addresses", "bgp_peers", "routes", "queue", "background", "data_plane_mtu"}
-    if not isinstance(profile, dict) or set(profile) != required or type(profile["schema_version"]) is not int or profile["schema_version"] != 1:
+    if not isinstance(profile, dict) or not required <= set(profile) or set(profile) - required - {"endpoint_cpu_affinity"} or type(profile["schema_version"]) is not int or profile["schema_version"] != 1:
         raise ValueError("invalid network profile fields or schema_version")
+    affinity = profile.get("endpoint_cpu_affinity", "unrestricted")
+    if affinity not in ("single_cpu", "unrestricted"):
+        raise ValueError("endpoint_cpu_affinity must be single_cpu or unrestricted")
     mtu = profile["data_plane_mtu"]
     if type(mtu) is not int or not 576 <= mtu <= 9216:
         raise ValueError("data_plane_mtu must be between 576 and 9216")
@@ -149,4 +153,4 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
             raise ValueError("router configuration mount targets do not match FRR")
     policy = DiagnosticPolicy({node: tuple(sorted(all_interfaces[node])) for node in managed}, routers, addresses, client, server_ip)
     return NetworkSpec(path, topology, lab, tuple(nodes), policy, {node: tuple(values) for node, values in peers.items()}, routes, queue, background, tuple(bound_files),
-                       {node: tuple(values) for node, values in all_interfaces.items()}, mtu)
+                       {node: tuple(values) for node, values in all_interfaces.items()}, mtu, affinity)

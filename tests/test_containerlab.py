@@ -1,10 +1,12 @@
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
+import subprocess
 
 import pytest
 
 from graynet.case import load_case
-from graynet.containerlab import BackendCommandError, ContainerlabCongestionBackend
+from graynet.containerlab import BackendCommandError, ContainerlabCongestionBackend, snapshot_sources
 
 
 CASE = load_case(Path(__file__).parent.parent / "cases" / "primary_congestion")
@@ -52,3 +54,76 @@ def test_agent_deadline_extends_the_sustained_fault_window():
     backend = ContainerlabCongestionBackend(CASE)
     backend.reserve_agent_window(300)
     assert backend.fault_duration > 300 + CASE.validation.min_samples * backend.duration
+
+
+def test_startup_checks_profile_routers_not_fixed_names(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    backend.network = replace(backend.network, bgp_peers={"edge-a": ("192.0.2.1",), "edge-b": ("192.0.2.2",), "edge-c": ("192.0.2.3",)})
+    seen = []
+    monkeypatch.setattr(backend, "_bgp_summary", lambda node: seen.append(node))
+    backend._wait_for_routing()
+    assert seen == ["edge-a", "edge-b", "edge-c"]
+
+
+@pytest.mark.parametrize("actual_cpuset", ["2", "2-4"])
+def test_endpoint_affinity_is_constant_and_verified(monkeypatch, actual_cpuset):
+    backend = ContainerlabCongestionBackend(CASE)
+    commands = []
+    def execute(command, **kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, "123\n" if command[1] == "inspect" else "", "")
+    monkeypatch.setattr("graynet.containerlab._command", execute)
+    monkeypatch.setattr("graynet.containerlab.os.sched_getaffinity", lambda pid: {2, 4}, raising=False)
+    monkeypatch.setattr("graynet.tools._read_cgroup", lambda pid, name: actual_cpuset if name == "cpuset.cpus.effective" else "10000 100000")
+    if actual_cpuset == "2":
+        backend._configure_endpoint_resources()
+        assert commands[0] == ["docker", "update", "--cpus", "0.1", "--cpuset-cpus", "2", backend._container(backend.server)]
+        assert backend.evidence["endpoint_resources"]["cpuset_cpus"] == "2"
+    else:
+        with pytest.raises(BackendCommandError, match="affinity was not applied"):
+            backend._configure_endpoint_resources()
+
+
+def test_shared_topology_and_nested_runtime_sources_are_snapshotted_not_adjacent_secrets(tmp_path):
+    paths = ["graynet/atif/model.py", "docker/codex/Dockerfile", "environments/shared/topology.yml",
+             "environments/shared/network.yaml", "cases/sample/scenario.yaml", "cases/sample/prompt.md",
+             "cases/sample/operator-view.md", "cases/sample/auth.json", "cases/sample/__pycache__/cache.pyc"]
+    for name in paths:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("environment: operator-view.md\n" if name.endswith("scenario.yaml") else "fixture")
+    case = replace(CASE, directory=tmp_path / "cases/sample", topology=tmp_path / "environments/shared/topology.yml")
+    sources = snapshot_sources(tmp_path, case, SimpleNamespace(path=tmp_path / "environments/shared/network.yaml", bound_files=()))
+    assert "environments/shared/topology.yml" in sources and "graynet/atif/model.py" in sources
+    assert "cases/sample/operator-view.md" in sources
+    assert not any("auth.json" in key or "__pycache__" in key for key in sources)
+
+
+def test_failed_agent_probe_retains_private_diagnostics(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    def fail(duration):
+        raise BackendCommandError("private measurement failure")
+    monkeypatch.setattr(backend, "_service_sample", fail)
+    with pytest.raises(BackendCommandError):
+        backend.probe_for_agent()
+    assert backend.evidence["agent_window"]["probe_errors"][0]["error"] == "BackendCommandError: private measurement failure"
+
+
+def test_phase_measurement_failure_keeps_completed_samples(monkeypatch):
+    backend = ContainerlabCongestionBackend(CASE)
+    monkeypatch.setattr(backend.fault, "verify", lambda phase: None)
+    monkeypatch.setattr(backend.fault, "snapshot", lambda: {})
+    monkeypatch.setattr(backend, "_qdisc", lambda: {"dropped": 0, "overlimits": 0})
+    monkeypatch.setattr(backend, "_host_bytes", lambda *args: 0)
+    calls = []
+    def sample(duration):
+        calls.append(duration)
+        if len(calls) > 1:
+            raise BackendCommandError("second measurement failed")
+        return {"throughput_mbps": 38}
+    monkeypatch.setattr(backend, "_service_sample", sample)
+    with pytest.raises(BackendCommandError):
+        backend.measure(CASE, "baseline")
+    phase = backend.evidence["phases"]["baseline"]
+    assert phase["throughput_mbps"] == [38] and phase["records"] == [{"throughput_mbps": 38}]
+    assert "second measurement failed" in phase["measurement_error"]

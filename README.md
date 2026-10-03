@@ -17,8 +17,10 @@ The initial portfolio shares one two-path environment and operational view:
 All cases require a stable healthy baseline, intact routing/reachability, and
 recovery. The shared topology/configs are under `environments/two_path/`.
 The environment uses a 1500-byte data-plane MTU, verified disabled packet
-offloads, a fixed healthy propagation delay, and the same endpoint CPU allocation
-in every phase. These choices are recorded, not selected from agent outcomes.
+offloads, a fixed healthy propagation delay, and the same endpoint CPU quota and
+single-CPU placement in every phase. The resolved placement is verified and
+recorded. These choices are calibrated using independent case validation, not
+selected from agent scores.
 
 The runner keeps case validity, agent completion, and diagnosis correctness separate. Invalid or broken cases are excluded. Agent errors on otherwise valid cases remain in the evaluation denominator.
 
@@ -48,9 +50,9 @@ and use that environment's Python; do not reuse a macOS virtual environment.
 ```sh
 sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
 sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .
-sudo python3 -m graynet audit-agent-isolation
-sudo python3 -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
-sudo python3 -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet audit-agent-isolation
+sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
 Run these cases sequentially; they use the same lab name. The runner refuses
@@ -144,9 +146,10 @@ errors in the denominator, and include per-case outcomes, failure categories,
 observed tool/time statistics, and 95% Wilson intervals. Recorded artifact hashes
 are checked before aggregation. The one-repetition pilot is an integration test;
 research comparisons need a predeclared repeated matrix and manual failure review.
-New runs also separate runtime code, tool definitions and agent image revisions.
-`experiments/repeated-check.yaml` exercises healthy/loss cases twice, with loss
-seeds 11 and 12. `experiments/comparison.yaml` is a larger two-model, five-repeat
+New runs also separate runtime code, tool definitions, actual network/agent image
+IDs, host software versions and resolved endpoint resource configurations.
+`experiments/repeated-check.yaml` exercises healthy/loss/endpoint cases twice,
+with loss seeds 11 and 12. `experiments/comparison.yaml` is a larger two-model, five-repeat
 study template; creating its plan does not launch model evaluations.
 
 To test every permitted command view against an actual healthy and impaired
@@ -154,6 +157,7 @@ network without spending model tokens, run (on Linux, with Docker privileges):
 
 ```sh
 sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output results/audits/diagnostic-views
+python scripts/check_experiment_artifacts.py results/experiments/pilot
 ```
 
 See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),

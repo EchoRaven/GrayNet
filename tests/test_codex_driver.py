@@ -88,7 +88,8 @@ def test_driver_runs_or_times_out_and_cleans_all_resources(monkeypatch, tmp_path
     auth.write_text('{"tokens":{"access_token":"private-test-token"}}')
     tools = NetworkTools("Only public network context", lab_name="test", workload_lock=threading.Lock(),
         executor=lambda command, **kwargs: subprocess.CompletedProcess(command, 0, '[{"dst":"10.2.0.0/24","dev":"eth3","gateway":"10.12.0.2"}]', ""))
-    driver = CodexDriver(tools, auth_file=auth, artifacts=tmp_path / "artifacts", timeout_seconds=1)
+    driver = CodexDriver(tools, auth_file=auth, artifacts=tmp_path / "artifacts", timeout_seconds=1,
+                         runtime_context=lambda: {"environment_runtime_sha256": "actual-live-environment"})
     driver.metadata["image_id"] = "sha256:test"
     driver.provider_hosts = ("chatgpt.com", "auth.openai.com")
 
@@ -141,6 +142,8 @@ def test_driver_runs_or_times_out_and_cleans_all_resources(monkeypatch, tmp_path
     assert any(command[:3] == ["docker", "network", "rm"] for command in commands)
     assert sum(command[:3] == ["docker", "rm", "-f"] for command in commands) >= 2
     assert driver.metadata["usage"]["input_tokens"] == 100
+    assert driver.metadata["environment_runtime_sha256"] == "actual-live-environment"
+    assert "actual-live-environment" not in (driver.artifacts / "input/prompt.txt").read_text()
     assert auth.read_text() == '{"tokens":{"access_token":"private-test-token"}}'
     assert not list(driver.artifacts.rglob("auth.json"))
     assert "private-test-token" not in "".join(path.read_text() for path in driver.artifacts.rglob("*") if path.is_file())

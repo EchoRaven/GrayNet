@@ -130,3 +130,19 @@ The actual healthy/impaired diagnostic regression passed 104/104 command views
 (`results/audits/diagnostic-views-1/`); a fresh sandbox audit passed 17/17 checks
 (`results/audits/hardened-portfolio-isolation/`). These checks are deliberately
 scoped: they do not establish that every possible benchmark shortcut is absent.
+
+The hardened seven-case batch at `cade0c8`
+(`results/experiments/portfolio-integration-2/`) finished with six valid episodes
+and one excluded endpoint episode. All six valid diagnoses were correct and all
+seven ATIF exports validated. The endpoint fault saturated CPU, but its impact
+was not consistent enough during diagnosis; it was excluded with no score.
+Keep this failed attempt in the record rather than replacing it with a successful
+rerun. Labels alone would have hidden the case-validity problem.
+
+Endpoint calibration then fixed CPU placement across every portfolio case.
+Single-CPU attempts with 64 and 32 competing workers caused workload-control
+resets and were rejected (`endpoint-affinity-{1,2}`). With 16 workers and explicit
+workload-server logging, two fresh validation runs passed: 37.90 / 6.84 / 37.72
+Mbps and 37.94 / 6.61 / 37.92 Mbps (`endpoint-affinity-{3,4}`). The threshold and
+affected-sample requirement were unchanged. These admission runs are not agent
+evaluations; further end-to-end checks use a new frozen revision.

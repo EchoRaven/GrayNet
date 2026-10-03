@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 import uuid
-from typing import Any
+from typing import Any, Callable
 
 from graynet.containerlab import _command
 from graynet.scoring import Diagnosis
@@ -140,6 +140,7 @@ class CodexDriver:
         model: str | None = None, effort: str | None = None,
         timeout_seconds: int = 300, max_tool_calls: int = 64,
         image: str = "graynet-codex:0.1",
+        runtime_context: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         if type(timeout_seconds) is not int or timeout_seconds < 1 or type(max_tool_calls) is not int or max_tool_calls < 1:
             raise ValueError("agent time and tool budgets must be positive integers")
@@ -152,6 +153,7 @@ class CodexDriver:
         self.timeout_seconds = timeout_seconds
         self.max_tool_calls = max_tool_calls
         self.image = image
+        self.runtime_context = runtime_context
         self.trace: list[dict[str, Any]] = []
         self.metadata: dict[str, Any] = {"driver": "codex", "model": model, "reasoning_effort": effort,
             "timeout_seconds": timeout_seconds, "max_tool_calls": max_tool_calls, "estimated_cost_usd": None,
@@ -225,6 +227,8 @@ class CodexDriver:
         ]
 
     def diagnose(self, prompt: str) -> Diagnosis:
+        if self.runtime_context is not None:
+            self.metadata.update(self.runtime_context())
         if "image_id" not in self.metadata:
             self.preflight()
         self.artifacts.mkdir(parents=True, exist_ok=True)

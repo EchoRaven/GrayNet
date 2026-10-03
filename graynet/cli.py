@@ -172,6 +172,7 @@ def main() -> int:
             save_trajectory(artifacts.agent, trace=trace, metadata=agent_metadata)
         elif args.command == "run-case":
             from graynet.codex_driver import CodexDriver
+            from graynet.integrity import runtime_environment_fingerprint
             from graynet.tools import NetworkTools
 
             artifacts.stage("preflight")
@@ -180,7 +181,8 @@ def main() -> int:
             tools = NetworkTools(case.environment, lab_name=backend.LAB_NAME, workload_lock=backend.workload_lock,
                                  policy=backend.network.policy, probe=getattr(backend, "probe_for_agent", None))
             driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
-                model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls)
+                model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls,
+                runtime_context=lambda: {"environment_runtime_sha256": runtime_environment_fingerprint(backend.evidence)})
             from graynet.experiments import runtime_fingerprint
             driver.metadata["runtime_sha256"] = runtime_fingerprint()
             driver.metadata["environment_sha256"] = backend.environment_sha256

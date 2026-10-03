@@ -2,7 +2,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from graynet.case import load_case
-from graynet.integrity import audit_case, audit_evidence, audit_observations, environment_fingerprint
+from graynet.integrity import audit_case, audit_evidence, audit_observations, environment_fingerprint, runtime_environment_fingerprint
 from graynet.network import load_network
 from graynet.scoring import Diagnosis
 
@@ -47,3 +47,23 @@ def test_visibility_audit_scans_returned_observations_not_command_names():
     report = audit_observations(trace)
     assert not report["passed"]
     assert report["findings"] == [{"observation_id": "obs-0002", "marker": "emulator_queue"}]
+
+
+def test_config_fingerprint_does_not_collapse_equal_basenames(tmp_path):
+    files = []
+    for node in ("r1", "r2"):
+        path = tmp_path / node / "frr.conf"
+        path.parent.mkdir()
+        path.write_text(node)
+        files.append(path)
+    network = replace(NETWORK, bound_files=tuple(files))
+    original = environment_fingerprint(CASE, network)
+    files[0].write_text("changed-first-router")
+    assert environment_fingerprint(CASE, network) != original
+
+
+def test_actual_image_and_endpoint_resource_changes_separate_runtime_identity():
+    original = {"images": {"host": {"Id": "first"}}, "endpoint_resources": {"cpuset_cpus": "0"}, "runtime": {"kernel": "linux"}}
+    first = runtime_environment_fingerprint(original)
+    assert runtime_environment_fingerprint({**original, "images": {"host": {"Id": "second"}}}) != first
+    assert runtime_environment_fingerprint({**original, "endpoint_resources": {"cpuset_cpus": "1"}}) != first

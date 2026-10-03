@@ -161,6 +161,20 @@ def test_fault_expiry_during_agent_run_invalidates_the_episode() -> None:
     assert backend.events[-2:] == ["recover", "teardown"]
 
 
+def test_measured_agent_window_failure_is_invalid_and_still_measures_recovery():
+    from dataclasses import replace
+    from graynet.validation import validate_sustained_case
+    class Backend(FakeBackend):
+        def finish_agent_window(self, case, baseline):
+            report = validate_sustained_case(case.validation, baseline, self.incident)
+            return replace(report, valid=False, reasons=("no_repeatable_degradation",))
+    backend = Backend()
+    result = run_case(CASE, backend, FakeAgent())
+    assert result.status == "invalid" and result.agent_status == "completed" and result.score is None
+    assert result.error is None and "agent_window:no_repeatable_degradation" in result.validation.reasons
+    assert result.recovery and backend.events[-2:] == ["measure:recovery", "teardown"]
+
+
 def test_equivalent_interface_labels_do_not_require_the_private_case_label():
     truth = GroundTruth(True, "r1-r2-primary", "congestion", ("r1:eth3", "r2:eth1"), ("queue contention",))
     score = score_diagnosis(True, truth, Diagnosis(True, "r1:eth3", "queue contention"))

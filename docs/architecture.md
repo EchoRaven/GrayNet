@@ -32,7 +32,8 @@ platform still needs an explicit backend implementation.
 Packet-level conditions are explicit: the backend sets and verifies the profile's
 data-plane MTU and disables/verifies TSO, GSO, and GRO on the owned interfaces.
 The two-path profile has a fixed healthy 10 ms propagation delay and 40 Mbps
-shaper; all portfolio cases use the same service endpoint CPU allocation.
+shaper; all portfolio cases use the same service endpoint CPU quota and single-CPU
+placement. Actual cpuset/quota settings are checked after deployment and retained.
 `faults.py` provides bounded cross traffic, link loss/delay, and competing CPU
 work, plus a clock-driven traffic scheduler. Raw injector configuration remains
 evaluator-private. Agents receive queue counters and out-of-band CPU observations,
@@ -67,6 +68,10 @@ routes, reachability, and fault state. Observer workloads and agent throughput
 probes serialize so concurrent test flows do not cause their own slowdown.
 Observations are periodic; they do not capture every possible transient event.
 A changed fault state or failed observer prevents scoring.
+A measured validity failure during the agent window invalidates the case while
+still collecting recovery measurements. Probe/observer execution errors are
+separate backend errors. Completed samples and private workload-server logs are
+retained even when a later measurement fails.
 
 The sustained validator requires repeated nonnegative measurements, a stable
 healthy baseline, a threshold-crossing median change, an affected-sample fraction,
@@ -113,7 +118,8 @@ actual container and broker boundary.
 
 Records contain timestamped workload/queue observations, raw iperf output,
 image IDs/digests, runtime versions, source/config snapshots and hashes, and
-Git revision/dirty state. Agent artifacts contain the exact prompt/schema/config,
+Git revision/dirty state. Shared topology and nested runtime sources are included;
+adjacent credentials and bytecode caches are not swept into snapshots. Agent artifacts contain the exact prompt/schema/config,
 JSONL events, calls, submission, wall time, and tokens. Missing usage is unknown;
 the driver does not invent a dollar cost for subscription usage. See
 [the driver note](codex-driver.md).
@@ -134,6 +140,8 @@ attempt, and aggregate outcomes. Changed inputs cannot be resumed into the same
 cohort; incomplete trials are not silently replaced. Summaries separate cohort
 revisions and retain valid-case agent errors, with per-case results and binomial
 intervals. A small pipeline pilot is not a research performance estimate.
+Aggregation also separates actual network image IDs and resolved host/resource
+settings, rather than relying on mutable image tags alone.
 
 ## Design references
 

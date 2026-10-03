@@ -52,6 +52,33 @@ def _positive_number(value: Any, name: str) -> float:
     return float(value)
 
 
+def snapshot_sources(repository: Path, case: CaseDefinition, network) -> dict[str, Any]:
+    """Capture actual shared inputs; do not sweep up adjacent credentials/cache."""
+    sources = [*repository.joinpath("graynet").rglob("*.py"),
+               *repository.joinpath("docker").rglob("*.py"), *repository.joinpath("docker").rglob("Dockerfile"),
+               *case.directory.rglob("Dockerfile"),
+               case.directory / "scenario.yaml", case.directory / "prompt.md",
+               case.topology, network.path, *network.bound_files, repository / "pyproject.toml", repository / "uv.lock"]
+    manifest = case.directory / "scenario.yaml"
+    if manifest.is_file():
+        import yaml
+        raw = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("environment"), str):
+            environment = (case.directory / raw["environment"]).resolve()
+            if not environment.is_relative_to(case.directory):
+                raise ValueError("public environment source escaped case directory")
+            sources.append(environment)
+    records = {}
+    for path in sources:
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        # Repository cases use repository-relative keys. A separately supplied
+        # case may be external, but only its explicitly referenced files enter.
+        key = str(path.relative_to(repository)) if path.is_relative_to(repository) else "external-case/" + str(path.relative_to(case.directory))
+        records[key] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "content": path.read_text(encoding="utf-8")}
+    return records
+
+
 class ContainerlabBackend:
     """Run bounded fault primitives against a topology and environment profile."""
 
@@ -236,16 +263,7 @@ class ContainerlabBackend:
         self.evidence["runtime"]["git_revision"] = revision.stdout.strip() or None
         status = _command(["git", "-C", str(repository), "status", "--porcelain"], check=False)
         self.evidence["runtime"]["git_dirty"] = bool(status.stdout)
-        sources = [*repository.joinpath("graynet").glob("*.py"), *case.directory.rglob("*")]
-        sources += list(repository.joinpath("docker").rglob("*"))
-        sources += [repository / "pyproject.toml", repository / "uv.lock"]
-        # Include bound FRR configs for the healthy control, which reuses them.
-        sources += [self.network.path, *self.network.bound_files]
-        self.evidence["source_snapshot"] = {
-            str(path.relative_to(repository)): {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                                              "content": path.read_text(encoding="utf-8")}
-            for path in sources if path.is_file() and "clab-" not in str(path)
-        }
+        self.evidence["source_snapshot"] = snapshot_sources(repository, case, self.network)
         self.evidence["images"] = {}
         for image in sorted({node["image"] for node in self.network.topology["topology"]["nodes"].values()}):
             info = json.loads(_command(["docker", "image", "inspect", image], timeout=15).stdout)[0]
@@ -253,11 +271,10 @@ class ContainerlabBackend:
         self.owned = True
         _command(["containerlab", "deploy", "--topo", str(case.topology)], timeout=240)
         self._disable_offloads()
-        if self.cpu_limit is not None:
-            _command(["docker", "update", "--cpus", str(self.cpu_limit), self._container(self.server)], timeout=15)
+        self._configure_endpoint_resources()
         self._wait_for_routing()
-        self._docker(self.server, "iperf3", "-s", detached=True)
-        self._docker(self.load_server, "iperf3", "-s", detached=True)
+        self._docker(self.server, "iperf3", "-s", "-D", "--logfile", "/tmp/graynet-workload.log", "--forceflush")
+        self._docker(self.load_server, "iperf3", "-s", "-D", "--logfile", "/tmp/graynet-workload.log", "--forceflush")
         time.sleep(1)
         self.evidence["post_deploy"] = self._checks()
 
@@ -265,13 +282,38 @@ class ContainerlabBackend:
         last_error: Exception | None = None
         for _ in range(30):
             try:
-                self._bgp_summary("r1")
-                self._bgp_summary("r2")
+                for node in self.network.bgp_peers:
+                    self._bgp_summary(node)
                 return
             except (BackendCommandError, json.JSONDecodeError) as exc:
                 last_error = exc
                 time.sleep(1)
         raise BackendCommandError(f"BGP did not converge: {last_error}")
+
+    def _configure_endpoint_resources(self) -> None:
+        command = ["docker", "update"]
+        if self.cpu_limit is not None:
+            command += ["--cpus", str(self.cpu_limit)]
+        cpu = None
+        if self.network.endpoint_cpu_affinity == "single_cpu":
+            cpu = min(os.sched_getaffinity(0))
+            command += ["--cpuset-cpus", str(cpu)]
+        if len(command) == 2:
+            return
+        _command([*command, self._container(self.server)], timeout=15)
+        pid = _command(["docker", "inspect", "--format", "{{.State.Pid}}", self._container(self.server)], timeout=5).stdout.strip()
+        if not pid.isdigit() or int(pid) <= 0:
+            raise BackendCommandError("endpoint resource namespace unavailable")
+        from graynet.tools import _read_cgroup
+        cpuset = _read_cgroup(pid, "cpuset.cpus.effective").strip()
+        quota = _read_cgroup(pid, "cpu.max").strip()
+        if cpu is not None and cpuset != str(cpu):
+            raise BackendCommandError("endpoint CPU affinity was not applied")
+        fields = quota.split()
+        if self.cpu_limit is not None and (len(fields) != 2 or fields[0] == "max" or abs(int(fields[0]) / int(fields[1]) - self.cpu_limit) > 1e-6):
+            raise BackendCommandError("endpoint CPU quota was not applied")
+        self.evidence["endpoint_resources"] = {"endpoint": self.server, "cpu_max": quota,
+                                                "cpuset_cpus": cpuset, "affinity_policy": self.network.endpoint_cpu_affinity}
 
     def measure(self, case: CaseDefinition, phase: Phase) -> list[float]:
         self.fault.verify(phase)
@@ -282,8 +324,14 @@ class ContainerlabBackend:
         started = time.monotonic()
         samples = []
         records = []
+        partial = {"throughput_mbps": samples, "records": records, "fault_before": fault_before}
+        self.evidence["phases"][phase] = partial
         for _ in range(case.validation.min_samples):
-            record = self._service_sample(self.duration)
+            try:
+                record = self._service_sample(self.duration)
+            except Exception as exc:
+                partial["measurement_error"] = f"{type(exc).__name__}: {exc}"
+                raise
             records.append(record)
             samples.append(record["throughput_mbps"])
         elapsed = time.monotonic() - started
@@ -367,7 +415,7 @@ class ContainerlabBackend:
         self._monitor_thread = threading.Thread(target=observe, daemon=True)
         self._monitor_thread.start()
 
-    def finish_agent_window(self, case: CaseDefinition, baseline: tuple[float, ...]) -> None:
+    def finish_agent_window(self, case: CaseDefinition, baseline: tuple[float, ...]):
         self._monitor_stop.set()
         if self._monitor_thread is not None:
             self._monitor_thread.join(timeout=self.duration + 45)
@@ -385,11 +433,15 @@ class ContainerlabBackend:
         report = self.validate(baseline, [record["throughput_mbps"] for record in records], phase="agent_window")
         from dataclasses import asdict
         self.evidence["agent_window"]["validation"] = asdict(report)
-        if not report.valid:
-            raise BackendCommandError("case was not valid during diagnosis: " + ", ".join(report.reasons))
+        return report
 
     def probe_for_agent(self) -> dict[str, Any]:
-        record = self._service_sample(self.duration)
+        try:
+            record = self._service_sample(self.duration)
+        except Exception as exc:
+            self.evidence.setdefault("agent_window", {}).setdefault("probe_errors", []).append(
+                {"timestamp": datetime.now(timezone.utc).isoformat(), "error": f"{type(exc).__name__}: {exc}"})
+            raise
         if "agent_window" in self.evidence:
             record["origin"] = "agent_probe"
             self.evidence["agent_window"]["records"].append(record)
@@ -421,11 +473,22 @@ class ContainerlabBackend:
                     self.fault.stop()
                 except Exception as exc:
                     stop_error = exc
+                self._collect_workload_logs()
                 _command(["containerlab", "destroy", "--topo", str(case.topology), "--cleanup"], timeout=120)
             finally:
                 self.owned = False
             if stop_error is not None:
                 raise BackendCommandError(f"fault cleanup failed before teardown: {stop_error}")
+
+    def _collect_workload_logs(self) -> None:
+        logs = {}
+        for node in (self.server, self.load_server):
+            try:
+                result = _command(["docker", "exec", self._container(node), "cat", "/tmp/graynet-workload.log"], timeout=5, check=False)
+                logs[node] = {"stdout": result.stdout[-64000:], "stderr": result.stderr[-2000:], "exit_code": result.returncode}
+            except Exception as exc:
+                logs[node] = {"error": f"{type(exc).__name__}: {exc}"}
+        self.evidence["workload_server_logs"] = logs
 
 
 # Compatibility for existing imports; the implementation is profile-driven.
