@@ -37,6 +37,12 @@ shaper; all portfolio cases use the same service endpoint CPU allocation.
 work, plus a clock-driven traffic scheduler. Raw injector configuration remains
 evaluator-private. Agents receive queue counters and out-of-band CPU observations,
 not simulator parameters, controller processes, or arbitrary file access.
+Both Linux and FRR interface views are projected onto managed data-plane state;
+queue configuration, namespace IDs, Containerlab aliases, management routes and
+management sockets are not returned. Failed commands expose a generic error,
+not Docker's private container names or paths. A recorded-observation audit flags
+known simulator/private markers and excludes an exposed episode from scoring.
+This is a regression guard, not a claim that all shortcuts have been eliminated.
 
 ## One run
 

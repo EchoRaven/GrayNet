@@ -93,3 +93,40 @@ correctly reported no degradation. Both native ATIF exports validated and both
 run manifests matched every artifact hash. These remain integration checks,
 not an estimate of benchmark performance. Records are under
 `results/checkpoints/61cdaa2-{congestion,healthy}/`.
+
+## Portfolio construction and shortcut regression (October 3)
+
+The current portfolio shares one two-path environment: 1,500-byte MTU,
+disabled/verified TSO/GSO/GRO, a fixed 10 ms healthy propagation delay,
+a 40 Mbps bottleneck and the same endpoint CPU allocation in every case.
+Admission debugging exposed two important issues:
+
+- A 2% loss rule initially caused little throughput degradation because the
+  emulated path had almost no RTT and then still used jumbo packets. These
+  attempts were rejected. After configuring and checking packet size,
+  offloads and healthy RTT, a fresh case measured 38.11 / 8.88 / 37.93 Mbps.
+  The degradation threshold was not lowered to make the case pass.
+- Endpoint contention initially starved an in-container telemetry command.
+  CPU observations were moved out of band. A fresh 32-worker case measured
+  37.95 / 6.43 / 37.98 Mbps, with independently observed allocation saturation.
+
+Bursty and gradual cases also passed their time-window-aware admission checks.
+Bursty windows showed about 4.88 Mbps while active and 38.07 Mbps while inactive.
+The gradual case showed median throughput of 28.47, 18.91 and 4.58 Mbps at
+10, 20 and 35 Mbps of competing traffic. Transition-spanning measurements were
+excluded from state/trend evidence, rather than averaged into the conclusion.
+These are validation examples on this VM, not portability or agent-performance claims.
+
+The first seven-case Codex batch (`results/experiments/portfolio-integration-1/`)
+passed service-impact checks and produced correct labels, but trace review found
+an injector shortcut: Linux interface JSON exposed `qdisc: netem`, and the delay
+diagnosis explicitly used it. Treat the batch as debugging evidence, not a clean
+benchmark result. Original scores and trajectories are retained, not rewritten.
+
+All interface views now hide simulator metadata, including the alternate FRR
+view. Management routes/sockets and privileged runtime errors are filtered too.
+A recorded-observation guard excludes episodes that expose known private markers.
+The actual healthy/impaired diagnostic regression passed 104/104 command views
+(`results/audits/diagnostic-views-1/`); a fresh sandbox audit passed 17/17 checks
+(`results/audits/hardened-portfolio-isolation/`). These checks are deliberately
+scoped: they do not establish that every possible benchmark shortcut is absent.

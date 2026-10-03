@@ -99,6 +99,16 @@ def test_agent_failure_does_not_invalidate_case() -> None:
     assert "agent unavailable" in result.agent_error
 
 
+def test_exposed_injector_artifact_excludes_episode_not_agent_failure():
+    agent = FakeAgent()
+    agent.trace = [{"tool": "run_command", "status": "completed", "result": {"stdout": "qdisc netem"}}]
+    backend = FakeBackend()
+    result = run_case(CASE, backend, agent)
+    assert result.status == "invalid" and result.agent_status == "completed"
+    assert result.score is None and "private_artifact_exposed" in result.validation.reasons
+    assert backend.events[-2:] == ["measure:recovery", "teardown"]
+
+
 @pytest.mark.parametrize("fail_at", ["deploy", "inject", "measure:incident", "recover"])
 def test_backend_failure_attempts_cleanup(fail_at) -> None:
     backend = FakeBackend(fail_at=fail_at)

@@ -64,7 +64,7 @@ def load_experiment(path: Path) -> ExperimentSpec:
     for field in ("repetitions", "order_seed", "fault_seed"):
         if type(raw[field]) is not int or raw[field] < (1 if field == "repetitions" else 0):
             raise ValueError(f"invalid {field}")
-    if raw["fault_seed"] + raw["repetitions"] >= 2**32:
+    if raw["fault_seed"] + raw["repetitions"] - 1 >= 2**32:
         raise ValueError("fault seeds must fit unsigned 32-bit values")
     if not isinstance(raw["cases"], list) or not raw["cases"] or any(not isinstance(item, str) for item in raw["cases"]):
         raise ValueError("cases must be a nonempty path list")

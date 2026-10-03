@@ -134,13 +134,27 @@ network observations; fabricated, duplicate, inventory-only, and failed-tool
 references fail the answer contract. This checks provenance, **not** whether the
 explanation follows logically from the observations. Explanations remain available
 for manual review. Queue tools return counters without simulator configuration;
-CPU telemetry is collected out of band so endpoint contention cannot starve it.
+Linux/FRR interface views exclude emulator and management metadata, and route
+and socket views exclude management traffic. Known private markers in returned
+observations invalidate an episode. This guard is not an exhaustive shortcut
+audit. CPU telemetry is collected out of band so endpoint contention cannot starve it.
 
 Summaries separate environment and answer-contract revisions, retain valid agent
 errors in the denominator, and include per-case outcomes, failure categories,
 observed tool/time statistics, and 95% Wilson intervals. Recorded artifact hashes
 are checked before aggregation. The one-repetition pilot is an integration test;
 research comparisons need a predeclared repeated matrix and manual failure review.
+New runs also separate runtime code, tool definitions and agent image revisions.
+`experiments/repeated-check.yaml` exercises healthy/loss cases twice, with loss
+seeds 11 and 12. `experiments/comparison.yaml` is a larger two-model, five-repeat
+study template; creating its plan does not launch model evaluations.
+
+To test every permitted command view against an actual healthy and impaired
+network without spending model tokens, run (on Linux, with Docker privileges):
+
+```sh
+sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output results/audits/diagnostic-views
+```
 
 See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),
 [case details](cases/primary_congestion/README.md), and [pilot results](docs/pilot-results.md).

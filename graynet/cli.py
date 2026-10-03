@@ -181,6 +181,8 @@ def main() -> int:
                                  policy=backend.network.policy, probe=getattr(backend, "probe_for_agent", None))
             driver = CodexDriver(tools, auth_file=args.auth_file, artifacts=artifacts.agent,
                 model=args.model, effort=args.reasoning_effort, timeout_seconds=args.timeout, max_tool_calls=args.max_tool_calls)
+            from graynet.experiments import runtime_fingerprint
+            driver.metadata["runtime_sha256"] = runtime_fingerprint()
             driver.metadata["environment_sha256"] = backend.environment_sha256
             driver.preflight()
             backend.reserve_agent_window(args.timeout)

@@ -91,6 +91,18 @@ def test_preflight_failures_remain_separate_from_scored_cases(tmp_path):
     assert summary["agents"] == [] and summary["experiment"]["preflight_errors"] == 1
 
 
+def test_runtime_change_mid_batch_stops_before_next_trial(monkeypatch, tmp_path):
+    plan = plan_experiment(replace(SPEC, cases=(ROOT / "cases/link_loss",), repetitions=2))
+    commands = []
+    execute = executor(commands)
+    monkeypatch.setattr("graynet.experiments.runtime_fingerprint", lambda: "changed" if commands else plan["runtime_sha256"])
+    with pytest.raises(ValueError, match="inputs changed while running"):
+        run_experiment(tmp_path / "batch", plan, auth_file=Path("ignored"), execute=execute)
+    saved = json.loads((tmp_path / "batch/experiment.json").read_text())
+    assert len(commands) == 1 and saved["status"] == "interrupted"
+    assert [trial["status"] for trial in saved["trials"]] == ["finished", "pending"]
+
+
 @pytest.mark.parametrize("field,value", [("repetitions", True), ("order_seed", -1), ("fault_seed", 2**32), ("agents", [])])
 def test_bad_experiment_configs_fail_before_execution(tmp_path, field, value):
     raw = yaml.safe_load((ROOT / "experiments/pilot.yaml").read_text())

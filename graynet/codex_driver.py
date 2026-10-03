@@ -16,7 +16,7 @@ from graynet.containerlab import _command
 from graynet.scoring import Diagnosis
 from graynet.tools import MANAGED_INTERFACES, NetworkTools, ToolBroker, tool_definitions
 from graynet.trajectory import save_trajectory
-from graynet.integrity import MECHANISMS, audit_evidence
+from graynet.integrity import MECHANISMS, audit_evidence, audit_observations
 
 COMPONENT_LABELS = [*MANAGED_INTERFACES, *[
     f"{node}:{interface}" for node, interfaces in MANAGED_INTERFACES.items() for interface in interfaces
@@ -88,7 +88,7 @@ def parse_events(stdout: str) -> tuple[list[dict[str, Any]], dict[str, int | Non
     usage = {}
     for key in ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"):
         values = [value[key] for value in usage_events if type(value.get(key)) is int and value[key] >= 0]
-        usage[key] = sum(values) if values else None
+        usage[key] = sum(values) if usage_events and len(values) == len(usage_events) else None
     return events, usage
 
 
@@ -159,6 +159,7 @@ class CodexDriver:
                 "name": definition["name"], "description": definition["description"], "parameters": definition["inputSchema"],
             }} for definition in tool_definitions(tools.policy)],
             "answer_schema_sha256": hashlib.sha256(json.dumps(self.schema, sort_keys=True).encode()).hexdigest()}
+        self.metadata["tool_definitions_sha256"] = hashlib.sha256(json.dumps(self.metadata["tool_definitions"], sort_keys=True).encode()).hexdigest()
 
     def preflight(self) -> None:
         if self.auth_file.is_symlink() or not self.auth_file.is_file():
@@ -338,6 +339,7 @@ class CodexDriver:
                     stderr += remaining_stderr
                 broker.close()
                 self.trace = broker.trace
+                self.metadata["visibility_audit"] = audit_observations(self.trace)
                 self.metadata["duration_seconds"] = time.monotonic() - started
                 self.metadata["tool_calls"] = len(broker.trace)
                 self.metadata["successful_tool_calls"] = sum(entry["status"] == "completed" for entry in broker.trace)

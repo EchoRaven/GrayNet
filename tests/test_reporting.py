@@ -67,6 +67,13 @@ def test_environment_changes_are_not_pooled_and_small_samples_have_wide_interval
     assert lo < 0.3 and hi > 0.99
 
 
+def test_runtime_tool_and_image_revisions_are_not_pooled_with_legacy_results():
+    records = [record() for _ in range(4)]
+    for episode, field in zip(records[1:], ("runtime_sha256", "tool_definitions_sha256", "image_id")):
+        episode["agent"][field] = "changed"
+    assert len(summarize(records)["agents"]) == 4
+
+
 def test_per_case_metrics_and_failure_modes_include_timeouts():
     first, timeout = record(), record(agent_status="error")
     first["run"]["case_id"] = "loss"

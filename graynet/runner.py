@@ -1,9 +1,10 @@
 """Case lifecycle. The network backend is intentionally a replaceable boundary."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Protocol, Sequence
 
 from graynet.case import CaseDefinition
+from graynet.integrity import audit_observations
 from graynet.scoring import Diagnosis, DiagnosisScore, score_diagnosis
 from graynet.validation import ValidationReport, validate_sustained_case
 
@@ -90,6 +91,8 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
         recovered = True
         recovery = tuple(backend.measure(case, "recovery"))
         report = validate(baseline, incident, recovery)
+        if agent is not None and not audit_observations(getattr(agent, "trace", []))["passed"]:
+            report = replace(report, valid=False, reasons=(*report.reasons, "private_artifact_exposed"))
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:

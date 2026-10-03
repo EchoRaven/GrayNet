@@ -106,6 +106,68 @@ def test_every_successful_network_observation_has_a_traceable_id():
     assert output["observation_id"] == broker.trace[0]["observation_id"] == "obs-0001"
 
 
+@pytest.mark.parametrize("argv", [["ip", "-j", "addr", "show"], ["ip", "-j", "-s", "link", "show"],
+                                 ["ip", "-j", "-s", "link", "show", "dev", "eth3"]])
+def test_all_interface_views_hide_simulator_and_management_artifacts(argv):
+    data = [{"ifname": "eth0", "address": "private-management", "qdisc": "noqueue"},
+            {"ifname": "eth3", "mtu": 1500, "qdisc": "netem", "altnames": ["clab-private-case"],
+             "link_netnsid": 99, "stats64": {"tx": {"bytes": 1000, "dropped": 2}}}]
+    tools = make_tools()
+    tools.executor = lambda command, **kwargs: subprocess.CompletedProcess(command, 0, json.dumps(data), "")
+    output = tools.call("run_command", {"node": "r1", "argv": argv})
+    public = json.dumps(output)
+    for secret in ("netem", "qdisc", "clab-", "eth0", "private-management", "netnsid"):
+        assert secret not in public
+    assert json.loads(output["stdout"])[0]["stats64"]["tx"]["dropped"] == 2
+
+
+def test_frr_interface_view_preserves_operational_state_not_lab_metadata():
+    raw = {"clab-123": {"mtu": 9500}, "eth0": {"ipAddresses": [{"address": "172.20.20.4/24"}]},
+           "eth3": {"mtu": 1500, "operationalStatus": "up", "interfaceType": "VETH", "parentIfindex": 42,
+                    "qdisc": "netem", "ipAddresses": [{"address": "10.12.0.1/30"}]}}
+    tools = make_tools()
+    tools.executor = lambda command, **kwargs: subprocess.CompletedProcess(command, 0, json.dumps(raw), "")
+    result = tools.call("run_command", {"node": "r1", "argv": ["vtysh", "-c", "show interface json"]})
+    assert json.loads(result["stdout"]) == {"eth3": {"mtu": 1500, "operationalStatus": "up", "ipAddresses": [{"address": "10.12.0.1/30"}]}}
+
+
+@pytest.mark.parametrize("frr", [False, True])
+def test_route_views_exclude_management_paths(frr):
+    if frr:
+        raw = {"172.20.20.0/24": [{"nexthops": [{"interfaceName": "eth0"}]}],
+               "0.0.0.0/0": [{"nexthops": [{"interfaceName": "eth0"}]}],
+               "10.2.0.0/24": [{"protocol": "bgp", "nexthops": [{"interfaceName": "eth3", "ip": "10.12.0.2"}]}]}
+        argv = ["vtysh", "-c", "show ip route json"]
+    else:
+        raw = [{"dst": "default", "dev": "eth0", "gateway": "172.20.20.1"},
+               {"dst": "172.20.20.0/24", "dev": "eth0"},
+               {"dst": "10.2.0.0/24", "dev": "eth3", "gateway": "10.12.0.2"}]
+        argv = ["ip", "-j", "route", "show"]
+    tools = make_tools()
+    tools.executor = lambda command, **kwargs: subprocess.CompletedProcess(command, 0, json.dumps(raw), "")
+    result = tools.call("run_command", {"node": "r1", "argv": argv})
+    assert "eth0" not in result["stdout"] and "172.20.20" not in result["stdout"]
+    assert "eth3" in result["stdout"] and "10.12.0.2" in result["stdout"]
+
+
+def test_socket_view_preserves_tcp_evidence_only_for_public_endpoints():
+    raw = ("State Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+           "ESTAB 0 0 172.20.20.4:1234 172.20.20.1:22\n\t secret-management\n"
+           "ESTAB 0 1000 10.1.0.2:4321 10.2.0.2:5201\n\t rtt:212.5 cwnd:10 retrans:0/3\n")
+    tools = make_tools()
+    tools.executor = lambda command, **kwargs: subprocess.CompletedProcess(command, 0, raw, "")
+    result = tools.call("run_command", {"node": "user-client", "argv": ["ss", "-tin"]})
+    assert "rtt:212.5" in result["stdout"] and "retrans:0/3" in result["stdout"]
+    assert "management" not in result["stdout"] and "172.20.20" not in result["stdout"]
+
+
+def test_runtime_failure_does_not_expose_privileged_errors():
+    tools = make_tools()
+    tools.executor = lambda command, **kwargs: subprocess.CompletedProcess(command, 1, "clab-secret-case", "/private/evaluator/path")
+    result = tools.call("run_command", {"node": "r1", "argv": ["ip", "-j", "addr", "show"]})
+    assert result == {"stdout": "", "stderr": "network command failed", "exit_code": 1}
+
+
 def test_broker_over_real_unix_socket():
     broker = ToolBroker(make_tools(), max_calls=5, timeout_seconds=10)
     # macOS AF_UNIX paths are limited to 104 bytes; pytest's default is longer.

@@ -1,6 +1,7 @@
 """Evaluator-side network tools, with argument validation before Docker access."""
 
 from datetime import datetime, timezone
+from ipaddress import IPv4Address, IPv4Network
 import json
 import re
 from pathlib import Path
@@ -50,6 +51,76 @@ def queue_statistics(raw: str) -> str:
     if not rows:
         raise ValueError("queue statistics unavailable")
     return json.dumps({"queues": rows})
+
+
+def interface_observations(raw: str, policy: DiagnosticPolicy, node: str) -> str:
+    """Data-plane state only; no emulator queues, namespaces, or lab aliases."""
+    data = json.loads(raw)
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+        raise ValueError("interface telemetry unavailable")
+    fields = {"ifname", "flags", "mtu", "operstate", "link_type", "address", "broadcast", "addr_info", "stats64", "stats"}
+    return json.dumps([{key: value for key, value in item.items() if key in fields}
+                       for item in data if item.get("ifname") in policy.interfaces[node]])
+
+
+def frr_interface_observations(raw: str, policy: DiagnosticPolicy, node: str) -> str:
+    data = json.loads(raw)
+    if not isinstance(data, dict) or any(not isinstance(item, dict) for item in data.values()):
+        raise ValueError("interface telemetry unavailable")
+    fields = {"administrativeStatus", "operationalStatus", "linkDetection", "linkUps", "linkDowns",
+              "lastLinkUp", "lastLinkDown", "vrfName", "mtu", "speed", "txqlen", "flags", "type",
+              "hardwareAddress", "ipAddresses", "metric", "protodown", "mplsEnabled"}
+    return json.dumps({interface: {key: value for key, value in item.items() if key in fields}
+                       for interface, item in data.items() if interface in policy.interfaces[node]})
+
+
+def _public_prefix(prefix: str, policy: DiagnosticPolicy) -> bool:
+    try:
+        network = IPv4Network(prefix, strict=False)
+        return any(IPv4Address(address) in network for address in policy.addresses)
+    except ValueError:
+        return False
+
+
+def route_observations(raw: str, policy: DiagnosticPolicy, node: str, *, frr: bool = False) -> str:
+    data = json.loads(raw)
+    if frr:
+        if not isinstance(data, dict) or any(not isinstance(rows, list) for rows in data.values()):
+            raise ValueError("route telemetry unavailable")
+        visible = {}
+        for prefix, rows in data.items():
+            if not _public_prefix(prefix, policy):
+                continue
+            projected = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise ValueError("route telemetry unavailable")
+                hops = [hop for hop in row.get("nexthops", []) if hop.get("interfaceName") in policy.interfaces[node]]
+                if hops:
+                    projected.append({**row, "nexthops": hops})
+            if projected:
+                visible[prefix] = projected
+        return json.dumps(visible)
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+        raise ValueError("route telemetry unavailable")
+    return json.dumps([item for item in data if item.get("dev") in policy.interfaces[node] and
+                       _public_prefix("0.0.0.0/0" if item.get("dst") == "default" else item.get("dst", ""), policy)])
+
+
+def socket_observations(raw: str, policy: DiagnosticPolicy) -> str:
+    """Keep TCP state for public addresses, not management-plane connections."""
+    lines = raw.splitlines()
+    if not lines:
+        return ""
+    output = [lines[0]]
+    visible = False
+    for line in lines[1:]:
+        if not line[:1].isspace():
+            addresses = re.findall(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3}):", line)
+            visible = len(addresses) == 2 and all(address in policy.addresses for address in addresses)
+        if visible:
+            output.append(line)
+    return "\n".join(output) + "\n"
 
 
 def cpu_statistics(executor: Callable[..., Any], container: str, *, sample_seconds: float = 1.0) -> dict[str, Any]:
@@ -123,7 +194,8 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
                 "ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; "
                 "on either router, vtysh -c with show bgp ipv4 unicast summary json, "
                 "show bgp ipv4 unicast json, show ip route json, or show interface json. "
-                "Queue observations contain operational counters, not queue configuration."
+                "Queue observations contain operational counters, not queue configuration. "
+                "Interface observations cover managed data-plane interfaces only."
             ),
             "inputSchema": {
                 "type": "object", "properties": {
@@ -193,7 +265,21 @@ class NetworkTools:
                 "docker", "exec", f"clab-{self.lab_name}-{node}", *argv,
             ], timeout=12, check=False)
             output = queue_statistics(result.stdout) if argv[0] == "tc" and result.returncode == 0 else result.stdout
-            return {"stdout": output[:24000], "stderr": result.stderr[:2000], "exit_code": result.returncode}
+            if result.returncode == 0 and argv[:2] == ["ip", "-j"] and ("addr" in argv or "link" in argv):
+                output = interface_observations(result.stdout, self.policy, node)
+            if result.returncode == 0 and argv == ["ip", "-j", "route", "show"]:
+                output = route_observations(result.stdout, self.policy, node)
+            if result.returncode == 0 and argv == ["vtysh", "-c", "show interface json"]:
+                output = frr_interface_observations(result.stdout, self.policy, node)
+            if result.returncode == 0 and argv == ["vtysh", "-c", "show ip route json"]:
+                output = route_observations(result.stdout, self.policy, node, frr=True)
+            if result.returncode == 0 and argv == ["ss", "-tin"]:
+                output = socket_observations(result.stdout, self.policy)
+            # Docker/runtime error messages can contain private container names
+            # and paths. Ping's loss/RTT output remains useful on a failed probe.
+            if result.returncode != 0 and argv[0] != "ping":
+                output = ""
+            return {"stdout": output[:24000], "stderr": "network command failed" if result.returncode else "", "exit_code": result.returncode}
         if name == "resource_probe" and set(arguments) == {"node"}:
             node = arguments["node"]
             if not isinstance(node, str) or node not in self.policy.interfaces or node in self.policy.routers:

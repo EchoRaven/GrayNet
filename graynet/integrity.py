@@ -12,6 +12,28 @@ from graynet.scoring import Diagnosis
 MECHANISMS = ("congestion", "packet_loss", "delay", "endpoint_overload", "routing", "multiple", "unknown")
 
 
+def audit_observations(trace: list[dict[str, Any]]) -> dict[str, Any]:
+    """Flag known simulator/private markers in returned observations only.
+
+    Command arguments and inventory are excluded: an operational command may
+    legitimately contain 'qdisc'. This is a regression guard, not a proof that
+    an agent cannot recognize software emulation or exploit another shortcut.
+    """
+    markers = {"emulator_queue": r"\b(?:netem|tbf)\b", "lab_identity": r"clab-",
+               "private_path": r"/(?:proc/|sys/fs/cgroup/|etc/frr/)",
+               "namespace_metadata": r"\b(?:link_netnsid|parentIfindex|altnames)\b"}
+    findings = []
+    for entry in trace:
+        if entry.get("status") != "completed" or entry.get("tool") == "network_inventory":
+            continue
+        public = json.dumps(entry.get("result", {}))
+        for label, pattern in markers.items():
+            if re.search(pattern, public, re.IGNORECASE):
+                findings.append({"observation_id": entry.get("observation_id"), "marker": label})
+    return {"passed": not findings, "findings": findings,
+            "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."}
+
+
 def audit_case(case: CaseDefinition, network: NetworkSpec) -> dict[str, Any]:
     public = case.prompt + "\n" + case.environment
     truth = case.ground_truth
@@ -40,7 +62,8 @@ def environment_fingerprint(case: CaseDefinition, network: NetworkSpec) -> str:
 
 
 def audit_evidence(answer: Diagnosis, trace: list[dict[str, Any]]) -> dict[str, Any]:
-    observed = {entry.get("observation_id"): entry for entry in trace if entry.get("status") == "completed" and entry.get("tool") != "network_inventory"}
+    observed = {entry.get("observation_id"): entry for entry in trace if entry.get("status") == "completed"
+                and entry.get("tool") != "network_inventory" and entry.get("result", {}).get("exit_code", 0) == 0}
     references = list(answer.evidence)
     invalid = [reference for reference in references if not re.fullmatch(r"obs-[0-9]{4,}", reference) or reference not in observed]
     duplicate = len(set(references)) != len(references)

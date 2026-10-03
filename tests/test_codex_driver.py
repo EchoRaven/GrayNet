@@ -53,6 +53,13 @@ def test_usage_includes_cache_without_double_counting():
     assert usage == {"input_tokens": 100, "cached_input_tokens": 70, "output_tokens": 12, "reasoning_output_tokens": None}
 
 
+def test_incomplete_multi_turn_usage_is_unknown_not_a_complete_sum():
+    raw = "\n".join(json.dumps({"type": "turn.completed", "usage": value}) for value in
+                    [{"input_tokens": 10, "output_tokens": 2}, {"output_tokens": 3}])
+    _, usage = parse_events(raw)
+    assert usage["input_tokens"] is None and usage["output_tokens"] == 5
+
+
 def test_config_disables_host_access_history_and_external_tools():
     config = tomllib.loads(codex_config("test-model", "low"))
     assert config["model"] == "test-model"
@@ -80,7 +87,7 @@ def test_driver_runs_or_times_out_and_cleans_all_resources(monkeypatch, tmp_path
     auth = tmp_path / "user-auth.json"
     auth.write_text('{"tokens":{"access_token":"private-test-token"}}')
     tools = NetworkTools("Only public network context", lab_name="test", workload_lock=threading.Lock(),
-        executor=lambda command, **kwargs: subprocess.CompletedProcess(command, 0, "network observation", ""))
+        executor=lambda command, **kwargs: subprocess.CompletedProcess(command, 0, '[{"dst":"10.2.0.0/24","dev":"eth3","gateway":"10.12.0.2"}]', ""))
     driver = CodexDriver(tools, auth_file=auth, artifacts=tmp_path / "artifacts", timeout_seconds=1)
     driver.metadata["image_id"] = "sha256:test"
     driver.provider_hosts = ("chatgpt.com", "auth.openai.com")

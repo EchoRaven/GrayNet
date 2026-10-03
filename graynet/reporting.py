@@ -68,10 +68,11 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             continue
         agent = record.get("agent", {})
         key = (agent.get("driver", "unknown"), agent.get("model"), agent.get("reasoning_effort"),
-               agent.get("timeout_seconds"), agent.get("max_tool_calls"), agent.get("answer_schema_sha256"), agent.get("environment_sha256"))
+               agent.get("timeout_seconds"), agent.get("max_tool_calls"), agent.get("answer_schema_sha256"), agent.get("environment_sha256"),
+               agent.get("runtime_sha256"), agent.get("tool_definitions_sha256"), agent.get("image_id"))
         groups[key].append(record)
     summaries = []
-    for (driver, model, effort, timeout, tool_budget, schema_hash, environment_hash), episodes in groups.items():
+    for (driver, model, effort, timeout, tool_budget, schema_hash, environment_hash, runtime_hash, tools_hash, image_id), episodes in groups.items():
         total = len(episodes)
         passed = 0
         completed = 0
@@ -110,6 +111,7 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "driver": driver, "model": model, "reasoning_effort": effort,
             "timeout_seconds": timeout, "max_tool_calls": tool_budget, "answer_schema_sha256": schema_hash,
             "environment_sha256": environment_hash,
+            "runtime_sha256": runtime_hash, "tool_definitions_sha256": tools_hash, "image_id": image_id,
             "valid_episodes": total, "completed": completed, "agent_errors": total - completed,
             "correct_diagnoses": passed, "success_rate": passed / total,
             "success_rate_ci95": wilson_interval(passed, total),

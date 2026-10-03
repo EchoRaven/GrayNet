@@ -2,7 +2,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from graynet.case import load_case
-from graynet.integrity import audit_case, audit_evidence, environment_fingerprint
+from graynet.integrity import audit_case, audit_evidence, audit_observations, environment_fingerprint
 from graynet.network import load_network
 from graynet.scoring import Diagnosis
 
@@ -29,8 +29,21 @@ def test_matched_cases_share_fingerprint_but_operational_changes_do_not():
 def test_evidence_ids_must_reference_real_network_observations():
     trace = [{"observation_id": "obs-0001", "tool": "throughput_probe", "status": "completed"},
              {"observation_id": "obs-0002", "tool": "network_inventory", "status": "completed"},
-             {"observation_id": "obs-0003", "tool": "run_command", "status": "error"}]
+             {"observation_id": "obs-0003", "tool": "run_command", "status": "error"},
+             {"observation_id": "obs-0004", "tool": "run_command", "status": "completed", "result": {"exit_code": 1}}]
     answer = Diagnosis(True, "r2:eth3", "packet_loss", "Loss is observed.", ("obs-0001",))
     assert audit_evidence(answer, trace)["passed"]
-    for refs in [(), ("obs-0002",), ("obs-0003",), ("obs-9999",), ("throughput was low",), ("obs-0001", "obs-0001")]:
+    for refs in [(), ("obs-0002",), ("obs-0003",), ("obs-0004",), ("obs-9999",), ("throughput was low",), ("obs-0001", "obs-0001")]:
         assert not audit_evidence(replace(answer, evidence=refs), trace)["passed"]
+
+
+def test_visibility_audit_scans_returned_observations_not_command_names():
+    trace = [{"observation_id": "obs-0001", "tool": "run_command", "status": "completed",
+              "arguments": {"argv": ["tc", "-s", "qdisc", "show", "dev", "eth3"]},
+              "result": {"stdout": '{"queues":[{"dropped":2}]}'}}]
+    assert audit_observations(trace)["passed"]
+    trace.append({"observation_id": "obs-0002", "tool": "run_command", "status": "completed",
+                  "result": {"stdout": '[{"ifname":"eth3","qdisc":"netem"}]'}})
+    report = audit_observations(trace)
+    assert not report["passed"]
+    assert report["findings"] == [{"observation_id": "obs-0002", "marker": "emulator_queue"}]
