@@ -263,8 +263,6 @@ The one-repetition pilot is an integration test.
 Research comparisons need a trial matrix declared in advance and repeated runs.
 They also need manual review of failures.
 
-`experiments/repeated-check.yaml` runs healthy, loss, and endpoint cases twice.
-It uses loss seeds 11 and 12.
 `experiments/comparison.yaml` defines two models with five repetitions.
 A plan does not launch model evaluations.
 

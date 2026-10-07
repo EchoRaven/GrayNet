@@ -6,9 +6,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
+
+MODEL_PAGE_SIZE = 100
+PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 5
 
 
-def discover_models():
+def discover_models() -> dict[str, Any]:
     """Use the tool-free discovery config without inventing an MCP server table."""
     process = subprocess.Popen(
         ["codex", "app-server"],
@@ -19,7 +23,7 @@ def discover_models():
         text=True,
     )
 
-    def request(identifier, method, params):
+    def request(identifier: int, method: str, params: dict[str, Any]) -> dict[str, Any]:
         process.stdin.write(
             json.dumps({"id": identifier, "method": method, "params": params}) + "\n"
         )
@@ -36,13 +40,17 @@ def discover_models():
         request(1, "initialize", {"clientInfo": {"name": "graynet", "version": "0.1.0"}})
         process.stdin.write('{"method":"initialized","params":{}}\n')
         process.stdin.flush()
-        result = request(2, "model/list", {"limit": 100, "includeHidden": False})
+        result = request(2, "model/list", {"limit": MODEL_PAGE_SIZE, "includeHidden": False})
         identifier = 3
         while result.get("nextCursor"):
             page = request(
                 identifier,
                 "model/list",
-                {"limit": 100, "includeHidden": False, "cursor": result["nextCursor"]},
+                {
+                    "limit": MODEL_PAGE_SIZE,
+                    "includeHidden": False,
+                    "cursor": result["nextCursor"],
+                },
             )
             result["data"].extend(page["data"])
             result["nextCursor"] = page.get("nextCursor")
@@ -51,13 +59,14 @@ def discover_models():
     finally:
         process.terminate()
         try:
-            process.wait(timeout=5)
+            process.wait(timeout=PROCESS_SHUTDOWN_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=5)
+            process.wait(timeout=PROCESS_SHUTDOWN_TIMEOUT_SECONDS)
 
 
-def main():
+def main() -> None:
+    """Prepare isolated credentials and config, then discover models or execute the CLI."""
     agent_home = Path(os.environ["CODEX_HOME"])
     agent_home.mkdir(parents=True, exist_ok=True)
     shutil.copyfile("/run/codex-auth.json", agent_home / "auth.json")

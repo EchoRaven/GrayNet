@@ -6,12 +6,14 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from typing import Any
 
+NORMAL_95_PERCENT_Z = 1.959963984540054
+
 
 def wilson_interval(successes: int, total: int) -> list[float] | None:
     """95% binomial Wilson interval; repeated live trials are not deterministic."""
     if not total:
         return None
-    z = 1.959963984540054
+    z = NORMAL_95_PERCENT_Z
     proportion = successes / total
     denominator = 1 + z * z / total
     center = (proportion + z * z / (2 * total)) / denominator
@@ -23,10 +25,14 @@ def wilson_interval(successes: int, total: int) -> list[float] | None:
     return [max(0.0, center - margin), min(1.0, center + margin)]
 
 
+def _classification_score(run: dict[str, Any]) -> dict[str, Any]:
+    return run.get("classification", run.get("score")) or {}
+
+
 def _classification_correct(record: dict[str, Any]) -> bool:
     if record["run"]["agent_status"] != "completed":
         return False
-    score = record["run"].get("classification", record["run"].get("score")) or {}
+    score = _classification_score(record["run"])
     return score.get("detection_correct") is True and (
         not record["ground_truth"]["anomaly"]
         or score.get("localization_correct") is True
@@ -92,18 +98,20 @@ def _measurements(episodes: list[dict[str, Any]], field: str) -> dict[str, Any]:
     }
 
 
+def _agent_failure_reason(agent: dict[str, Any]) -> str:
+    if agent.get("status") == "timeout":
+        return "timeout"
+    if agent.get("evidence_audit", {}).get("passed") is False:
+        return "invalid_evidence"
+    return "agent_error"
+
+
 def _failures(episodes: list[dict[str, Any]]) -> dict[str, int]:
     counts: Counter[str] = Counter()
     for episode in episodes:
         run, agent = episode["run"], episode.get("agent", {})
         if run["agent_status"] != "completed":
-            counts[
-                "timeout"
-                if agent.get("status") == "timeout"
-                else "invalid_evidence"
-                if agent.get("evidence_audit", {}).get("passed") is False
-                else "agent_error"
-            ] += 1
+            counts[_agent_failure_reason(agent)] += 1
             continue
         if _semantic(episode):
             evaluation = run["evaluation"]
@@ -112,9 +120,9 @@ def _failures(episodes: list[dict[str, Any]]) -> dict[str, int]:
                 continue
             for dimension, judgment in evaluation["judgment"]["dimensions"].items():
                 if judgment["status"] != "correct":
-                    counts[dimension + ":" + judgment["status"]] += 1
+                    counts[f"{dimension}:{judgment['status']}"] += 1
             continue
-        score = run.get("classification", run.get("score")) or {}
+        score = _classification_score(run)
         if score.get("detection_correct") is not True:
             counts[
                 "missed_degradation" if episode["ground_truth"]["anomaly"] else "false_alarm"
@@ -128,6 +136,7 @@ def _failures(episodes: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate valid episodes without mixing incompatible evaluation cohorts."""
     groups = defaultdict(list)
     excluded = {"invalid": 0, "error": 0, "no_agent": 0}
     for record in records:
@@ -182,7 +191,7 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         missing_usage = {key: 0 for key in tokens}
         for episode in episodes:
             run, agent = episode["run"], episode.get("agent", {})
-            score = run.get("classification", run.get("score")) or {}
+            score = _classification_score(run)
             completed += run["agent_status"] == "completed"
             detection += score.get("detection_correct") is True
             anomaly = episode["ground_truth"]["anomaly"]
@@ -205,6 +214,10 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         by_case: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for episode in episodes:
             by_case[episode["run"].get("case_id", "unknown")].append(episode)
+        classification_matches = sum(_classification_correct(episode) for episode in episodes)
+        measurements = {
+            field: _measurements(episodes, field) for field in ("tool_calls", "duration_seconds")
+        }
         summaries.append(
             {
                 "driver": driver,
@@ -224,13 +237,8 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 "completed": completed,
                 "agent_errors": total - completed,
                 **_success_metrics(episodes),
-                "classification_matches": sum(
-                    _classification_correct(episode) for episode in episodes
-                ),
-                "classification_success_rate": sum(
-                    _classification_correct(episode) for episode in episodes
-                )
-                / total,
+                "classification_matches": classification_matches,
+                "classification_success_rate": classification_matches / total,
                 "detection_accuracy": detection / total,
                 "localization_accuracy": localization / anomalous if anomalous else None,
                 "mechanism_accuracy": mechanism / anomalous if anomalous else None,
@@ -240,12 +248,9 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 "healthy_agent_errors": healthy - completed_healthy,
                 "false_alarm_rate": false_alarms / completed_healthy if completed_healthy else None,
                 "false_alarm_rate_ci95": wilson_interval(false_alarms, completed_healthy),
-                "tool_calls": _measurements(episodes, "tool_calls")["observed_total"],
-                "duration_seconds": _measurements(episodes, "duration_seconds")["observed_total"],
-                "measurements": {
-                    field: _measurements(episodes, field)
-                    for field in ("tool_calls", "duration_seconds")
-                },
+                "tool_calls": measurements["tool_calls"]["observed_total"],
+                "duration_seconds": measurements["duration_seconds"]["observed_total"],
+                "measurements": measurements,
                 "failure_modes": _failures(episodes),
                 "per_case": [
                     {

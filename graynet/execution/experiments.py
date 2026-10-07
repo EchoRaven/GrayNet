@@ -21,8 +21,11 @@ from graynet.evaluation.reporting import summarize
 from graynet.paths import REPOSITORY_ROOT
 from graynet.scenarios.definitions import load_case
 
+FAULT_SEED_LIMIT = 2**32
+
 
 def runtime_fingerprint() -> str:
+    """Hash the source and dependency inputs used to execute a batch."""
     root = REPOSITORY_ROOT
     paths = sorted(
         [
@@ -45,6 +48,7 @@ def runtime_fingerprint() -> str:
 
 
 def case_fingerprint(directory: Path) -> str:
+    """Hash a scenario manifest and its bound environment inputs."""
     case = load_case(directory)
     backend = ContainerlabBackend(case)
     value = {
@@ -61,6 +65,7 @@ def _slug(value: Any) -> str:
 
 
 def plan_digest(plan: dict[str, Any]) -> str:
+    """Hash frozen trial inputs without including execution progress."""
     identity = {
         key: plan[key]
         for key in (
@@ -87,6 +92,8 @@ def plan_digest(plan: dict[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class ExperimentSpec:
+    """Validated cases, agent settings, and repetition settings for a batch."""
+
     name: str
     cases: tuple[Path, ...]
     agents: tuple[dict[str, Any], ...]
@@ -96,7 +103,53 @@ class ExperimentSpec:
     evaluation: dict[str, Any] | None = None
 
 
+def _validate_evaluation_settings(evaluation: Any) -> None:
+    if not isinstance(evaluation, dict):
+        raise ValueError("evaluation must be a mapping")
+    if evaluation == {"mode": "classification"}:
+        return
+    if (
+        set(evaluation) != {"mode", "model", "reasoning_effort", "timeout_seconds"}
+        or evaluation["mode"] != "semantic"
+    ):
+        raise ValueError("invalid evaluation settings")
+    if any(
+        not isinstance(evaluation[field], str) or not evaluation[field].strip()
+        for field in ("model", "reasoning_effort")
+    ):
+        raise ValueError("judge model and effort must be explicit")
+    if type(evaluation["timeout_seconds"]) is not int or evaluation["timeout_seconds"] < 1:
+        raise ValueError("judge timeout must be positive")
+
+
+def _validate_agent_settings(agent: Any) -> None:
+    fields = {
+        "id",
+        "driver",
+        "model",
+        "reasoning_effort",
+        "timeout_seconds",
+        "max_tool_calls",
+    }
+    if (
+        not isinstance(agent, dict)
+        or set(agent) != fields
+        or agent["driver"] not in available_drivers()
+    ):
+        raise ValueError(
+            "each agent needs a registered driver, explicit model, effort, and budgets"
+        )
+    _slug(agent["id"])
+    for field in ("model", "reasoning_effort"):
+        if not isinstance(agent[field], str) or not agent[field].strip():
+            raise ValueError(f"agent {field} must be explicit")
+    for field in ("timeout_seconds", "max_tool_calls"):
+        if type(agent[field]) is not int or agent[field] < 1:
+            raise ValueError(f"agent {field} must be positive")
+
+
 def load_experiment(path: Path) -> ExperimentSpec:
+    """Load a batch configuration and reject invalid settings before execution."""
     path = path.resolve()
     raw = yaml.safe_load(path.read_text())
     if not isinstance(raw, dict):
@@ -113,35 +166,18 @@ def load_experiment(path: Path) -> ExperimentSpec:
     if raw.get("schema_version") == 2:
         fields.add("evaluation")
     if (
-        not isinstance(raw, dict)
-        or set(raw) != fields
+        set(raw) != fields
         or type(raw["schema_version"]) is not int
         or raw["schema_version"] not in (1, 2)
     ):
         raise ValueError("invalid experiment fields or schema_version")
     evaluation = raw.get("evaluation")
     if raw["schema_version"] == 2:
-        if not isinstance(evaluation, dict):
-            raise ValueError("evaluation must be a mapping")
-        if evaluation == {"mode": "classification"}:
-            pass
-        elif (
-            set(evaluation) == {"mode", "model", "reasoning_effort", "timeout_seconds"}
-            and evaluation["mode"] == "semantic"
-        ):
-            if any(
-                not isinstance(evaluation[field], str) or not evaluation[field].strip()
-                for field in ("model", "reasoning_effort")
-            ):
-                raise ValueError("judge model and effort must be explicit")
-            if type(evaluation["timeout_seconds"]) is not int or evaluation["timeout_seconds"] < 1:
-                raise ValueError("judge timeout must be positive")
-        else:
-            raise ValueError("invalid evaluation settings")
+        _validate_evaluation_settings(evaluation)
     for field in ("repetitions", "order_seed", "fault_seed"):
         if type(raw[field]) is not int or raw[field] < (1 if field == "repetitions" else 0):
             raise ValueError(f"invalid {field}")
-    if raw["fault_seed"] + raw["repetitions"] - 1 >= 2**32:
+    if raw["fault_seed"] + raw["repetitions"] - 1 >= FAULT_SEED_LIMIT:
         raise ValueError("fault seeds must fit unsigned 32-bit values")
     if (
         not isinstance(raw["cases"], list)
@@ -164,30 +200,8 @@ def load_experiment(path: Path) -> ExperimentSpec:
     agents = raw["agents"]
     if not isinstance(agents, list) or not agents:
         raise ValueError("agents must be a nonempty list")
-    agent_fields = {
-        "id",
-        "driver",
-        "model",
-        "reasoning_effort",
-        "timeout_seconds",
-        "max_tool_calls",
-    }
     for agent in agents:
-        if (
-            not isinstance(agent, dict)
-            or set(agent) != agent_fields
-            or agent["driver"] not in available_drivers()
-        ):
-            raise ValueError(
-                "each agent needs a registered driver, explicit model, effort, and budgets"
-            )
-        _slug(agent["id"])
-        for field in ("model", "reasoning_effort"):
-            if not isinstance(agent[field], str) or not agent[field].strip():
-                raise ValueError(f"agent {field} must be explicit")
-        for field in ("timeout_seconds", "max_tool_calls"):
-            if type(agent[field]) is not int or agent[field] < 1:
-                raise ValueError(f"agent {field} must be positive")
+        _validate_agent_settings(agent)
     if len({agent["id"] for agent in agents}) != len(agents):
         raise ValueError("duplicate agent IDs")
     return ExperimentSpec(
@@ -202,6 +216,7 @@ def load_experiment(path: Path) -> ExperimentSpec:
 
 
 def plan_experiment(spec: ExperimentSpec) -> dict[str, Any]:
+    """Build and shuffle a frozen trial matrix without executing it."""
     hashes = {str(directory): case_fingerprint(directory) for directory in spec.cases}
     trials = []
     for repetition in range(spec.repetitions):
@@ -243,6 +258,52 @@ def plan_experiment(spec: ExperimentSpec) -> dict[str, Any]:
     return plan
 
 
+def _trial_command(
+    trial: dict[str, Any],
+    evaluation: dict[str, Any],
+    run_directory: Path,
+    auth_file: Path,
+) -> list[str]:
+    agent = trial["agent"]
+    command = [
+        sys.executable,
+        "-m",
+        "graynet",
+        "run-case",
+        trial["case_directory"],
+        "--agent",
+        agent["driver"],
+        "--model",
+        agent["model"],
+        "--reasoning-effort",
+        agent["reasoning_effort"],
+        "--timeout",
+        str(agent["timeout_seconds"]),
+        "--max-tool-calls",
+        str(agent["max_tool_calls"]),
+        "--output",
+        str(run_directory),
+        "--auth-file",
+        str(auth_file),
+        "--evaluation",
+        evaluation["mode"],
+    ]
+    if evaluation["mode"] == "semantic":
+        command.extend(
+            [
+                "--judge-model",
+                evaluation["model"],
+                "--judge-reasoning-effort",
+                evaluation["reasoning_effort"],
+                "--judge-timeout",
+                str(evaluation["timeout_seconds"]),
+            ]
+        )
+    if trial["fault_seed"] is not None:
+        command.extend(["--fault-seed", str(trial["fault_seed"])])
+    return command
+
+
 def run_experiment(
     directory: Path,
     plan: dict[str, Any],
@@ -265,6 +326,7 @@ def resume_experiment(
     execute: Callable[..., Any] = subprocess.run,
     progress: Callable[[str], Any] = print,
 ) -> dict[str, Any]:
+    """Execute pending trials only, preserving completed and interrupted attempts."""
     directory = directory.resolve()
     path = directory / "experiment.json"
     plan = json.loads(path.read_text())
@@ -275,7 +337,7 @@ def resume_experiment(
             _slug(trial["id"])
             if trial["status"] not in ("pending", "running", "interrupted", "finished"):
                 raise ValueError("invalid trial state")
-            expected = "runs/" + trial["id"]
+            expected = f"runs/{trial['id']}"
             if trial.get("run_directory", expected) != expected:
                 raise ValueError("trial run directory escaped its frozen identity")
     except (KeyError, TypeError) as exc:
@@ -310,46 +372,13 @@ def resume_experiment(
             trial.update(status="running", run_directory=str(run_dir.relative_to(directory)))
             write_json(path, plan)
             progress(f"{trial['id']}: starting")
-            agent = trial["agent"]
-            command = [
-                sys.executable,
-                "-m",
-                "graynet",
-                "run-case",
-                trial["case_directory"],
-                "--agent",
-                agent["driver"],
-                "--model",
-                agent["model"],
-                "--reasoning-effort",
-                agent["reasoning_effort"],
-                "--timeout",
-                str(agent["timeout_seconds"]),
-                "--max-tool-calls",
-                str(agent["max_tool_calls"]),
-                "--output",
-                str(run_dir),
-                "--auth-file",
-                str(auth_file),
-            ]
             evaluation = plan.get("evaluation", {"mode": "classification"})
-            command += ["--evaluation", evaluation["mode"]]
-            if evaluation["mode"] == "semantic":
-                command += [
-                    "--judge-model",
-                    evaluation["model"],
-                    "--judge-reasoning-effort",
-                    evaluation["reasoning_effort"],
-                    "--judge-timeout",
-                    str(evaluation["timeout_seconds"]),
-                ]
-            if trial["fault_seed"] is not None:
-                command += ["--fault-seed", str(trial["fault_seed"])]
+            command = _trial_command(trial, evaluation, run_dir, auth_file)
             completed = execute(command, text=True, capture_output=True, check=False)
             logs = directory / "logs"
             logs.mkdir(exist_ok=True)
-            (logs / (trial["id"] + ".stdout.txt")).write_text(completed.stdout)
-            (logs / (trial["id"] + ".stderr.txt")).write_text(completed.stderr)
+            (logs / f"{trial['id']}.stdout.txt").write_text(completed.stdout)
+            (logs / f"{trial['id']}.stderr.txt").write_text(completed.stderr)
             manifest_path = run_dir / "run.json"
             manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
             trial.update(

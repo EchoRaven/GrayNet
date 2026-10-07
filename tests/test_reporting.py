@@ -1,3 +1,5 @@
+import pytest
+
 from graynet.evaluation.reporting import summarize
 
 
@@ -142,3 +144,27 @@ def test_semantic_cohorts_and_legacy_label_cohorts_are_never_pooled():
         "judgment": {"passed": True, "dimensions": {}},
     }
     assert len(summarize([record(), one, two])["agents"]) == 3
+
+
+@pytest.mark.parametrize(
+    "status,evidence_passed,reason",
+    [
+        ("timeout", False, "timeout"),
+        ("error", False, "invalid_evidence"),
+        ("error", True, "agent_error"),
+    ],
+)
+def test_agent_failure_categories_keep_their_precedence(status, evidence_passed, reason):
+    episode = record(agent_status="error")
+    episode["agent"].update(status=status, evidence_audit={"passed": evidence_passed})
+    assert summarize([episode])["agents"][0]["failure_modes"] == {reason: 1}
+
+
+@pytest.mark.parametrize("score_field", ["score", "classification"])
+def test_classification_metrics_accept_legacy_and_current_fields(score_field):
+    episode = record()
+    episode["run"][score_field] = episode["run"].pop("score")
+    summary = summarize([episode])["agents"][0]
+    assert summary["classification_matches"] == 1
+    assert summary["classification_success_rate"] == 1
+    assert summary["tool_calls"] == summary["measurements"]["tool_calls"]["observed_total"] == 2

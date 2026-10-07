@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -220,3 +221,62 @@ def test_bad_experiment_configs_fail_before_execution(tmp_path, field, value):
     path.write_text(yaml.safe_dump(raw))
     with pytest.raises(ValueError):
         load_experiment(path)
+
+
+@pytest.mark.parametrize(
+    "evaluation,message",
+    [
+        (None, "evaluation must be a mapping"),
+        ({"mode": "other"}, "invalid evaluation settings"),
+        ({"mode": "semantic"}, "invalid evaluation settings"),
+        (
+            {"mode": "semantic", "model": "", "reasoning_effort": "low", "timeout_seconds": 30},
+            "judge model and effort must be explicit",
+        ),
+        (
+            {"mode": "semantic", "model": "judge", "reasoning_effort": "low", "timeout_seconds": 0},
+            "judge timeout must be positive",
+        ),
+    ],
+)
+def test_evaluation_validation_preserves_error_messages(tmp_path, evaluation, message):
+    raw = yaml.safe_load((ROOT / "experiments/pilot.yaml").read_text())
+    raw["evaluation"] = evaluation
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ValueError, match=f"^{message}$"):
+        load_experiment(path)
+
+
+def test_classification_batch_preserves_command_arguments(tmp_path):
+    spec = replace(SPEC, cases=(ROOT / "cases/healthy_control",), evaluation=None)
+    commands = []
+    directory = tmp_path / "batch"
+    plan = plan_experiment(spec)
+    run_experiment(directory, plan, auth_file=Path("auth.json"), execute=executor(commands))
+    agent = spec.agents[0]
+    assert commands == [
+        [
+            sys.executable,
+            "-m",
+            "graynet",
+            "run-case",
+            str(spec.cases[0]),
+            "--agent",
+            agent["driver"],
+            "--model",
+            agent["model"],
+            "--reasoning-effort",
+            agent["reasoning_effort"],
+            "--timeout",
+            str(agent["timeout_seconds"]),
+            "--max-tool-calls",
+            str(agent["max_tool_calls"]),
+            "--output",
+            str(directory / "runs" / plan["trials"][0]["id"]),
+            "--auth-file",
+            "auth.json",
+            "--evaluation",
+            "classification",
+        ]
+    ]
