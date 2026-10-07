@@ -39,6 +39,29 @@ def test_unique_run_ids_and_no_overwrites(tmp_path):
         RunArtifacts.create("test-case", "run-case", output=tmp_path / "old.json")
 
 
+@pytest.mark.parametrize("command,root", [
+    ("run-case", "results/runs"),
+    ("validate-case", "diagnostics/validation"),
+    ("smoke-case", "diagnostics/smoke"),
+    ("audit-agent-isolation", "diagnostics/audits"),
+    ("audit-network-tools", "diagnostics/audits"),
+    ("stress-workloads", "diagnostics/stress"),
+    ("development-check", "diagnostics/other"),
+])
+def test_default_roots_separate_agent_runs_from_development_artifacts(monkeypatch, tmp_path, command, root):
+    monkeypatch.chdir(tmp_path)
+    artifacts = RunArtifacts.create("test-case", command)
+    assert artifacts.directory.parent == tmp_path / root / "test-case"
+
+
+def test_explicit_output_overrides_default_without_changing_it(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    output = tmp_path / "chosen-run"
+    artifacts = RunArtifacts.create("test-case", "run-case", output=output)
+    assert artifacts.directory == output
+    assert not (tmp_path / "results").exists()
+
+
 def test_aggregation_rejects_changed_recorded_artifacts(tmp_path):
     artifacts = RunArtifacts.create("test-case", "run-case", root=tmp_path)
     artifacts.finish(record())

@@ -30,7 +30,7 @@ def main() -> int:
     summary.add_argument("runs", type=Path, nargs="+")
     imports = commands.add_parser("import-results", help="copy legacy JSON runs into structured directories, leaving originals unchanged")
     imports.add_argument("runs", type=Path, nargs="+")
-    imports.add_argument("--root", type=Path, default=Path("results/imported"))
+    imports.add_argument("--root", type=Path, default=Path("diagnostics/imported"))
     convert = commands.add_parser("convert-trajectories", help="regenerate ATIF for recorded runs, preserving old derived views")
     convert.add_argument("runs", type=Path, nargs="+")
     convert.add_argument("--refresh", action="store_true", help="regenerate existing ATIF too, preserving the previous version")
@@ -95,7 +95,7 @@ def main() -> int:
     if args.command == "audit-agent-isolation":
         from graynet.isolation import audit_agent_isolation
         try:
-            artifacts = RunArtifacts.create("agent-isolation", args.command, output=args.output, root=Path("results/audits"))
+            artifacts = RunArtifacts.create("agent-isolation", args.command, output=args.output)
         except (ValueError, OSError) as exc:
             parser.exit(1, f"cannot create audit directory: {exc}\n")
         print(f"audit directory: {artifacts.directory}", flush=True)
@@ -165,7 +165,8 @@ def main() -> int:
             agent_metadata = {"driver": "smoke", "status": result.agent_status, "tool_calls": len(trace)}
             public_input = artifacts.agent / "input"
             public_input.mkdir(parents=True)
-            (public_input / "prompt.txt").write_text(case.prompt, encoding="utf-8")
+            (public_input / "incident.md").write_text(case.incident, encoding="utf-8")
+            (public_input / "prompt.txt").write_text(case.incident, encoding="utf-8")
             (public_input / "environment.md").write_text(case.environment, encoding="utf-8")
             if result.agent_answer is not None:
                 write_json(artifacts.agent / "diagnosis.json", asdict(result.agent_answer))

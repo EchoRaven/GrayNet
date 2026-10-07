@@ -13,8 +13,8 @@ NETWORK = load_network(CASE)
 
 def test_static_case_audit_rejects_answer_leaks_and_impossible_labels():
     assert audit_case(CASE, NETWORK)["passed"]
-    for public in [CASE.prompt + CASE.case_id, CASE.prompt + CASE.title, CASE.prompt + " ground_truth:"]:
-        assert not audit_case(replace(CASE, prompt=public), NETWORK)["passed"]
+    for public in [CASE.incident + CASE.case_id, CASE.incident + CASE.title, CASE.incident + " ground_truth:"]:
+        assert not audit_case(replace(CASE, incident=public), NETWORK)["passed"]
     truth = replace(CASE.ground_truth, component="not-managed", component_aliases=())
     assert not audit_case(replace(CASE, ground_truth=truth), NETWORK)["passed"]
 
@@ -24,6 +24,8 @@ def test_matched_cases_share_fingerprint_but_operational_changes_do_not():
     assert environment_fingerprint(CASE, NETWORK) == environment_fingerprint(healthy, load_network(healthy))
     changed = replace(CASE, workload={**CASE.workload, "duration_seconds": 8})
     assert environment_fingerprint(changed, NETWORK) != environment_fingerprint(CASE, NETWORK)
+    report_changed = replace(CASE, incident="A different reported symptom.")
+    assert environment_fingerprint(report_changed, NETWORK) != environment_fingerprint(CASE, NETWORK)
 
 
 def test_evidence_ids_must_reference_real_network_observations():

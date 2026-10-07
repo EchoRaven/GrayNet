@@ -36,7 +36,7 @@ def audit_observations(trace: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def audit_case(case: CaseDefinition, network: NetworkSpec) -> dict[str, Any]:
-    public = case.prompt + "\n" + case.environment
+    public = case.incident + "\n" + case.environment
     truth = case.ground_truth
     components = {label.casefold() for label in network.policy.components}
     mechanisms = {label.casefold() for label in MECHANISMS}
@@ -58,7 +58,7 @@ def environment_fingerprint(case: CaseDefinition, network: NetworkSpec) -> str:
     # an environment cohort. Any operational/workload/config change separates it.
     value = {"profile": network.path.read_text(), "topology": case.topology.read_text(),
              "configs": {relpath(path, network.path.parent): path.read_text() for path in network.bound_files},
-             "workload": case.workload, "prompt": case.prompt, "environment": case.environment}
+             "workload": case.workload, "incident": case.incident, "environment": case.environment}
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 

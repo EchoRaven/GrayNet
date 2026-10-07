@@ -10,12 +10,13 @@ from graynet.tools import queue_statistics
 ROOT = Path(__file__).parents[1]
 
 
-@pytest.mark.parametrize("case_name", ["primary_congestion", "healthy_control", "link_loss", "link_delay", "endpoint_overload"])
+@pytest.mark.parametrize("case_name", ["primary_congestion", "healthy_control", "link_loss", "link_delay", "endpoint_overload", "bursty_congestion", "gradual_congestion"])
 def test_all_cases_use_the_same_operational_view_and_tool_policy(case_name):
     case = load_case(ROOT / "cases" / case_name)
     healthy = load_case(ROOT / "cases/healthy_control")
     backend = ContainerlabBackend(case)
-    assert case.prompt == healthy.prompt and case.environment == healthy.environment
+    assert case.incident == healthy.incident and case.incident_path == healthy.incident_path
+    assert case.environment == healthy.environment
     assert backend.network.policy == ContainerlabBackend(healthy).network.policy
     assert case.workload == healthy.workload
 

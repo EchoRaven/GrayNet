@@ -226,7 +226,7 @@ class CodexDriver:
             "--output-schema", "/workspace/diagnosis.schema.json", "--color", "never", "-",
         ]
 
-    def diagnose(self, prompt: str) -> Diagnosis:
+    def diagnose(self, incident: str) -> Diagnosis:
         if self.runtime_context is not None:
             self.metadata.update(self.runtime_context())
         if "image_id" not in self.metadata:
@@ -250,7 +250,7 @@ class CodexDriver:
             socket_dir.mkdir(mode=0o755)
             (public / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
             (public / "diagnosis.schema.json").write_text(json.dumps(self.schema), encoding="utf-8")
-            (public / "incident.md").write_text(prompt, encoding="utf-8")
+            (public / "incident.md").write_text(incident, encoding="utf-8")
             (public / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
             auth = root / "auth.json"
             shutil.copyfile(self.auth_file, auth)
@@ -262,13 +262,14 @@ class CodexDriver:
                 "that a reported slowdown establishes a fault: a healthy network is also a possible answer. "
                 "Use healthy_reference to compare observations under the same workload. Idle ping RTT is not the normal RTT under a saturating TCP workload. "
                 f"You have {self.timeout_seconds} seconds and at most {self.max_tool_calls} network tool calls.\n\n"
-                f"Incident report:\n{prompt}\n\nOperational context:\n{self.tools.inventory}"
+                f"Incident report:\n{incident}\n\nOperational context:\n{self.tools.inventory}"
                 f"\n\nAnswer format: choose component from {json.dumps(self.tools.policy.components)} and mechanism from "
                 f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
                 "For a healthy network, detected must be false and both labels must be null."
                 " In evidence, cite observation_id values returned by the network tools. Explain how those observations support your conclusion in explanation."
             )
             (inputs / "prompt.txt").write_text(instruction, encoding="utf-8")
+            (inputs / "incident.md").write_text(incident, encoding="utf-8")
             (inputs / "environment.md").write_text(self.tools.inventory, encoding="utf-8")
             (inputs / "config.toml").write_text(codex_config(self.model, self.effort), encoding="utf-8")
             (inputs / "diagnosis.schema.json").write_text(json.dumps(self.schema, indent=2) + "\n", encoding="utf-8")

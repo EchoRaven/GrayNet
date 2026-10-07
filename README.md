@@ -16,6 +16,10 @@ The initial portfolio shares one two-path environment and operational view:
 
 All cases require a stable healthy baseline, intact routing/reachability, and
 recovery. The shared topology/configs are under `environments/two_path/`.
+They also share `environments/two_path/incident.md`, the operator's report of
+observed symptoms. General investigation instructions are supplied by the driver,
+not repeated in case files. A different report requires an explicit `incident:`
+path in that case's manifest.
 The environment uses a 1500-byte data-plane MTU, verified disabled packet
 offloads, a fixed healthy propagation delay, and the same endpoint CPU quota and
 single-CPU placement in every phase. The resolved placement is verified and
@@ -69,7 +73,12 @@ The agent has no direct internet route; a restricted proxy permits model and
 authentication traffic. Credentials are copied temporarily, never baked into
 images or included in results.
 
-Each attempt has one directory under `results/<case-id>/<timestamp-command-id>/`:
+Each agent attempt has one directory under `results/runs/<case-id>/<timestamp-command-id>/`.
+Experiment batches use `results/experiments/<experiment>/`, with their trial
+directories under `runs/` and batch metadata in `experiment.json` and `summary.json`.
+Both retain unsuccessful attempts; run directories are never overwritten.
+
+Inside an agent run:
 
 ```text
 run.json                identity, lifecycle status, artifact paths and hashes
@@ -80,25 +89,27 @@ agent/
   tools.json            timestamped broker observations and denied calls
   diagnosis.json        submitted answer, if present
   metadata.json         resolved model, isolation, timing, and tokens
-  input/                exact prompt, environment, config, and answer schema
+  input/                incident.md, complete prompt.txt, environment, config, schema
   logs/                 raw Codex events, stderr, and proxy log
 evaluator/evidence.json private measurements, checks, and source/runtime snapshots
 ```
 
 `--output` (or `--run-dir`) now names a **new directory**, not a JSON file.
 Existing directories are never overwritten. Preflight failures retain `run.json`
-with the error/stage but no fabricated evaluation result. Isolation audits use
-`results/audits/` and `audit.json`, separate from scored episodes.
+with the error/stage but no fabricated evaluation result. Development outputs are
+kept outside `results/`: `diagnostics/validation/`, `diagnostics/smoke/`,
+`diagnostics/audits/`, and `diagnostics/stress/`. Both trees are Git-ignored.
+Isolation audits have `audit.json`, not a scored `result.json`.
 
 ```sh
-graynet summarize results/<case-id>/<run-id>
-graynet summarize results/<case-id>
-graynet import-results results/old-run.json
-graynet convert-trajectories results/imported
-graynet check-trajectory results/<case-id>/<run-id>/agent/trajectory.json
+graynet summarize results/runs/<case-id>/<run-id>
+graynet summarize results/runs/<case-id>
+graynet import-results /path/to/old-run.json
+graynet convert-trajectories diagnostics/imported
+graynet check-trajectory results/runs/<case-id>/<run-id>/agent/trajectory.json
 ```
 
-Legacy imports are copies under `results/imported/<case-id>/`; originals remain
+Legacy imports are copies under `diagnostics/imported/<case-id>/`; originals remain
 unchanged. Original bytes, scores, timestamps, and provenance are retained.
 Directory summaries discover only finished `result.json` records, not raw logs,
 audits, or archived originals. Overlapping selections are deduplicated. Explicit
@@ -160,8 +171,8 @@ To test every permitted command view against an actual healthy and impaired
 network without spending model tokens, run (on Linux, with Docker privileges):
 
 ```sh
-sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output results/audits/diagnostic-views
-sudo .venv/bin/python scripts/stress_workloads.py cases/endpoint_overload --samples 40 --output results/checkpoints/endpoint-stress
+sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output diagnostics/audits/diagnostic-views
+sudo .venv/bin/python scripts/stress_workloads.py cases/endpoint_overload --samples 40 --output diagnostics/stress/endpoint-stress
 python scripts/check_experiment_artifacts.py results/experiments/pilot
 ```
 
@@ -169,5 +180,5 @@ The workload stress check preserves healthy/recovery phases and original
 thresholds while repeating incident measurements. It does not run an agent,
 retry failures or contribute to model-performance estimates.
 
-See [the driver](docs/codex-driver.md), [architecture](docs/architecture.md),
-[case details](cases/primary_congestion/README.md), and [pilot results](docs/pilot-results.md).
+See [architecture](docs/architecture.md) and
+[case details](cases/primary_congestion/README.md).

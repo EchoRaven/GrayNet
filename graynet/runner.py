@@ -24,9 +24,9 @@ class NetworkBackend(Protocol):
 
 
 class Agent(Protocol):
-    """An agent receives only the public prompt; tools are configured out of band."""
+    """An agent receives the public incident report; tools are configured out of band."""
 
-    def diagnose(self, prompt: str) -> Diagnosis: ...
+    def diagnose(self, incident: str) -> Diagnosis: ...
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ def run_case(case: CaseDefinition, backend: NetworkBackend, agent: Agent | None 
             if start_window is not None:
                 start_window(case)
             try:
-                agent_answer = agent.diagnose(case.prompt)
+                agent_answer = agent.diagnose(case.incident)
                 agent_status = "completed"
             except Exception as exc:
                 agent_status = "error"

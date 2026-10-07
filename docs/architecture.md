@@ -8,13 +8,21 @@ GrayNet separates case validity from agent performance. A diagnosis is scored on
 case/
 ├── scenario.yaml        # host-private workload, fault, ground truth, and thresholds
 ├── topology.clab.yml    # optional case-specific topology; shared profiles live in environments/
-└── prompt.md            # public incident report shown to the agent
+└── environment.md       # public operational context
 ```
+
+Cases with a named network profile use `environments/<profile>/incident.md` by
+default. This is the operator's report of observed symptoms, not the general agent
+instructions. A case-specific report requires an explicit `incident: incident.md`
+(or another permitted relative path) in `scenario.yaml`. Standalone cases without
+a profile use their own `incident.md`. Sources must remain inside the case directory
+or repository `environments/`, including after symlink resolution. All seven current
+cases use the same shared report, including the healthy control.
 
 Cases also have an explicitly public `environment.md`: managed devices, links,
 addresses, and service expectations, without the fault selection, injector
 parameters, reference diagnosis, or evaluation status. The runner loads the
-private manifest on the host. Codex receives only the prompt, operational view,
+private manifest on the host. Codex receives only the incident report, operational view,
 and network tools. `check-case` checks manifest structure and file references,
 not live network behavior.
 
@@ -118,7 +126,7 @@ the reference can be expressed using the public answer contract.
 
 ## Agent/evaluator boundary
 
-The [primary-path congestion case](../cases/primary_congestion/README.md) implements a two-path FRR/host topology. It checks both BGP peers, preferred routes, ping reachability, cross-traffic delivery, repeated user-throughput loss, queue counters, and recovery. Three fresh runs passed on the initial Linux VM; see [pilot results](pilot-results.md).
+The [primary-path congestion case](../cases/primary_congestion/README.md) implements a two-path FRR/host topology. It checks both BGP peers, preferred routes, ping reachability, cross-traffic delivery, repeated user-throughput loss, queue counters, and recovery.
 
 `run-case --agent codex` starts Codex CLI in a disposable non-root container.
 It has a read-only root filesystem/public mounts, drops all capabilities, and
@@ -139,12 +147,15 @@ image IDs/digests, runtime versions, source/config snapshots and hashes, and
 Git revision/dirty state. Shared topology and nested runtime sources are included;
 adjacent credentials and bytecode caches are not swept into snapshots. Agent artifacts contain the exact prompt/schema/config,
 JSONL events, calls, submission, wall time, and tokens. Missing usage is unknown;
-the driver does not invent a dollar cost for subscription usage. See
-[the driver note](codex-driver.md).
+the driver does not invent a dollar cost for subscription usage.
 
 Each attempt now owns one directory: `run.json` for identity/status and artifact
 hashes, `result.json` for the evaluation summary, `agent/` for input/trajectory/logs,
 and `evaluator/evidence.json` for network observations and reproducibility records.
+Individual agent evaluations default to `results/runs/<case-id>/<run-id>/`;
+experiment batches keep their trials under `results/experiments/<experiment>/runs/`.
+Validation, smoke tests, and audits default to the separate Git-ignored
+`diagnostics/` tree. Explicit output directories override these defaults.
 The canonical `agent/trajectory.json` uses validated ATIF v1.7 reference models
 from SREGym. Tool observations reference their calls; custom metadata stays in
 `extra`. `trajectory.md` is a readable view of the same ATIF document.

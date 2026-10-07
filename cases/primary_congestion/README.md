@@ -8,7 +8,7 @@ user-client ── r1 ══ preferred 40 Mbps ══ r2 ── user-server
 load-client ──┘                       └── load-server
 ```
 
-The private manifest defines the workload, fault, answer key, and acceptance thresholds. The agent sees only `prompt.md` and `environment.md`: the incident and public operational context. Deployment files and injector controls stay on the host.
+The private manifest defines the workload, fault, answer key, and acceptance thresholds. The agent receives the shared `environments/two_path/incident.md` report and this case's `environment.md` operational context. The driver supplies general investigation instructions. Deployment files and injector controls stay on the host.
 
 ## Run on Linux
 
@@ -25,15 +25,15 @@ sudo .venv/bin/python -m graynet validate-case cases/primary_congestion
 sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
-`validate-case` deploys the lab, waits for both BGP sessions, starts the two servers, measures five user-throughput samples in each phase, checks routing and reachability, and removes the lab after recovery. Each run gets a directory under `results/<case-id>/`; `result.json` holds the evaluation summary and `evaluator/evidence.json` holds raw samples and network checks. The command exits nonzero if deployment fails, the injected degradation is not repeatable, routing or basic connectivity fails, or recovery is incomplete.
+`validate-case` deploys the lab, waits for both BGP sessions, starts the two servers, measures five user-throughput samples in each phase, checks routing and reachability, and removes the lab after recovery. Validation outputs go under `diagnostics/validation/<case-id>/`; agent evaluations go under `results/runs/<case-id>/`. In either layout, `result.json` holds the evaluation summary and `evaluator/evidence.json` holds raw samples and network checks. The command exits nonzero if deployment fails, the injected degradation is not repeatable, routing or basic connectivity fails, or recovery is incomplete.
 
 `smoke-case` adds a scripted diagnostic pass while the incident is active. It queries only BGP peers, the route to the server, primary-link queue counters, and a short throughput probe, then submits a structured diagnosis for the independent scorer. This checks the tool and scoring path; it is **not** an LLM baseline. Its diagnostic calls are included in the JSON trace.
 
-`run-case` evaluates Codex using the [isolated driver and external broker](../../docs/codex-driver.md).
+`run-case` evaluates Codex using an isolated agent container and an external tool broker.
 The backend extends the sustained fault's duration to cover the agent deadline
 and measurement windows, and records the actual duration. It rejects faults
 that end during diagnosis rather than silently restarting them. It checks
 service impact throughout the agent window before scoring.
 
 The [healthy control](../healthy_control/README.md) uses the same network,
-prompt, context, tools, and service workload without competing traffic.
+incident report, context, tools, and service workload without competing traffic.

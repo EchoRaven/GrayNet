@@ -144,6 +144,8 @@ def test_driver_runs_or_times_out_and_cleans_all_resources(monkeypatch, tmp_path
     assert driver.metadata["usage"]["input_tokens"] == 100
     assert driver.metadata["environment_runtime_sha256"] == "actual-live-environment"
     assert "actual-live-environment" not in (driver.artifacts / "input/prompt.txt").read_text()
+    assert (driver.artifacts / "input/incident.md").read_text() == "Investigate poor throughput"
+    assert "Incident report:\nInvestigate poor throughput" in (driver.artifacts / "input/prompt.txt").read_text()
     assert auth.read_text() == '{"tokens":{"access_token":"private-test-token"}}'
     assert not list(driver.artifacts.rglob("auth.json"))
     assert "private-test-token" not in "".join(path.read_text() for path in driver.artifacts.rglob("*") if path.is_file())

@@ -12,6 +12,15 @@ import uuid
 SCHEMA_VERSION = 1
 
 
+def default_output_root(command: str) -> Path:
+    """Keep scored agent runs separate from development diagnostics."""
+    if command == "run-case":
+        return Path("results/runs")
+    diagnostics = {"validate-case": "validation", "smoke-case": "smoke", "audit-agent-isolation": "audits",
+                   "audit-network-tools": "audits", "stress-workloads": "stress"}
+    return Path("diagnostics") / diagnostics.get(command, "other")
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -54,9 +63,9 @@ class RunArtifacts:
 
     @classmethod
     def create(cls, case_id: str, command: str, *, output: Path | None = None,
-               root: Path = Path("results"), requested: dict[str, Any] | None = None) -> "RunArtifacts":
+               root: Path | None = None, requested: dict[str, Any] | None = None) -> "RunArtifacts":
         run_id = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S.%fZ}-{command}-{uuid.uuid4().hex[:8]}"
-        return cls(output if output is not None else root / _component(case_id) / run_id,
+        return cls(output if output is not None else (root if root is not None else default_output_root(command)) / _component(case_id) / run_id,
                    case_id=case_id, command=command, requested=requested)
 
     def _save(self) -> None:
@@ -205,7 +214,7 @@ def _evaluation_record(value: Any, source: Path) -> dict[str, Any]:
     return value
 
 
-def import_legacy_run(source: Path, *, root: Path = Path("results/imported")) -> Path:
+def import_legacy_run(source: Path, *, root: Path = Path("diagnostics/imported")) -> Path:
     """Copy a historical attempt, retaining original bytes, scores and provenance."""
     from graynet.trajectory import save_trajectory
 

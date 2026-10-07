@@ -1,7 +1,7 @@
 """Linux integration regression for every allowed diagnostic view.
 
 Run with the project's Linux Python environment from the repository root:
-    python scripts/audit_network_tools.py cases/link_loss --output results/audits/tools
+    python scripts/audit_network_tools.py cases/link_loss --output diagnostics/audits/tools
 
 This checks visibility and usable outputs, not service-impact admission or
 semantic diagnosis quality. The normal validate-case/run-case lifecycle checks

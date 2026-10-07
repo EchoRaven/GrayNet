@@ -65,7 +65,7 @@ def test_valid_case_scores_agent_and_cleans_up() -> None:
     assert result.score.detection_correct
     assert result.score.localization_correct
     assert result.score.mechanism_correct
-    assert agent.prompts == [CASE.prompt]
+    assert agent.prompts == [CASE.incident]
     assert backend.events == [
         "deploy", "measure:baseline", "inject", "measure:incident",
         "recover", "measure:recovery", "teardown",

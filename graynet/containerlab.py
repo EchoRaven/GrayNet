@@ -57,7 +57,7 @@ def snapshot_sources(repository: Path, case: CaseDefinition, network) -> dict[st
     sources = [*repository.joinpath("graynet").rglob("*.py"),
                *repository.joinpath("docker").rglob("*.py"), *repository.joinpath("docker").rglob("Dockerfile"),
                *case.directory.rglob("Dockerfile"),
-               case.directory / "scenario.yaml", case.directory / "prompt.md",
+               case.directory / "scenario.yaml", case.incident_path,
                case.topology, network.path, *network.bound_files, repository / "pyproject.toml", repository / "uv.lock"]
     manifest = case.directory / "scenario.yaml"
     if manifest.is_file():

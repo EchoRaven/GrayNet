@@ -43,7 +43,8 @@ class CaseDefinition:
     title: str
     directory: Path
     topology: Path
-    prompt: str
+    incident: str
+    incident_path: Path
     workload: dict[str, Any]
     fault: dict[str, Any]
     ground_truth: GroundTruth
@@ -82,22 +83,20 @@ def _allowed_keys(value: dict[str, Any], allowed: set[str], field: str) -> None:
 
 
 def load_case(directory: Path | str) -> CaseDefinition:
-    """Read and validate one case's private manifest and public prompt."""
+    """Read a private manifest and its shared or explicitly overridden incident report."""
     case_dir = Path(directory).resolve()
     manifest = case_dir / "scenario.yaml"
-    prompt_path = case_dir / "prompt.md"
-    if not manifest.is_file() or not prompt_path.is_file():
-        raise CaseFormatError("case directory must contain scenario.yaml and prompt.md")
-    if not manifest.resolve().is_relative_to(case_dir) or not prompt_path.resolve().is_relative_to(case_dir):
-        raise CaseFormatError("case files must stay inside the case directory")
-
+    if not manifest.is_file():
+        raise CaseFormatError("case directory must contain scenario.yaml")
+    if not manifest.resolve().is_relative_to(case_dir):
+        raise CaseFormatError("scenario.yaml must stay inside the case directory")
     try:
         raw = _object(yaml.safe_load(manifest.read_text(encoding="utf-8")), "scenario")
     except yaml.YAMLError as exc:
         raise CaseFormatError(f"invalid YAML in {manifest}: {exc}") from exc
     _allowed_keys(
         raw,
-        {"schema_version", "id", "title", "topology", "workload", "fault", "ground_truth", "validation", "environment", "network"},
+        {"schema_version", "id", "title", "topology", "workload", "fault", "ground_truth", "validation", "environment", "network", "incident"},
         "scenario",
     )
     if type(raw.get("schema_version")) is not int or raw["schema_version"] != 1:
@@ -119,7 +118,22 @@ def load_case(directory: Path | str) -> CaseDefinition:
         raise CaseFormatError("topology must be inside the case directory or repository environments/")
     if not topology.is_file():
         raise CaseFormatError(f"topology does not exist: {topology}")
-    prompt = _text(prompt_path.read_text(encoding="utf-8"), "prompt.md")
+    if "incident" in raw:
+        incident_name = Path(_text(raw["incident"], "incident"))
+        if incident_name.is_absolute():
+            raise CaseFormatError("incident must be a relative path inside the case directory or repository environments/")
+        incident_path = (case_dir / incident_name).resolve()
+    elif network is not None:
+        incident_path = (shared / network / "incident.md").resolve()
+        if (case_dir / "incident.md").exists() or (case_dir / "incident.md").is_symlink():
+            raise CaseFormatError("a case-specific incident.md needs an explicit incident: incident.md reference")
+    else:
+        incident_path = (case_dir / "incident.md").resolve()
+    if not incident_path.is_relative_to(case_dir) and not incident_path.is_relative_to(shared):
+        raise CaseFormatError("incident must be inside the case directory or repository environments/")
+    if not incident_path.is_file():
+        raise CaseFormatError(f"incident report does not exist: {incident_path}")
+    incident = _text(incident_path.read_text(encoding="utf-8"), "incident report")
     environment = ""
     if "environment" in raw:
         environment_path = (case_dir / _text(raw["environment"], "environment")).resolve()
@@ -203,7 +217,8 @@ def load_case(directory: Path | str) -> CaseDefinition:
         title=title,
         directory=case_dir,
         topology=topology,
-        prompt=prompt,
+        incident=incident,
+        incident_path=incident_path,
         workload=dict(workload),
         fault=dict(fault),
         ground_truth=GroundTruth(anomaly, component, mechanism, **aliases),

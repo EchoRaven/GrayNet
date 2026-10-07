@@ -84,18 +84,21 @@ def test_endpoint_affinity_is_constant_and_verified(monkeypatch, actual_cpuset):
             backend._configure_endpoint_resources()
 
 
-def test_shared_topology_and_nested_runtime_sources_are_snapshotted_not_adjacent_secrets(tmp_path):
+@pytest.mark.parametrize("incident_source", ["environments/shared/incident.md", "cases/sample/incident.md"])
+def test_shared_topology_and_nested_runtime_sources_are_snapshotted_not_adjacent_secrets(tmp_path, incident_source):
     paths = ["graynet/atif/model.py", "docker/codex/Dockerfile", "environments/shared/topology.yml",
-             "environments/shared/network.yaml", "cases/sample/scenario.yaml", "cases/sample/prompt.md",
+             "environments/shared/network.yaml", "cases/sample/scenario.yaml", incident_source,
              "cases/sample/operator-view.md", "cases/sample/auth.json", "cases/sample/__pycache__/cache.pyc"]
     for name in paths:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("environment: operator-view.md\n" if name.endswith("scenario.yaml") else "fixture")
-    case = replace(CASE, directory=tmp_path / "cases/sample", topology=tmp_path / "environments/shared/topology.yml")
+    case = replace(CASE, directory=tmp_path / "cases/sample", topology=tmp_path / "environments/shared/topology.yml",
+                   incident_path=tmp_path / incident_source)
     sources = snapshot_sources(tmp_path, case, SimpleNamespace(path=tmp_path / "environments/shared/network.yaml", bound_files=()))
     assert "environments/shared/topology.yml" in sources and "graynet/atif/model.py" in sources
     assert "cases/sample/operator-view.md" in sources
+    assert sources[incident_source]["content"] == "fixture"
     assert not any("auth.json" in key or "__pycache__" in key for key in sources)
 
 
