@@ -2,7 +2,6 @@ schema_version: 1
 id: primary-congestion-01
 title: Cross traffic degrades a preferred BGP path
 topology: ../../environments/two_path/topology.clab.yml
-environment: environment.md
 network: two_path
 workload:
   kind: iperf3
@@ -19,6 +18,12 @@ fault:
   rate_mbps: 35
   duration_seconds: 180
 ground_truth:
+  diagnosis: >-
+    Sustained competing traffic congests the primary r1:eth3--r2:eth1 path.
+    The shared bottleneck reduces service throughput and creates queue contention
+    while basic reachability and both BGP sessions remain available. The backup
+    path does not automatically take over because the preferred route remains up.
+    An agent need not identify the private traffic generator or its exact rate.
   anomaly: true
   component: r1-r2-primary
   mechanism: congestion

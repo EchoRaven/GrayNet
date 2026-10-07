@@ -3,7 +3,6 @@ id: link-loss-01
 title: packet_loss on the server access link
 topology: ../../environments/two_path/topology.clab.yml
 network: two_path
-environment: environment.md
 workload:
   kind: iperf3
   client: user-client
@@ -19,6 +18,11 @@ fault:
   seed: 11
   duration_seconds: 180
 ground_truth:
+  diagnosis: >-
+    Packet loss on the r2:eth3--user-server:eth1 access link reduces TCP throughput.
+    The impaired link remains up, and routing sessions stay established. Evidence
+    should support loss on this link rather than primary-path congestion or
+    endpoint CPU contention. The exact configured loss rate is not required.
   anomaly: true
   component: r2:eth3
   component_aliases: [user-server:eth1]

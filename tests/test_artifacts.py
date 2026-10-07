@@ -1,17 +1,36 @@
 import hashlib
 import json
-from pathlib import Path
 
 import pytest
 
-from graynet.artifacts import RunArtifacts, convert_run_trajectories, import_legacy_run, load_results, write_json
+from graynet.artifacts.migrations import convert_run_trajectories, import_legacy_run
+from graynet.artifacts.records import (
+    RunArtifacts,
+    load_results,
+    write_json,
+)
 
 
 def record():
-    return {"run": {"case_id": "test-case", "status": "valid", "agent_status": "completed", "score": {"detection_correct": True}},
-            "ground_truth": {"anomaly": True}, "agent": {"driver": "codex", "status": "completed"},
-            "evidence": {"phases": {"baseline": [10], "incident": [2]}},
-            "diagnostic_trace": [{"tool": "throughput_probe", "arguments": {}, "status": "completed", "result": {"throughput_mbps": 2}}]}
+    return {
+        "run": {
+            "case_id": "test-case",
+            "status": "valid",
+            "agent_status": "completed",
+            "score": {"detection_correct": True},
+        },
+        "ground_truth": {"anomaly": True},
+        "agent": {"driver": "codex", "status": "completed"},
+        "evidence": {"phases": {"baseline": [10], "incident": [2]}},
+        "diagnostic_trace": [
+            {
+                "tool": "throughput_probe",
+                "arguments": {},
+                "status": "completed",
+                "result": {"throughput_mbps": 2},
+            }
+        ],
+    }
 
 
 def test_run_layout_separates_evidence_trace_and_summary(tmp_path):
@@ -39,16 +58,21 @@ def test_unique_run_ids_and_no_overwrites(tmp_path):
         RunArtifacts.create("test-case", "run-case", output=tmp_path / "old.json")
 
 
-@pytest.mark.parametrize("command,root", [
-    ("run-case", "results/runs"),
-    ("validate-case", "diagnostics/validation"),
-    ("smoke-case", "diagnostics/smoke"),
-    ("audit-agent-isolation", "diagnostics/audits"),
-    ("audit-network-tools", "diagnostics/audits"),
-    ("stress-workloads", "diagnostics/stress"),
-    ("development-check", "diagnostics/other"),
-])
-def test_default_roots_separate_agent_runs_from_development_artifacts(monkeypatch, tmp_path, command, root):
+@pytest.mark.parametrize(
+    "command,root",
+    [
+        ("run-case", "results/runs"),
+        ("validate-case", "diagnostics/validation"),
+        ("smoke-case", "diagnostics/smoke"),
+        ("audit-agent-isolation", "diagnostics/audits"),
+        ("audit-network-tools", "diagnostics/audits"),
+        ("stress-workloads", "diagnostics/stress"),
+        ("development-check", "diagnostics/other"),
+    ],
+)
+def test_default_roots_separate_agent_runs_from_development_artifacts(
+    monkeypatch, tmp_path, command, root
+):
     monkeypatch.chdir(tmp_path)
     artifacts = RunArtifacts.create("test-case", command)
     assert artifacts.directory.parent == tmp_path / root / "test-case"
@@ -71,7 +95,10 @@ def test_aggregation_rejects_changed_recorded_artifacts(tmp_path):
         load_results([artifacts.directory])
 
 
-@pytest.mark.parametrize("error,status", [(RuntimeError("model unavailable"), "failed"), (KeyboardInterrupt(), "interrupted")])
+@pytest.mark.parametrize(
+    "error,status",
+    [(RuntimeError("model unavailable"), "failed"), (KeyboardInterrupt(), "interrupted")],
+)
 def test_failed_attempt_keeps_manifest_without_fabricated_result(tmp_path, error, status):
     artifacts = RunArtifacts.create("test-case", "run-case", root=tmp_path)
     artifacts.stage("preflight")
@@ -129,7 +156,9 @@ def test_results_discovery_ignores_audits_originals_and_overlapping_paths(tmp_pa
     write_json(original, record())
     audit = RunArtifacts.create("agent-isolation", "audit", root=tmp_path / "audits")
     audit.finish_audit({"passed": True, "checks": {"no_socket": True}})
-    assert len(load_results([tmp_path, artifacts.directory, artifacts.directory / "result.json"])) == 1
+    assert (
+        len(load_results([tmp_path, artifacts.directory, artifacts.directory / "result.json"])) == 1
+    )
     assert not (audit.directory / "result.json").exists()
     assert json.loads((audit.directory / "audit.json").read_text())["passed"]
 
@@ -144,7 +173,10 @@ def test_import_audit_without_treating_it_as_an_evaluated_episode(tmp_path):
 
 def test_early_validation_import_keeps_missing_reference_unknown(tmp_path):
     source = tmp_path / "early-pilot.json"
-    early = {"run": {"case_id": "pilot", "status": "valid", "agent_status": "not_run"}, "evidence": {"phases": {}}}
+    early = {
+        "run": {"case_id": "pilot", "status": "valid", "agent_status": "not_run"},
+        "evidence": {"phases": {}},
+    }
     write_json(source, early)
     destination = import_legacy_run(source, root=tmp_path / "imported")
     result = json.loads((destination / "result.json").read_text())
@@ -155,8 +187,15 @@ def test_early_validation_import_keeps_missing_reference_unknown(tmp_path):
 
 def test_early_agent_import_retains_trace_without_inventing_driver_or_reference(tmp_path):
     source = tmp_path / "old-smoke.json"
-    early = {"run": {"case_id": "pilot", "status": "valid", "agent_status": "completed", "score": {"detection_correct": True}},
-             "diagnostic_trace": [{"tool": "probe", "result": {"throughput": 2}}]}
+    early = {
+        "run": {
+            "case_id": "pilot",
+            "status": "valid",
+            "agent_status": "completed",
+            "score": {"detection_correct": True},
+        },
+        "diagnostic_trace": [{"tool": "probe", "result": {"throughput": 2}}],
+    }
     write_json(source, early)
     destination = import_legacy_run(source, root=tmp_path / "imported")
     result = json.loads((destination / "result.json").read_text())
@@ -164,7 +203,9 @@ def test_early_agent_import_retains_trace_without_inventing_driver_or_reference(
     assert result["run"]["score"] == early["run"]["score"]
     trajectory = json.loads((destination / "agent/trajectory.json").read_text())
     assert trajectory["agent"]["name"] == "unknown"
-    assert json.loads(trajectory["steps"][0]["observation"]["results"][0]["content"]) == {"throughput": 2}
+    assert json.loads(trajectory["steps"][0]["observation"]["results"][0]["content"]) == {
+        "throughput": 2
+    }
     assert (destination / "agent/tools.json").is_file()
 
 
@@ -196,7 +237,10 @@ def test_conversion_preserves_scores_originals_and_custom_views_and_updates_hash
     assert manifest["finished_at"] == before_manifest["finished_at"]
     assert len(manifest["postprocessing"]) == 1
     for relative, entry in manifest["artifacts"].items():
-        assert entry["sha256"] == hashlib.sha256((artifacts.directory / relative).read_bytes()).hexdigest()
+        assert (
+            entry["sha256"]
+            == hashlib.sha256((artifacts.directory / relative).read_bytes()).hexdigest()
+        )
     assert convert_run_trajectories([artifacts.directory]) == paths
     assert json.loads((artifacts.directory / "run.json").read_text()) == manifest
 
@@ -216,6 +260,11 @@ def test_refresh_preserves_previous_atif_and_does_not_touch_the_result(tmp_path)
     previous = path.read_bytes()
     result_bytes = (artifacts.directory / "result.json").read_bytes()
     assert convert_run_trajectories([artifacts.directory], refresh=True) == [path]
-    archived = artifacts.agent / "legacy" / ("atif-" + hashlib.sha256(previous).hexdigest()[:12]) / "trajectory.json"
+    archived = (
+        artifacts.agent
+        / "legacy"
+        / ("atif-" + hashlib.sha256(previous).hexdigest()[:12])
+        / "trajectory.json"
+    )
     assert archived.read_bytes() == previous
     assert (artifacts.directory / "result.json").read_bytes() == result_bytes

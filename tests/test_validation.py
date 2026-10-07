@@ -1,9 +1,8 @@
 from dataclasses import replace
 from pathlib import Path
 
-from graynet.case import load_case
-from graynet.validation import validate_sustained_case
-
+from graynet.evaluation.validation import validate_sustained_case
+from graynet.scenarios.definitions import load_case
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sustained_congestion"
 SPEC = load_case(FIXTURE).validation
@@ -49,7 +48,10 @@ def test_reject_failed_recovery() -> None:
 
 def test_reject_insufficient_or_invalid_samples() -> None:
     assert "insufficient_incident_samples" in validate_sustained_case(SPEC, BASELINE, [60]).reasons
-    assert "invalid_incident_samples" in validate_sustained_case(SPEC, BASELINE, [60, 61, -1, 59, 60]).reasons
+    assert (
+        "invalid_incident_samples"
+        in validate_sustained_case(SPEC, BASELINE, [60, 61, -1, 59, 60]).reasons
+    )
 
 
 def test_healthy_control_requires_stability() -> None:

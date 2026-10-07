@@ -5,6 +5,27 @@ The benchmark is under development. It uses a Containerlab network with FRR rout
 Agents investigate each incident through network tools.
 A separate evaluator checks case validity and scores the agent's diagnosis.
 
+## Code structure
+
+The package separates responsibilities:
+
+```text
+graynet/
+  scenarios/       private case definitions and validation settings
+  environments/    network deployment, workloads, and fault controls
+  agents/          diagnosis contract and registered driver adapters
+  tools/           public diagnostics and the external tool broker
+  execution/       case lifecycle and frozen experiment plans
+  evaluation/      case admission, classification metrics, and semantic judgment
+  artifacts/       run records, ATIF export, and historical import tools
+  runtime/         subprocess, container-session, and isolation policy
+  cli.py           command parsing and component assembly
+```
+
+Shared topology and operational inputs are in `environments/`.
+Container images are in `docker/`.
+Generated runs are not source code and are ignored by Git.
+
 ## Cases and shared environment
 
 The seven cases use one two-path network and the same operational context:
@@ -46,6 +67,8 @@ Run these commands from the repository root:
 uv sync
 uv run graynet check-case tests/fixtures/sustained_congestion
 uv run pytest
+uv run ruff check graynet tests scripts docker
+uv run ruff format --check graynet tests scripts docker
 ```
 
 `check-case` validates the manifest and its file references.
@@ -73,11 +96,11 @@ This driver supports subscription and API-key authentication.
 Run these commands from the repository root:
 
 ```sh
-sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
+sudo docker build -t graynet-host:0.1 docker/hosts
 sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .
 sudo .venv/bin/python -m graynet audit-agent-isolation
-sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
-sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --judge-model gpt-6-astra --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --judge-model gpt-6-astra --auth-file /absolute/path/to/auth.json
 ```
 
 The commands use `.venv/bin/python`. Substitute your Linux environment's path if it differs.
@@ -89,6 +112,10 @@ Optional arguments are `--model`, `--reasoning-effort`, `--timeout`,
 This driver reads default model settings from the CLI account's catalog and records them.
 It rejects unsupported explicit choices before deployment.
 Use the same explicit model and effort for comparative runs.
+Semantic evaluation requires an explicit `--judge-model`.
+Use one fixed judge across agents in a comparison.
+`--evaluation classification` skips the model judge and reports label agreement only.
+It does not establish that an explanation is correct.
 
 ## Agent access
 
@@ -114,7 +141,7 @@ Each agent run has this structure:
 
 ```text
 run.json                identity, lifecycle status, artifact paths and hashes
-result.json             case validity, agent outcome, score, reference, and metadata
+result.json             case validity, agent outcome, classification, judgment, and metadata
 agent/
   trajectory.md         readable investigation, including tool outputs
   trajectory.json       validated ATIF v1.7, with linked calls and observations
@@ -124,6 +151,7 @@ agent/
   input/                incident.md, complete prompt.txt, environment, config, schema
   logs/                 raw driver events, stderr, and proxy log
 evaluator/evidence.json private measurements, checks, and source/runtime snapshots
+evaluator/judge/         private judge input, rubric, raw output, usage, and verdict
 ```
 
 `--output` and its alias `--run-dir` specify a new directory, not a JSON file.
@@ -131,7 +159,7 @@ A preflight failure keeps `run.json` with the error and stage.
 It does not create a false evaluation result.
 
 Development checks use separate directories:
-`diagnostics/validation/`, `diagnostics/smoke/`, `diagnostics/audits/`, and
+`diagnostics/validation/`, `diagnostics/audits/`, and
 `diagnostics/stress/`. Git ignores both `results/` and `diagnostics/`.
 Isolation audits contain `audit.json`, not a scored `result.json`.
 
@@ -165,9 +193,8 @@ It archives previous custom views under `agent/legacy/pre-atif/`.
 With `--refresh`, conversion also regenerates existing ATIF and archives the previous JSON and Markdown.
 
 A valid, completed diagnosis returns exit code zero even when the answer is wrong.
-Agent errors, invalid cases, and backend errors return a nonzero exit code.
+Agent errors, evaluator errors, invalid cases, and backend errors return a nonzero exit code.
 `validate-case` runs without an agent.
-`smoke-case` uses a scripted contract test, not the evaluation agent.
 
 ## Run repeated experiments
 
@@ -195,9 +222,13 @@ Each tool observation has an ID.
 The agent must cite IDs from successful network observations.
 Invented, duplicate, inventory-only, and failed-tool references violate the answer contract.
 
-These checks establish evidence provenance.
-They do not establish that the explanation follows from the observations.
-Explanations remain available for manual review.
+These checks establish evidence provenance, not causal correctness.
+The separate semantic judge compares the explanation with a private reference diagnosis
+and the actual cited observations. It evaluates detection, localization, mechanism,
+and evidence support. Matching labels alone cannot pass this evaluation.
+The judge runs after recovery and teardown. It has no network tools.
+An evaluator error remains an evaluator error; there is no label-only fallback.
+The model judgment still requires calibration and human review before research use.
 
 Queue tools return counters, not simulator configuration.
 Linux and FRR interface views exclude emulator and management metadata.
@@ -219,10 +250,14 @@ A diagnosis also requires current observations.
 The summary reports per-case outcomes, failure categories, time, tool calls, and 95% Wilson intervals.
 It checks recorded artifact hashes before aggregation.
 Agent errors on valid cases remain in the success denominator.
+Evaluator failures are not agent failures. Summaries report them separately and
+exclude them from `scored_episodes`. Inspect this count before comparing success rates.
+Historical label-only runs remain label-only. The evaluator does not rescore them.
 
 Summaries separate environment and answer-contract revisions.
 They also separate runtime code, tool definitions, network and agent image IDs,
 host software versions, and actual endpoint resource settings.
+Semantic cohorts also separate judge model, image, rubric, and prompt revisions.
 
 The one-repetition pilot is an integration test.
 Research comparisons need a trial matrix declared in advance and repeated runs.
@@ -248,6 +283,9 @@ It does not spend model tokens.
 The stress check repeats incident measurements with the original thresholds.
 It keeps the normal healthy and recovery phases.
 It does not run an agent, retry failed workloads, or estimate model performance.
+The artifact checker also checks recorded semantic verdicts against raw judge
+responses and cited observations. It does not rescore historical runs or establish
+the model judge's reliability.
 
 See [architecture](docs/architecture.md) and
 [case details](cases/primary_congestion/README.md).

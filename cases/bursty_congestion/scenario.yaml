@@ -2,7 +2,6 @@ schema_version: 1
 id: bursty-congestion-01
 title: bursty cross traffic on a preferred path
 topology: ../../environments/two_path/topology.clab.yml
-environment: environment.md
 network: two_path
 workload:
   kind: iperf3
@@ -23,6 +22,12 @@ fault:
     on_seconds: 10
     off_seconds: 10
 ground_truth:
+  diagnosis: >-
+    Intermittent competing traffic congests the primary r1:eth3--r2:eth1 path.
+    Service throughput drops during busy intervals and recovers between them.
+    Queue contention, rather than a broken routing session, causes the slowdown.
+    A single healthy sample does not establish sustained health. An agent need
+    not identify the private traffic generator or the exact period.
   anomaly: true
   component: r1-r2-primary
   mechanism: congestion

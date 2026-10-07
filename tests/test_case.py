@@ -2,8 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from graynet.case import CaseFormatError, load_case
-
+from graynet.scenarios.definitions import CaseFormatError, load_case
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sustained_congestion"
 
@@ -34,7 +33,9 @@ def test_load_case() -> None:
 def test_reject_inconsistent_case(tmp_path: Path, old: str, new: str, message: str) -> None:
     source = (FIXTURE / "scenario.yaml").read_text(encoding="utf-8")
     (tmp_path / "scenario.yaml").write_text(source.replace(old, new), encoding="utf-8")
-    (tmp_path / "incident.md").write_text((FIXTURE / "incident.md").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "incident.md").write_text(
+        (FIXTURE / "incident.md").read_text(encoding="utf-8"), encoding="utf-8"
+    )
     (tmp_path / "topology.clab.yml").touch()
     with pytest.raises(CaseFormatError, match=message):
         load_case(tmp_path)
@@ -63,6 +64,11 @@ def test_portfolio_uses_one_shared_incident_report():
     assert len(cases) == 7
     assert {case.incident_path for case in cases} == {expected.resolve()}
     assert {case.incident for case in cases} == {expected.read_text().strip()}
+    assert {case.environment_path for case in cases} == {
+        root / "environments/two_path/environment.md"
+    }
+    assert len({case.environment for case in cases}) == 1
+    assert all(case.ground_truth.diagnosis for case in cases)
 
 
 def test_explicit_case_report_override(tmp_path):

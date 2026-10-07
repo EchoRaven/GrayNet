@@ -15,7 +15,7 @@ load-client ──┘                       └── load-server
 ```
 
 The private manifest defines the workload, fault, reference diagnosis, and acceptance thresholds.
-The agent receives the shared `environments/two_path/incident.md` report and this case's `environment.md` context.
+The agent receives the shared report and operational context in `environments/two_path/`.
 The driver supplies general investigation instructions.
 Deployment files and injector controls remain on the host.
 
@@ -29,11 +29,11 @@ The shared topology and FRR configurations are in `environments/two_path/`.
 Run these commands from the repository root:
 
 ```sh
-sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
+sudo docker build -t graynet-host:0.1 docker/hosts
 sudo docker build -t graynet-codex:0.1 -f docker/codex/Dockerfile .
 sudo .venv/bin/python -m graynet check-case cases/primary_congestion
 sudo .venv/bin/python -m graynet validate-case cases/primary_congestion
-sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex --judge-model gpt-6-astra --auth-file /absolute/path/to/auth.json
 ```
 
 ## Validate the case
@@ -51,15 +51,7 @@ In both layouts, `result.json` contains the evaluation summary.
 The command returns a nonzero exit code if deployment fails or degradation is not repeatable.
 It also fails if routing, basic connectivity, or recovery fails.
 
-## Test the pipeline
-
-`smoke-case` runs a scripted investigation while the incident is active.
-It checks BGP peers, the server route, primary-link queue counters, and a short throughput probe.
-It submits a structured diagnosis to the independent scorer and records its calls in the JSON trace.
-This command checks the tool and score pipeline.
-It is not an LLM baseline.
-
-## Evaluate Codex
+## Evaluate an agent
 
 `run-case` uses an isolated agent container and an external tool broker.
 The backend extends the sustained fault through the agent deadline and measurement windows.

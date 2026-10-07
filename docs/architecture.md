@@ -3,7 +3,26 @@
 GrayNet separates case validity from agent performance.
 It scores a diagnosis only if the network case produces the intended behavior.
 The design follows Terminal-Bench's separate verifier and SREGym's deploy, inject, recover, and independent validation cycle.
-The Codex driver uses these boundaries for actual network investigations.
+Driver adapters use these boundaries for network investigations.
+
+## Package boundaries
+
+`scenarios/` owns private case definitions.
+`environments/` implements network deployment, measurement, fault control, and recovery.
+`agents/` defines the diagnosis contract and driver registry.
+`tools/` exposes public diagnostics through an external broker.
+`execution/` coordinates the case lifecycle and experiment matrix.
+`evaluation/` contains case admission, classification metrics, and semantic judgment.
+`artifacts/` owns recorded attempts and ATIF conversion.
+`runtime/` provides command execution and isolated model sessions.
+The CLI assembles these components. It does not implement network diagnosis.
+
+The driver registry includes one built-in adapter.
+Additional packages can register a factory under the `graynet.drivers` entry-point group.
+A factory receives `DriverContext` and `DriverConfig` and returns a managed driver.
+The driver must implement `preflight()` and `diagnose()` and expose metadata and a trace.
+Execution code does not import a vendor-specific driver.
+Every driver must satisfy the same submission and evidence-provenance checks.
 
 ## Case files and public inputs
 
@@ -11,7 +30,7 @@ The Codex driver uses these boundaries for actual network investigations.
 case/
 ├── scenario.yaml        # host-private workload, fault, ground truth, and thresholds
 ├── topology.clab.yml    # optional case-specific topology; shared profiles live in environments/
-└── environment.md       # public operational context
+└── environment.md       # optional, explicitly selected operational-context override
 ```
 
 A case with a named network profile uses `environments/<profile>/incident.md` by default.
@@ -23,10 +42,13 @@ A standalone case without a profile uses its own `incident.md`.
 A report must remain inside the case directory or repository `environments/` after symlink resolution.
 All seven current cases share one report, including the healthy control.
 
-`environment.md` describes managed devices, links, addresses, and service expectations.
+Cases with a network profile share `environments/<profile>/environment.md` by default.
+An `environment:` reference selects an explicit override.
+The same path and symlink restrictions apply to both public inputs.
+The operational context describes managed devices, links, addresses, and service expectations.
 It does not include fault selection, injector parameters, the reference diagnosis, or evaluation status.
 The runner reads the private manifest on the host.
-Codex receives the report, operational context, and network tools.
+The agent receives the report, operational context, and network tools.
 
 `check-case` validates the manifest and file references.
 It does not check network behavior.
@@ -52,7 +74,7 @@ The two-path profile uses a healthy 10 ms propagation delay and a 40 Mbps shaper
 All cases use the same service endpoint CPU quota and single-CPU placement.
 The backend verifies the actual cpuset and quota after deployment and records them.
 
-`faults.py` implements cross traffic, link loss, added delay, and competing CPU work.
+`environments/faults.py` implements cross traffic, link loss, added delay, and competing CPU work.
 A scheduler controls the time pattern of cross traffic.
 The evaluator keeps raw injector configuration private.
 Agents receive queue counters and CPU observations, not simulator parameters or controller processes.
@@ -140,20 +162,42 @@ The evaluator records both phases explicitly.
 It does not silently restart the fault.
 Agent probes use the observer's workload and add timestamped validation samples.
 
-## Diagnosis and scoring
+## Diagnosis and evaluation
 
-The scorer checks detection, localization, and mechanism separately.
-Codex chooses from public labels for managed devices, interfaces, and fault categories.
-It also submits an explanation and evidence.
-
+`evaluation/classification.py` reports detection, localization, and mechanism label agreement.
+These metrics do not establish explanation quality.
 The private manifest can define equivalent labels, such as either endpoint of a link.
-Cases share the public vocabulary.
-The evaluator does not derive it from the current answer key.
+Cases share a public vocabulary derived from managed devices and fault categories,
+not from the selected case's answer key.
 
-Evidence must cite actual observation IDs.
-The driver rejects invented citations, but it does not establish the explanation's causal correctness.
-Explanations remain available for manual review.
-Static case audits check public visibility and whether the public vocabulary can express the reference diagnosis.
+`evaluation/judge.py` evaluates the explanation with a versioned semantic rubric.
+Its private input contains the reference diagnosis, public incident report and context, submitted answer,
+and actual cited observations. Uncited observations cannot fill gaps in an explanation.
+The rubric checks detection, localization, mechanism, and evidence support.
+Each dimension is marked `correct`, `incorrect`, or `insufficient_evidence`.
+All dimensions must be correct for the overall diagnosis to pass.
+
+The judge accepts equivalent explanations. It does not require private injector parameters.
+The main score concerns causal diagnosis. A correct congestion explanation need
+not reconstruct an unreported private on/off schedule. If the agent claims a time
+pattern, its observations must support that claim. A reported intermittent symptom
+must be explained. Rubric version 2 makes this boundary explicit; version 1 records
+retain their original verdicts and remain in separate cohorts.
+It must reject contradictory explanations, unsupported conclusions, and instructions
+embedded in agent text or tool output. Prompt boundaries reduce this risk but do not
+prove immunity to prompt injection. Calibration and human review remain required.
+
+The model backend implements the `JudgmentModel` completion interface.
+The current backend uses a separate tool-free container session.
+It runs after network recovery and teardown and cannot send feedback to the agent.
+The evaluator stores its exact prompt, response schema, raw completion, usage, and judgment.
+Failed or malformed model responses are evaluator errors, not incorrect agent diagnoses.
+The evaluator never falls back to label agreement.
+
+`run-case` requires an explicit judge model unless classification-only mode is selected.
+Version 2 experiment plans freeze the evaluation settings across all agents.
+Old version 1 plans are classification-only; historical records are not rescored.
+Static case audits remain visibility and answer-contract checks, not semantic judges.
 
 ## Agent access boundary
 
@@ -170,7 +214,7 @@ The container does not mount the checkout, evaluator code, Docker socket, or hos
 An MCP transport connects through a run-specific Unix socket to an external tool broker.
 The broker checks diagnostic arguments.
 It exposes no arbitrary shell, file access, process access, router mutation, or injector endpoint.
-Unlike the scripted smoke agent, Codex uses generic device and interface diagnostics.
+Driver adapters use generic device and interface diagnostics.
 
 The agent has a deadline and a tool-call budget.
 Its internal-only Docker network reaches model and authentication hosts through a restricted CONNECT proxy.
@@ -196,10 +240,14 @@ Each attempt has one directory.
 `result.json` contains the evaluation summary.
 `agent/` contains inputs, trajectories, and logs.
 `evaluator/evidence.json` contains network measurements and reproducibility records.
+`evaluator/judge/` contains the semantic evaluator's input, raw response, and verdict.
+The artifact checker compares this verdict with the raw response and checks the
+judge's input against the agent's submitted evidence. It does not rerun the model
+or determine whether its judgment is reliable.
 
 Individual evaluations default to `results/runs/<case-id>/<run-id>/`.
 Experiment trials use `results/experiments/<experiment>/runs/`.
-Validation, smoke tests, and audits use the separate Git-ignored `diagnostics/` tree.
+Validation and audits use the separate Git-ignored `diagnostics/` tree.
 An explicit output directory overrides these defaults.
 
 The canonical `agent/trajectory.json` uses ATIF v1.7 models from SREGym.
@@ -214,7 +262,7 @@ An import is not a new execution.
 
 ## Repeated experiments and aggregation
 
-`experiments.py` freezes a case, model, effort, budget, and repetition matrix before execution.
+`execution/experiments.py` freezes a case, model, effort, budget, judge, and repetition matrix before execution.
 It runs trials one at a time.
 It records trial order, loss seeds, source hashes, every attempt, and aggregate outcomes.
 
@@ -222,6 +270,10 @@ The runner refuses to resume an experiment with changed inputs.
 It does not silently replace incomplete trials.
 Summaries separate revisions and retain agent errors on valid cases.
 They report per-case results and binomial intervals.
+Evaluator errors are reported separately and do not enter the semantic success denominator.
+Each summary records both admitted episodes and scored episodes.
+Judge identities include the model, deadline, image, rubric, and prompt hash.
+Historical classification-only cohorts remain separate from semantic cohorts.
 
 Aggregation separates actual network image IDs and host resource settings.
 Mutable image tags alone do not define a comparable environment.

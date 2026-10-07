@@ -10,10 +10,10 @@ import argparse
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from graynet.artifacts import RunArtifacts
-from graynet.case import load_case
-from graynet.containerlab import ContainerlabBackend
-from graynet.runner import validate_case
+from graynet.artifacts.records import RunArtifacts
+from graynet.environments.containerlab import ContainerlabBackend
+from graynet.execution.runner import validate_case
+from graynet.scenarios.definitions import load_case
 
 
 def main() -> int:
@@ -36,14 +36,28 @@ def main() -> int:
 
     backend = StressBackend(case)
     backend.reserve_agent_window(args.samples * (backend.duration + 40))
-    artifacts = RunArtifacts.create(case.case_id, "stress-workloads", output=args.output,
-                                    requested={"incident_samples": args.samples, "agent": None})
+    artifacts = RunArtifacts.create(
+        case.case_id,
+        "stress-workloads",
+        output=args.output,
+        requested={"incident_samples": args.samples, "agent": None},
+    )
     try:
         result = validate_case(case, backend)
-        artifacts.finish({"run": asdict(result), "ground_truth": asdict(case.ground_truth),
-                          "agent": {}, "evidence": backend.evidence})
-        waits = [record["wait_seconds"] for record in backend.evidence.get("workload_readiness", [])]
-        print(f"case {result.status}; completed incident samples: {len(result.incident)}/{args.samples}")
+        artifacts.finish(
+            {
+                "run": asdict(result),
+                "ground_truth": asdict(case.ground_truth),
+                "agent": {},
+                "evidence": backend.evidence,
+            }
+        )
+        waits = [
+            record["wait_seconds"] for record in backend.evidence.get("workload_readiness", [])
+        ]
+        print(
+            f"case {result.status}; completed incident samples: {len(result.incident)}/{args.samples}"
+        )
         print(f"server readiness: {len(waits)} checks; longest wait {max(waits, default=0):.3f}s")
         if result.error:
             print(result.error)

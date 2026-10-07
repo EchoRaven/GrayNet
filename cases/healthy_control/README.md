@@ -9,7 +9,7 @@ A reported slowdown or a normal link shaper does not establish a fault.
 This control does not introduce a separate topology or fault mechanism.
 
 ```sh
-sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --judge-model gpt-6-astra --auth-file /absolute/path/to/auth.json
 ```
 
 Run this case separately from the congestion case.

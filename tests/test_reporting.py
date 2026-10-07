@@ -1,15 +1,35 @@
-from graynet.reporting import summarize
+from graynet.evaluation.reporting import summarize
 
 
 def record(status="valid", agent_status="completed", correct=True, anomaly=True):
-    return {"run": {"status": status, "agent_status": agent_status,
-        "score": {"detection_correct": correct, "localization_correct": correct, "mechanism_correct": correct} if agent_status == "completed" else None,
-        "agent_answer": {"detected": anomaly if correct else not anomaly}},
-        "agent": {"driver": "codex", "model": "test", "tool_calls": 2}, "ground_truth": {"anomaly": anomaly}}
+    return {
+        "run": {
+            "status": status,
+            "agent_status": agent_status,
+            "score": {
+                "detection_correct": correct,
+                "localization_correct": correct,
+                "mechanism_correct": correct,
+            }
+            if agent_status == "completed"
+            else None,
+            "agent_answer": {"detected": anomaly if correct else not anomaly},
+        },
+        "agent": {"driver": "codex", "model": "test", "tool_calls": 2},
+        "ground_truth": {"anomaly": anomaly},
+    }
 
 
 def test_valid_agent_errors_stay_in_denominator_broken_cases_do_not():
-    result = summarize([record(), record(agent_status="error"), record(status="invalid"), record(status="error"), record(agent_status="not_run")])
+    result = summarize(
+        [
+            record(),
+            record(agent_status="error"),
+            record(status="invalid"),
+            record(status="error"),
+            record(agent_status="not_run"),
+        ]
+    )
     agent = result["agents"][0]
     assert agent["valid_episodes"] == 2
     assert agent["success_rate"] == 0.5
@@ -25,7 +45,9 @@ def test_healthy_controls_count_false_alarms_and_not_localization():
 
 
 def test_healthy_timeout_is_not_mistaken_for_an_observed_negative():
-    agent = summarize([record(anomaly=False, correct=False), record(anomaly=False, agent_status="error")])["agents"][0]
+    agent = summarize(
+        [record(anomaly=False, correct=False), record(anomaly=False, agent_status="error")]
+    )["agents"][0]
     assert agent["valid_episodes"] == 2
     assert agent["healthy_agent_errors"] == 1
     assert agent["false_alarm_rate"] == 1
@@ -69,7 +91,11 @@ def test_environment_changes_are_not_pooled_and_small_samples_have_wide_interval
 
 def test_runtime_tool_and_image_revisions_are_not_pooled_with_legacy_results():
     records = [record() for _ in range(5)]
-    for episode, field in zip(records[1:], ("runtime_sha256", "tool_definitions_sha256", "image_id", "environment_runtime_sha256")):
+    for episode, field in zip(
+        records[1:],
+        ("runtime_sha256", "tool_definitions_sha256", "image_id", "environment_runtime_sha256"),
+        strict=True,
+    ):
         episode["agent"][field] = "changed"
     assert len(summarize(records)["agents"]) == 5
 
@@ -82,3 +108,37 @@ def test_per_case_metrics_and_failure_modes_include_timeouts():
     result = summarize([first, timeout])["agents"][0]
     assert len(result["per_case"]) == 2 and result["failure_modes"] == {"timeout": 1}
     assert result["measurements"]["duration_seconds"]["missing_episodes"] == 2
+
+
+def test_semantic_evaluator_errors_are_not_agent_failures_or_silent_successes():
+    good, judge_error, agent_error = record(), record(), record(agent_status="error")
+    for episode in (good, judge_error, agent_error):
+        episode["run"]["evaluation"] = {
+            "mode": "semantic",
+            "identity_sha256": "judge-one",
+            "status": "completed",
+            "judgment": {"passed": True, "dimensions": {}},
+        }
+    judge_error["run"]["evaluation"].update(status="error", judgment=None)
+    agent_error["run"]["evaluation"].update(status="not_run", judgment=None)
+    summary = summarize([good, judge_error, agent_error])["agents"][0]
+    assert summary["valid_episodes"] == 3 and summary["scored_episodes"] == 2
+    assert summary["evaluation_errors"] == 1 and summary["agent_errors"] == 1
+    assert summary["success_rate"] == 0.5
+
+
+def test_semantic_cohorts_and_legacy_label_cohorts_are_never_pooled():
+    one, two = record(), record()
+    one["run"]["evaluation"] = {
+        "mode": "semantic",
+        "status": "completed",
+        "identity_sha256": "one",
+        "judgment": {"passed": True, "dimensions": {}},
+    }
+    two["run"]["evaluation"] = {
+        "mode": "semantic",
+        "status": "completed",
+        "identity_sha256": "two",
+        "judgment": {"passed": True, "dimensions": {}},
+    }
+    assert len(summarize([record(), one, two])["agents"]) == 3

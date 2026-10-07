@@ -3,7 +3,6 @@ id: link-delay-01
 title: delay on the server access link
 topology: ../../environments/two_path/topology.clab.yml
 network: two_path
-environment: environment.md
 workload:
   kind: iperf3
   client: user-client
@@ -18,6 +17,11 @@ fault:
   delay_ms: 200
   duration_seconds: 180
 ground_truth:
+  diagnosis: >-
+    Added delay on the r2:eth3--user-server:eth1 access link increases end-to-end
+    latency and reduces TCP throughput. The link and BGP sessions remain up.
+    The diagnosis should distinguish localized added delay from normal loaded
+    queue latency or endpoint CPU contention. The exact delay value is not required.
   anomaly: true
   component: r2:eth3
   component_aliases: [user-server:eth1]
