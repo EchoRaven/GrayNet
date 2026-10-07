@@ -1,8 +1,13 @@
-# GrayNet: Benchmarking LLM Agents on Network Degradation Diagnosis
+# GrayNet network degradation benchmark
 
-GrayNet is a benchmark under development for diagnosing network performance degradation that does not cause an obvious outage. It runs real Codex investigations against a Containerlab/FRR network, validates incidents independently, and scores structured diagnoses.
+GrayNet is a benchmark for LLM agents that diagnose network degradation.
+The benchmark is under development. It uses a Containerlab network with FRR routers.
+Agents investigate each incident through network tools.
+A separate evaluator checks case validity and scores the agent's diagnosis.
 
-The initial portfolio shares one two-path environment and operational view:
+## Cases and shared environment
+
+The seven cases use one two-path network and the same operational context:
 
 | Case | Injected mechanism | Independent checks |
 | --- | --- | --- |
@@ -14,23 +19,28 @@ The initial portfolio shares one two-path environment and operational view:
 | `bursty_congestion` | 10-second on/off cross traffic | Degraded on-windows, healthy off-windows, repeated cycles |
 | `gradual_congestion` | Increasing cross-traffic rates | Coverage of rate levels and a worsening throughput trend |
 
-All cases require a stable healthy baseline, intact routing/reachability, and
-recovery. The shared topology/configs are under `environments/two_path/`.
-They also share `environments/two_path/incident.md`, the operator's report of
-observed symptoms. General investigation instructions are supplied by the driver,
-not repeated in case files. A different report requires an explicit `incident:`
-path in that case's manifest.
-The environment uses a 1500-byte data-plane MTU, verified disabled packet
-offloads, a fixed healthy propagation delay, and the same endpoint CPU quota and
-single-CPU placement in every phase. The resolved placement is verified and
-recorded. These choices are calibrated using independent case validation, not
-selected from agent scores.
+Each case requires a stable healthy baseline, intact routing, basic reachability,
+and recovery. The shared topology and router configurations are in
+`environments/two_path/`.
 
-The runner keeps case validity, agent completion, and diagnosis correctness separate. Invalid or broken cases are excluded. Agent errors on otherwise valid cases remain in the evaluation denominator.
+All cases use the operator's report in `environments/two_path/incident.md`.
+The driver supplies general investigation instructions.
+To use a different report, specify an `incident:` path in the case manifest.
+
+The environment uses a 1500-byte data-plane MTU and a fixed healthy propagation delay.
+The backend disables packet offloads and verifies their state.
+It applies the same endpoint CPU quota and single-CPU placement in every phase.
+It also verifies and records the actual placement.
+Independent case validation determines these settings, not agent scores.
+
+The runner reports case validity, agent completion, and diagnosis correctness separately.
+It excludes invalid cases and backend errors.
+Agent errors on valid cases count as unsuccessful evaluations.
 
 ## Local checks
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+Install Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
+Run these commands from the repository root:
 
 ```sh
 uv sync
@@ -38,18 +48,29 @@ uv run graynet check-case tests/fixtures/sustained_congestion
 uv run pytest
 ```
 
-`check-case` checks the manifest and file references only. The included sample is a format fixture, not a verified network scenario.
+`check-case` validates the manifest and its file references.
+It does not deploy the network.
+The sample in `tests/fixtures/sustained_congestion` is a format fixture, not a verified network case.
 
-## Evaluate Codex on Linux
+## Evaluate agents on Linux
 
-Requires Linux with cgroup v2, Docker, Containerlab, `ethtool`, `nsenter` (util-linux), iproute2,
-Python 3.11+, PyYAML, Pydantic v2, and a Codex `auth.json`
-from a CLI login (subscription or API-key authentication). From the repo root:
+The Linux host needs cgroup v2, Docker, Containerlab, `ethtool`, `nsenter`, and iproute2.
+The `nsenter` command comes from util-linux.
+The host also needs Python 3.11 or later, PyYAML, and Pydantic v2.
 
-Use `uv sync --locked` on the Linux host, then `sudo .venv/bin/python -m graynet`
-instead of system Python below. If the checkout is shared with macOS, give Linux
-its own environment with `UV_PROJECT_ENVIRONMENT=/opt/graynet-runtime/venv uv sync --locked`
-and use that environment's Python; do not reuse a macOS virtual environment.
+Run `uv sync --locked` on Linux to install the locked Python dependencies.
+Use the Linux environment's Python for the commands below.
+If Linux and macOS share the checkout, create a separate Linux environment.
+For example, use `UV_PROJECT_ENVIRONMENT=/opt/graynet-runtime/venv uv sync --locked`.
+Do not use a macOS virtual environment on Linux.
+
+### Current driver example
+
+The commands below use the currently implemented driver.
+Supply its CLI login credentials as an `auth.json` file.
+This driver supports subscription and API-key authentication.
+
+Run these commands from the repository root:
 
 ```sh
 sudo docker build -t graynet-host:0.1 cases/primary_congestion/hosts
@@ -59,26 +80,37 @@ sudo .venv/bin/python -m graynet run-case cases/primary_congestion --agent codex
 sudo .venv/bin/python -m graynet run-case cases/healthy_control --agent codex --auth-file /absolute/path/to/auth.json
 ```
 
-Run these cases sequentially; they use the same lab name. The runner refuses
-to reuse an existing lab. Optional arguments are `--model`, `--reasoning-effort`,
-`--timeout`, `--max-tool-calls`, and `--output`. Defaults are resolved from the
-CLI account's model catalog and recorded; unsupported explicit choices fail
-before deployment. Use the same explicit model/effort for comparative runs.
+The commands use `.venv/bin/python`. Substitute your Linux environment's path if it differs.
+Run cases one at a time because they use the same lab name.
+The runner refuses to reuse an existing lab.
 
-Codex runs non-root in a separate read-only container. It receives only the
-incident, public operational context, and network tools. There is no repository,
-answer key, evaluator, injector, Docker socket, or host session history in its
-workspace. An external Unix-socket tool broker checks diagnostic arguments.
-The agent has no direct internet route; a restricted proxy permits model and
-authentication traffic. Credentials are copied temporarily, never baked into
-images or included in results.
+Optional arguments are `--model`, `--reasoning-effort`, `--timeout`,
+`--max-tool-calls`, and `--output`.
+This driver reads default model settings from the CLI account's catalog and records them.
+It rejects unsupported explicit choices before deployment.
+Use the same explicit model and effort for comparative runs.
 
-Each agent attempt has one directory under `results/runs/<case-id>/<timestamp-command-id>/`.
-Experiment batches use `results/experiments/<experiment>/`, with their trial
-directories under `runs/` and batch metadata in `experiment.json` and `summary.json`.
-Both retain unsuccessful attempts; run directories are never overwritten.
+## Agent access
 
-Inside an agent run:
+The current agent runtime uses a separate container with a non-root user and a read-only root filesystem.
+It receives the incident report, operational context, and network tools.
+It cannot access the repository, answer key, evaluator, injector, Docker socket,
+or host session history.
+
+An external tool broker checks diagnostic arguments through a Unix socket.
+The agent has no direct internet route.
+A restricted proxy permits model and authentication traffic.
+The driver makes temporary credential copies and removes them after use.
+It does not include credentials in images or results.
+
+## Run details
+
+Each agent attempt has a directory under `results/runs/<case-id>/<timestamp-command-id>/`.
+Experiment batches use `results/experiments/<experiment>/`.
+Each batch contains `runs/`, `experiment.json`, and `summary.json`.
+The runner retains unsuccessful attempts and never overwrites a run directory.
+
+Each agent run has this structure:
 
 ```text
 run.json                identity, lifecycle status, artifact paths and hashes
@@ -90,16 +122,20 @@ agent/
   diagnosis.json        submitted answer, if present
   metadata.json         resolved model, isolation, timing, and tokens
   input/                incident.md, complete prompt.txt, environment, config, schema
-  logs/                 raw Codex events, stderr, and proxy log
+  logs/                 raw driver events, stderr, and proxy log
 evaluator/evidence.json private measurements, checks, and source/runtime snapshots
 ```
 
-`--output` (or `--run-dir`) now names a **new directory**, not a JSON file.
-Existing directories are never overwritten. Preflight failures retain `run.json`
-with the error/stage but no fabricated evaluation result. Development outputs are
-kept outside `results/`: `diagnostics/validation/`, `diagnostics/smoke/`,
-`diagnostics/audits/`, and `diagnostics/stress/`. Both trees are Git-ignored.
-Isolation audits have `audit.json`, not a scored `result.json`.
+`--output` and its alias `--run-dir` specify a new directory, not a JSON file.
+A preflight failure keeps `run.json` with the error and stage.
+It does not create a false evaluation result.
+
+Development checks use separate directories:
+`diagnostics/validation/`, `diagnostics/smoke/`, `diagnostics/audits/`, and
+`diagnostics/stress/`. Git ignores both `results/` and `diagnostics/`.
+Isolation audits contain `audit.json`, not a scored `result.json`.
+
+## Inspect and convert results
 
 ```sh
 graynet summarize results/runs/<case-id>/<run-id>
@@ -109,23 +145,31 @@ graynet convert-trajectories diagnostics/imported
 graynet check-trajectory results/runs/<case-id>/<run-id>/agent/trajectory.json
 ```
 
-Legacy imports are copies under `diagnostics/imported/<case-id>/`; originals remain
-unchanged. Original bytes, scores, timestamps, and provenance are retained.
-Directory summaries discover only finished `result.json` records, not raw logs,
-audits, or archived originals. Overlapping selections are deduplicated. Explicit
-legacy JSON files still work. Select comparable research runs; do not mix pilot
-debugging attempts into a performance estimate. Models, efforts, drivers, budgets,
-and answer-contract hashes are grouped separately. ATIF models are reused from
-SREGym's standalone converter; `check-trajectory` uses Harbor's vendored validator.
-Conversion archives previous custom views under `agent/legacy/pre-atif/`, preserves
-scores/raw logs, and updates manifest hashes. `--refresh` can regenerate existing
-ATIF from its sources; the previous ATIF/Markdown are also archived. A valid completed diagnosis
-exits zero even if wrong; agent errors and invalid/broken cases exit nonzero.
+Legacy imports create copies under `diagnostics/imported/<case-id>/`.
+They preserve original bytes, scores, timestamps, and provenance.
+The import does not modify the source files.
 
-`validate-case` runs without an agent. `smoke-case` remains a scripted contract
-test, not the evaluation agent.
+Directory summaries read finished `result.json` records.
+They do not treat raw logs, audits, or archived originals as separate evaluations.
+They also remove duplicates from overlapping input selections.
+Explicit legacy JSON files remain supported.
 
-## Experiments and integrity
+Select comparable runs for research estimates.
+Do not combine development attempts with research episodes.
+Summaries separate models, efforts, drivers, budgets, and answer-contract hashes.
+
+The ATIF models come from SREGym's standalone converter.
+`check-trajectory` uses Harbor's vendored validator.
+Conversion preserves scores and raw logs, then updates artifact hashes in the manifest.
+It archives previous custom views under `agent/legacy/pre-atif/`.
+With `--refresh`, conversion also regenerates existing ATIF and archives the previous JSON and Markdown.
+
+A valid, completed diagnosis returns exit code zero even when the answer is wrong.
+Agent errors, invalid cases, and backend errors return a nonzero exit code.
+`validate-case` runs without an agent.
+`smoke-case` uses a scripted contract test, not the evaluation agent.
+
+## Run repeated experiments
 
 ```sh
 uv run graynet audit-case cases/link_loss
@@ -134,41 +178,64 @@ sudo .venv/bin/python -m graynet run-experiment experiments/pilot.yaml --output 
 sudo .venv/bin/python -m graynet resume-experiment results/experiments/pilot --auth-file /absolute/path/to/auth.json
 ```
 
-The YAML configuration lists cases, explicit model/effort/budget configurations,
-repetitions, and seeds. The runner shuffles a predeclared serial matrix, retains
-every attempt, and writes `experiment.json`, `runs/`, `logs/`, and `summary.json`.
-Packet-loss seeds vary by repetition; the ordering seed controls trial order,
-not deterministic Linux execution. It freezes scenario/runtime hashes and refuses
-changed inputs, overwrites, or silent retries of unfinished trials. Resume only
-executes pending trials. Failed cleanup stops dispatching further trials.
+The YAML configuration specifies cases, models, efforts, budgets, repetitions, and seeds.
+The runner creates a trial matrix before execution and shuffles its serial order.
+It retains every attempt in `experiment.json`, `runs/`, `logs/`, and `summary.json`.
 
-Every real tool observation has an ID. Codex must cite IDs from its actual
-network observations; fabricated, duplicate, inventory-only, and failed-tool
-references fail the answer contract. This checks provenance, **not** whether the
-explanation follows logically from the observations. Explanations remain available
-for manual review. Queue tools return counters without simulator configuration;
-Linux/FRR interface views exclude emulator and management metadata, and route
-and socket views exclude management traffic. Known private markers in returned
-observations invalidate an episode. This guard is not an exhaustive shortcut
-audit. CPU telemetry is collected out of band so endpoint contention cannot starve it.
-`healthy_reference` returns five measured normal service observations under the same
-workload, including loaded TCP RTT and idle ping RTT separately. Queueing and
-some drops can occur in healthy saturating TCP runs. History is not a current
-health oracle: a diagnosis still requires observations of the current network.
+Packet-loss seeds change with each repetition.
+The ordering seed controls trial order, not deterministic Linux execution.
+The runner freezes hashes of scenario and runtime inputs.
+It rejects changed inputs, overwrites, and silent retries of unfinished trials.
+Resume executes only pending trials.
+A cleanup failure stops further dispatch.
 
-Summaries separate environment and answer-contract revisions, retain valid agent
-errors in the denominator, and include per-case outcomes, failure categories,
-observed tool/time statistics, and 95% Wilson intervals. Recorded artifact hashes
-are checked before aggregation. The one-repetition pilot is an integration test;
-research comparisons need a predeclared repeated matrix and manual failure review.
-New runs also separate runtime code, tool definitions, actual network/agent image
-IDs, host software versions and resolved endpoint resource configurations.
-`experiments/repeated-check.yaml` exercises healthy/loss/endpoint cases twice,
-with loss seeds 11 and 12. `experiments/comparison.yaml` is a larger two-model, five-repeat
-study template; creating its plan does not launch model evaluations.
+## Evidence and evaluation integrity
 
-To test every permitted command view against an actual healthy and impaired
-network without spending model tokens, run (on Linux, with Docker privileges):
+Each tool observation has an ID.
+The agent must cite IDs from successful network observations.
+Invented, duplicate, inventory-only, and failed-tool references violate the answer contract.
+
+These checks establish evidence provenance.
+They do not establish that the explanation follows from the observations.
+Explanations remain available for manual review.
+
+Queue tools return counters, not simulator configuration.
+Linux and FRR interface views exclude emulator and management metadata.
+Route and socket views exclude management traffic.
+Known private markers in returned observations invalidate an episode.
+This guard does not cover every possible shortcut.
+
+The controller collects CPU telemetry outside the affected container.
+Thus, endpoint contention cannot starve the telemetry command.
+`healthy_reference` returns five measured healthy observations under the same workload.
+It reports loaded TCP RTT and idle ping RTT separately.
+
+A healthy, saturating TCP flow can increase queue occupancy and cause some drops.
+Historical measurements do not establish the current network's health.
+A diagnosis also requires current observations.
+
+## Summaries and study configurations
+
+The summary reports per-case outcomes, failure categories, time, tool calls, and 95% Wilson intervals.
+It checks recorded artifact hashes before aggregation.
+Agent errors on valid cases remain in the success denominator.
+
+Summaries separate environment and answer-contract revisions.
+They also separate runtime code, tool definitions, network and agent image IDs,
+host software versions, and actual endpoint resource settings.
+
+The one-repetition pilot is an integration test.
+Research comparisons need a trial matrix declared in advance and repeated runs.
+They also need manual review of failures.
+
+`experiments/repeated-check.yaml` runs healthy, loss, and endpoint cases twice.
+It uses loss seeds 11 and 12.
+`experiments/comparison.yaml` defines two models with five repetitions.
+A plan does not launch model evaluations.
+
+## Development checks
+
+Run these checks on Linux with Docker privileges:
 
 ```sh
 sudo .venv/bin/python scripts/audit_network_tools.py cases/link_loss --output diagnostics/audits/diagnostic-views
@@ -176,9 +243,11 @@ sudo .venv/bin/python scripts/stress_workloads.py cases/endpoint_overload --samp
 python scripts/check_experiment_artifacts.py results/experiments/pilot
 ```
 
-The workload stress check preserves healthy/recovery phases and original
-thresholds while repeating incident measurements. It does not run an agent,
-retry failures or contribute to model-performance estimates.
+The command-view audit checks all permitted commands on healthy and impaired networks.
+It does not spend model tokens.
+The stress check repeats incident measurements with the original thresholds.
+It keeps the normal healthy and recovery phases.
+It does not run an agent, retry failed workloads, or estimate model performance.
 
 See [architecture](docs/architecture.md) and
 [case details](cases/primary_congestion/README.md).

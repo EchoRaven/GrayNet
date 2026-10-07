@@ -1,8 +1,11 @@
-# GrayNet foundation
+# GrayNet architecture
 
-GrayNet separates case validity from agent performance. A diagnosis is scored only if the network case worked as intended. It follows Terminal-Bench's separation of task and external verification, and SREGym's deploy/inject/recover plus independent-oracle lifecycle. A real Codex driver now uses these boundaries on the first network cases.
+GrayNet separates case validity from agent performance.
+It scores a diagnosis only if the network case produces the intended behavior.
+The design follows Terminal-Bench's separate verifier and SREGym's deploy, inject, recover, and independent validation cycle.
+The Codex driver uses these boundaries for actual network investigations.
 
-## Case layout and visibility
+## Case files and public inputs
 
 ```text
 case/
@@ -11,49 +14,56 @@ case/
 └── environment.md       # public operational context
 ```
 
-Cases with a named network profile use `environments/<profile>/incident.md` by
-default. This is the operator's report of observed symptoms, not the general agent
-instructions. A case-specific report requires an explicit `incident: incident.md`
-(or another permitted relative path) in `scenario.yaml`. Standalone cases without
-a profile use their own `incident.md`. Sources must remain inside the case directory
-or repository `environments/`, including after symlink resolution. All seven current
-cases use the same shared report, including the healthy control.
+A case with a named network profile uses `environments/<profile>/incident.md` by default.
+This file contains the operator's report of observed symptoms.
+The driver supplies general agent instructions separately.
 
-Cases also have an explicitly public `environment.md`: managed devices, links,
-addresses, and service expectations, without the fault selection, injector
-parameters, reference diagnosis, or evaluation status. The runner loads the
-private manifest on the host. Codex receives only the incident report, operational view,
-and network tools. `check-case` checks manifest structure and file references,
-not live network behavior.
+To use a case-specific report, set `incident: incident.md` or another permitted relative path in `scenario.yaml`.
+A standalone case without a profile uses its own `incident.md`.
+A report must remain inside the case directory or repository `environments/` after symlink resolution.
+All seven current cases share one report, including the healthy control.
 
-The fixture in `tests/fixtures/sustained_congestion` illustrates the format. It is not an admitted benchmark case: its topology is only a contract fixture, and it has no live fault implementation.
+`environment.md` describes managed devices, links, addresses, and service expectations.
+It does not include fault selection, injector parameters, the reference diagnosis, or evaluation status.
+The runner reads the private manifest on the host.
+Codex receives the report, operational context, and network tools.
 
-Live cases select a named profile under `environments/`. The profile defines
-managed device roles, permitted addresses, expected BGP peers/routes, the shaped
-interface, and background workload endpoints. Data-plane interfaces and lab/node
-identities come from the case topology. The backend, tool permissions, throughput
-probe, and public answer vocabulary use these definitions rather than fixed node
-names or the private ground truth. Router bind mounts are checked and snapshotted.
-The current backend supports Linux/FRR and bounded iperf3 workloads; a new router
-platform still needs an explicit backend implementation.
+`check-case` validates the manifest and file references.
+It does not check network behavior.
+The sample in `tests/fixtures/sustained_congestion` is a format fixture.
+It has no implemented fault and is not a validated benchmark case.
 
-Packet-level conditions are explicit: the backend sets and verifies the profile's
-data-plane MTU and disables/verifies TSO, GSO, and GRO on the owned interfaces.
-The two-path profile has a fixed healthy 10 ms propagation delay and 40 Mbps
-shaper; all portfolio cases use the same service endpoint CPU quota and single-CPU
-placement. Actual cpuset/quota settings are checked after deployment and retained.
-`faults.py` provides bounded cross traffic, link loss/delay, and competing CPU
-work, plus a clock-driven traffic scheduler. Raw injector configuration remains
-evaluator-private. Agents receive queue counters and out-of-band CPU observations,
-not simulator parameters, controller processes, or arbitrary file access.
-Both Linux and FRR interface views are projected onto managed data-plane state;
-queue configuration, namespace IDs, Containerlab aliases, management routes and
-management sockets are not returned. Failed commands expose a generic error,
-not Docker's private container names or paths. A recorded-observation audit flags
-known simulator/private markers and excludes an exposed episode from scoring.
-This is a regression guard, not a claim that all shortcuts have been eliminated.
+## Network profiles and fault mechanisms
 
-## One run
+Network profiles are in `environments/`.
+A profile defines device roles, permitted addresses, BGP peers, expected routes,
+the shaped interface, and background workload endpoints.
+The topology defines data-plane interfaces, the lab name, and node names.
+
+The backend and tool policy use these definitions instead of fixed node names or private fault labels.
+The throughput probe and public answer vocabulary use them too.
+The backend verifies router bind mounts and records their sources.
+It currently supports Linux, FRR, and bounded iperf3 workloads.
+A different router platform requires a backend implementation.
+
+The backend sets and verifies the data-plane MTU.
+It disables and verifies TSO, GSO, and GRO on interfaces that it owns.
+The two-path profile uses a healthy 10 ms propagation delay and a 40 Mbps shaper.
+All cases use the same service endpoint CPU quota and single-CPU placement.
+The backend verifies the actual cpuset and quota after deployment and records them.
+
+`faults.py` implements cross traffic, link loss, added delay, and competing CPU work.
+A scheduler controls the time pattern of cross traffic.
+The evaluator keeps raw injector configuration private.
+Agents receive queue counters and CPU observations, not simulator parameters or controller processes.
+
+The tool broker limits Linux and FRR interface views to managed data-plane state.
+It removes queue configuration, namespace IDs, Containerlab aliases, management routes, and management sockets.
+Failed commands return generic errors instead of private container names or paths.
+An observation audit flags known private markers and excludes exposed episodes from scoring.
+This guard does not establish that every shortcut is absent.
+
+## Run lifecycle
 
 ```text
 deploy → baseline samples → inject → incident samples → pre-agent check
@@ -65,112 +75,157 @@ deploy → baseline samples → inject → incident samples → pre-agent check
                             score only if case is valid
 ```
 
-The backend owns deployment, workload measurement, injection, recovery, and
-teardown. It measures the same service workload in each phase. Recovery is
-idempotent and retried after partial failures. A valid case with an agent error
-is an unsuccessful evaluated episode, not an excluded case.
+The backend deploys the network, measures the workload, injects the fault, restores healthy state, and removes the lab.
+It measures the same service workload in each phase.
+Recovery can repeat safely.
+If injection started but recovery did not finish, the runner retries recovery during cleanup.
+An agent error on a valid case counts as an unsuccessful evaluation.
+It does not exclude the episode.
 
-During diagnosis, a background observer repeats service measurements, samples
-queue backlog while traffic is active, and checks routing sessions, preferred
-routes, reachability, and fault state. Observer workloads and agent throughput
-probes serialize so concurrent test flows do not cause their own slowdown.
-Before each flow, the controller waits for the server's next test-generation
-readiness record. The [iperf3 server lifecycle](https://github.com/esnet/iperf/blob/3.17.1/src/iperf_server_api.c)
-closes and reopens listeners between tests; client completion is not server
-readiness. This matters under endpoint contention. Readiness is read out of band,
-bounded by a deadline and retained privately. Unexpected generations and timeouts
-are errors; failed workloads are never silently retried.
-Observations are periodic; they do not capture every possible transient event.
-A changed fault state or failed observer prevents scoring.
-A measured validity failure during the agent window invalidates the case while
-still collecting recovery measurements. Probe/observer execution errors are
-separate backend errors. Completed samples and private workload-server logs are
-retained even when a later measurement fails.
+During diagnosis, a background observer measures service performance and samples queue backlog while traffic is active.
+It also checks routing sessions, preferred routes, reachability, and fault state.
+Observer measurements and agent throughput probes run one at a time.
+This prevents overlapping test flows from causing their own slowdown.
 
-Agents can read normal historical throughput, loaded TCP RTT, idle ping RTT and
-queue observations through `healthy_reference`. These are projections of actual
-healthy measurements, identical in shape across incident types; no injector,
-admission decision or answer key is returned.
-The public window always contains five flows, regardless of the private
-admission sample count. Its duration and queue counters cover only those flows;
-longer temporal validation histories cannot identify a case through tool metadata.
-A normal TCP flow can fill the operational queue and increase RTT even without
-an injected fault, so idle RTT
-is not a loaded-latency target. Current throughput probes report the same TCP
-timing type. History alone cannot satisfy the investigation/evidence contract.
+Before each flow, the controller waits for the workload server's next test-generation readiness record.
+The [iperf3 server lifecycle](https://github.com/esnet/iperf/blob/3.17.1/src/iperf_server_api.c) closes and reopens listeners between tests.
+Client completion does not establish that the server is ready.
+This distinction matters when the endpoint has CPU contention.
 
-The sustained validator requires repeated nonnegative measurements, a stable
-healthy baseline, a threshold-crossing median change, an affected-sample fraction,
-and recovery. Healthy controls require stability. Temporal cases use a separate
-validator: each service sample is matched to actual injector intervals, with
-transition-spanning samples excluded from state/trend evidence. Bursty cases need
-multiple observed on/off cycles with degraded on-windows and healthy off-windows.
-Gradual cases need enough samples at three or more rates and a worsening trend.
-Missing coverage, aliases, overlapping intervals, and flat trends are rejected.
+The controller reads readiness outside the affected container, applies a deadline, and retains the record privately.
+Unexpected generations and timeouts count as errors.
+The controller does not silently retry failed workloads.
 
-A gradual case records a preview admission epoch, then verifies recovery before
-starting a fresh ramp for the scored investigation. This avoids presenting only
-the plateau to the agent after admission consumed the ramp. Both epochs are kept
-explicitly; this is not a silent fault restart. Agent throughput probes use the
-same workload as the observer and also contribute timestamped validation samples.
+The observer takes periodic samples, so it can miss transient events.
+A changed fault state or observer failure prevents scoring.
+If service-impact validation fails during diagnosis, the evaluator invalidates the case but still collects recovery measurements.
+Probe and observer execution errors remain separate backend errors.
+The evaluator retains completed samples and server logs even when a later measurement fails.
 
-The diagnosis scores detection, localization, and mechanism independently.
-Codex chooses from a public vocabulary of managed devices/interfaces and fault
-categories, with free-form explanation/evidence. The case privately declares
-equivalent labels, such as both endpoints of a link. The vocabulary is shared
-between cases, not derived from the answer key. Explanations are retained for
-review, not automatically graded for causal completeness. Submitted evidence must
-reference real observation IDs. This prevents fabricated citations but does not
-establish semantic correctness. Static case audits check visibility and whether
-the reference can be expressed using the public answer contract.
+## Healthy reference measurements
 
-## Agent/evaluator boundary
+The agent can use `healthy_reference` to read measured normal throughput, loaded TCP RTT, idle ping RTT, and queue observations.
+The returned data has the same structure across incident types.
+It does not expose the injector, case admission decision, or answer key.
 
-The [primary-path congestion case](../cases/primary_congestion/README.md) implements a two-path FRR/host topology. It checks both BGP peers, preferred routes, ping reachability, cross-traffic delivery, repeated user-throughput loss, queue counters, and recovery.
+The public reference always contains five flows, regardless of the private validation sample count.
+Its duration and queue counters cover only those flows.
+Thus, a longer private history does not reveal the case type through public reference metadata.
 
-`run-case --agent codex` starts Codex CLI in a disposable non-root container.
-It has a read-only root filesystem/public mounts, drops all capabilities, and
-cannot gain privileges. No checkout, evaluator code, Docker socket, or host
-session state is mounted. A public MCP transport reaches a per-run Unix socket
-and external tool broker. Generic node/interface diagnostics replace the smoke
-agent's answer-steering tool names. The broker checks argument forms and exposes
-no arbitrary shell, files, processes, router mutation, or injector endpoint.
+A healthy TCP flow can fill the operational queue and increase RTT.
+Idle ping RTT is not a target for loaded TCP latency.
+Current throughput probes report the same TCP timing type as the healthy reference.
+A diagnosis requires current observations as well as any historical reference.
 
-The agent has a deadline and tool budget. Its internal-only Docker network
-reaches model/authentication hosts through a restricted CONNECT proxy, not a
-general internet route. Runtime inspection checks the container policy before
-the prompt is sent. `audit-agent-isolation` tests common shortcuts against the
-actual container and broker boundary.
+## Case validation
 
-Records contain timestamped workload/queue observations, raw iperf output,
-image IDs/digests, runtime versions, source/config snapshots and hashes, and
-Git revision/dirty state. Shared topology and nested runtime sources are included;
-adjacent credentials and bytecode caches are not swept into snapshots. Agent artifacts contain the exact prompt/schema/config,
-JSONL events, calls, submission, wall time, and tokens. Missing usage is unknown;
-the driver does not invent a dollar cost for subscription usage.
+Sustained cases require repeated, nonnegative measurements and a stable healthy baseline.
+The median change must cross the specified threshold.
+The required fraction of samples must also show degradation.
+Recovery must return performance close to baseline.
+Healthy controls require stable performance.
 
-Each attempt now owns one directory: `run.json` for identity/status and artifact
-hashes, `result.json` for the evaluation summary, `agent/` for input/trajectory/logs,
-and `evaluator/evidence.json` for network observations and reproducibility records.
-Individual agent evaluations default to `results/runs/<case-id>/<run-id>/`;
-experiment batches keep their trials under `results/experiments/<experiment>/runs/`.
-Validation, smoke tests, and audits default to the separate Git-ignored
-`diagnostics/` tree. Explicit output directories override these defaults.
-The canonical `agent/trajectory.json` uses validated ATIF v1.7 reference models
-from SREGym. Tool observations reference their calls; custom metadata stays in
-`extra`. `trajectory.md` is a readable view of the same ATIF document.
-Large evidence is not duplicated in the summary. Preflight errors retain a failed
-attempt manifest without an evaluation result. Historical records can be imported
-as preserved copies with explicit provenance; imports are not new executions.
+Temporal cases use a separate validator.
+It matches service samples to actual injector intervals.
+It excludes samples that cross transitions from state and trend evidence.
 
-`experiments.py` freezes a predeclared case/model/effort/budget/repetition matrix
-and runs it serially. It records ordering and loss seeds, source hashes, every
-attempt, and aggregate outcomes. Changed inputs cannot be resumed into the same
-cohort; incomplete trials are not silently replaced. Summaries separate cohort
-revisions and retain valid-case agent errors, with per-case results and binomial
-intervals. A small pipeline pilot is not a research performance estimate.
-Aggregation also separates actual network image IDs and resolved host/resource
-settings, rather than relying on mutable image tags alone.
+Bursty cases require multiple on/off cycles with degraded on-windows and healthy off-windows.
+Gradual cases require enough samples at three or more rates and a worsening throughput trend.
+The validator rejects missing coverage, overlapping intervals or service samples, and flat trends.
+
+For a gradual case, the evaluator first runs a preview ramp to validate the incident.
+It then checks recovery before a fresh ramp starts for the scored investigation.
+This gives the agent access to the ramp, not only its final plateau.
+The evaluator records both phases explicitly.
+It does not silently restart the fault.
+Agent probes use the observer's workload and add timestamped validation samples.
+
+## Diagnosis and scoring
+
+The scorer checks detection, localization, and mechanism separately.
+Codex chooses from public labels for managed devices, interfaces, and fault categories.
+It also submits an explanation and evidence.
+
+The private manifest can define equivalent labels, such as either endpoint of a link.
+Cases share the public vocabulary.
+The evaluator does not derive it from the current answer key.
+
+Evidence must cite actual observation IDs.
+The driver rejects invented citations, but it does not establish the explanation's causal correctness.
+Explanations remain available for manual review.
+Static case audits check public visibility and whether the public vocabulary can express the reference diagnosis.
+
+## Agent access boundary
+
+The [primary-path congestion case](../cases/primary_congestion/README.md) uses FRR routers and Linux hosts on two paths.
+It checks both BGP peers, preferred routes, ping reachability, cross-traffic delivery,
+throughput degradation, queue counters, and recovery.
+
+`run-case --agent codex` starts Codex CLI in a disposable container.
+The agent runs as a non-root user.
+The container has a read-only root filesystem and public mounts.
+It drops all capabilities and blocks privilege gain.
+
+The container does not mount the checkout, evaluator code, Docker socket, or host session state.
+An MCP transport connects through a run-specific Unix socket to an external tool broker.
+The broker checks diagnostic arguments.
+It exposes no arbitrary shell, file access, process access, router mutation, or injector endpoint.
+Unlike the scripted smoke agent, Codex uses generic device and interface diagnostics.
+
+The agent has a deadline and a tool-call budget.
+Its internal-only Docker network reaches model and authentication hosts through a restricted CONNECT proxy.
+It has no general internet route.
+The driver checks runtime container policy before it sends the prompt.
+`audit-agent-isolation` tests common shortcuts against the actual container and broker.
+
+## Run records and trajectories
+
+The evaluator records timestamps, workload and queue observations, raw iperf output,
+image IDs and digests, runtime versions, and source snapshots.
+It also records configuration hashes, the Git revision, and whether the checkout has local changes.
+Snapshots include shared topology and nested runtime sources.
+They exclude adjacent credentials and bytecode caches.
+
+Agent records contain the exact prompt, answer schema, configuration, JSONL events, tool calls,
+submission, elapsed time, and token usage.
+Missing usage remains unknown.
+The driver does not invent a dollar cost for subscription usage.
+
+Each attempt has one directory.
+`run.json` records identity, status, and artifact hashes.
+`result.json` contains the evaluation summary.
+`agent/` contains inputs, trajectories, and logs.
+`evaluator/evidence.json` contains network measurements and reproducibility records.
+
+Individual evaluations default to `results/runs/<case-id>/<run-id>/`.
+Experiment trials use `results/experiments/<experiment>/runs/`.
+Validation, smoke tests, and audits use the separate Git-ignored `diagnostics/` tree.
+An explicit output directory overrides these defaults.
+
+The canonical `agent/trajectory.json` uses ATIF v1.7 models from SREGym.
+Observations reference their tool calls.
+The `extra` fields contain custom metadata.
+`trajectory.md` gives a readable view of the same ATIF record.
+
+The summary does not duplicate large evidence records.
+A preflight error keeps a failed attempt manifest without an evaluation result.
+Historical imports preserve originals and record provenance.
+An import is not a new execution.
+
+## Repeated experiments and aggregation
+
+`experiments.py` freezes a case, model, effort, budget, and repetition matrix before execution.
+It runs trials one at a time.
+It records trial order, loss seeds, source hashes, every attempt, and aggregate outcomes.
+
+The runner refuses to resume an experiment with changed inputs.
+It does not silently replace incomplete trials.
+Summaries separate revisions and retain agent errors on valid cases.
+They report per-case results and binomial intervals.
+
+Aggregation separates actual network image IDs and host resource settings.
+Mutable image tags alone do not define a comparable environment.
+A small integration pilot does not estimate general benchmark performance.
 
 ## Design references
 

@@ -1,15 +1,18 @@
 # Network operations context
 
-The managed devices are FRR routers `r1` and `r2`, and Linux hosts
-`user-client` and `user-server`. The service sends TCP traffic from
-`10.1.0.2` to `10.2.0.2`. Under the standard single-flow workload, healthy
-throughput is normally about 40 Mbps; the service expectation is at least
-32 Mbps. Idle ping RTT is normally about 10 ms. RTT and queue occupancy can
-increase during the standard TCP workload, even in normal operation. Use
-`healthy_reference` for measured normal observations under that workload;
-compare like measurement types rather than treating idle RTT as a loaded
-latency target. An established routing session or successful ping does not,
-by itself, establish acceptable service performance.
+The managed routers are FRR devices `r1` and `r2`.
+The managed Linux hosts are `user-client` and `user-server`.
+The service sends TCP traffic from `10.1.0.2` to `10.2.0.2`.
+
+Under the standard single-flow workload, healthy throughput is normally approximately 40 Mbps.
+The service expects at least 32 Mbps.
+Idle ping RTT is normally approximately 10 ms.
+The standard TCP workload can increase RTT and queue occupancy during normal operation.
+
+Use `healthy_reference` to compare measurements under the same workload.
+Compare idle ping RTT with idle ping RTT, and loaded TCP RTT with loaded TCP RTT.
+Do not use idle RTT as a target for loaded latency.
+An established routing session or successful ping alone does not establish acceptable service performance.
 
 | Device/interface | Address | Neighbor |
 | --- | --- | --- |
@@ -24,12 +27,14 @@ by itself, establish acceptable service performance.
 | r2:eth4 | 10.4.0.1/24 | background-traffic network |
 | user-server:eth1 | 10.2.0.2/24 | r2:eth3 |
 
-The routers use eBGP (AS 65001 and 65002) over both inter-router links.
-Normal routing prefers the 10.12.0.0/30 link. Managed interfaces can be
-inspected through the network tools. Background workload controllers are
-not managed devices. Interface counters still show the traffic they send.
+The routers use eBGP with AS 65001 and AS 65002 over both inter-router links.
+Normal routing prefers the `10.12.0.0/30` link.
+Use the network tools to inspect managed interfaces.
+Background workload controllers are not managed devices.
+Interface counters still show their traffic.
 
-Use a device/interface identifier, such as `r1:eth1`, to identify a faulty
-component. You may also identify a link by both endpoints. Do not change
-network configuration; this task is diagnosis only. Describe the mechanism
-in plain language and cite observations from your investigation.
+Identify the affected component with a device/interface identifier, such as `r1:eth1`.
+You can also identify a link by its two endpoints.
+Do not change network configuration.
+This task is diagnosis only.
+Describe the mechanism in plain language and cite observations from the investigation.
