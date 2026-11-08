@@ -23,6 +23,7 @@ class DiagnosticPolicy:
     addresses: frozenset[str]
     client: str
     server_ip: str
+    flow_names: tuple[str, ...] = ()
 
     @property
     def components(self) -> list[str]:
@@ -34,6 +35,18 @@ class DiagnosticPolicy:
                 for interface in interfaces
             ],
         ]
+
+
+@dataclass(frozen=True)
+class ServiceFlow:
+    """A service endpoint pair and its expected inter-router link."""
+
+    client: str
+    client_ip: str
+    server: str
+    server_ip: str
+    sender: tuple[str, str]
+    receiver: tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -51,6 +64,8 @@ class NetworkSpec:
     data_interfaces: dict[str, tuple[str, ...]]
     mtu: int
     endpoint_cpu_affinity: str = "unrestricted"
+    flows: dict[str, ServiceFlow] | None = None
+    service_min_fraction: float | None = None
 
 
 def _slug(value: Any, field: str) -> str:
@@ -64,6 +79,67 @@ def _address(value: Any) -> str:
         raise ValueError("network addresses must be IPv4 strings")
     IPv4Address(value)
     return value
+
+
+def _load_flows(
+    profile: dict[str, Any],
+    managed: dict[str, str],
+    addresses: frozenset[str],
+    routes: dict[str, dict[str, str]],
+    links: list[dict[str, list[str]]],
+) -> dict[str, ServiceFlow]:
+    flows = profile["flows"]
+    if not isinstance(flows, dict) or len(flows) != 2:
+        raise ValueError("a partial path environment needs exactly two named flows")
+    result = {}
+    pairs = [tuple(link["endpoints"]) for link in links]
+    peers = dict(pairs + [(right, left) for left, right in pairs])
+    for name, flow in flows.items():
+        _slug(name, "flow name")
+        if not isinstance(flow, dict) or set(flow) != {
+            "client",
+            "client_ip",
+            "server",
+            "server_ip",
+            "forward",
+            "return",
+        }:
+            raise ValueError("invalid named flow fields")
+        client = _slug(flow["client"], "flow client")
+        server = _slug(flow["server"], "flow server")
+        client_ip, server_ip = _address(flow["client_ip"]), _address(flow["server_ip"])
+        if (
+            client == server
+            or managed.get(client) != "host"
+            or managed.get(server) != "host"
+            or client_ip == server_ip
+            or not {client_ip, server_ip} <= addresses
+        ):
+            raise ValueError("named flows need distinct managed hosts and public addresses")
+        forward = routes.get(_slug(flow["forward"], "forward route"))
+        reverse = routes.get(_slug(flow["return"], "return route"))
+        if (
+            forward is None
+            or reverse is None
+            or forward["destination"] != server_ip
+            or reverse["destination"] != client_ip
+        ):
+            raise ValueError("named flows need matching forward and return route checks")
+        send = (forward["node"], forward["interface"])
+        receive = (reverse["node"], reverse["interface"])
+        if send[0] == receive[0] or peers.get(":".join(send)) != ":".join(receive):
+            raise ValueError("forward and return routes must use the same inter-router link")
+        result[name] = ServiceFlow(client, client_ip, server, server_ip, send, receive)
+    first, second = result.values()
+    if (
+        len({first.client, first.server, second.client, second.server}) != 4
+        or len({first.client_ip, first.server_ip, second.client_ip, second.server_ip}) != 4
+        or first.sender[0] != second.sender[0]
+        or first.receiver[0] != second.receiver[0]
+        or first.sender == second.sender
+    ):
+        raise ValueError("named flows need separate endpoints and links between the same routers")
+    return result
 
 
 def load_network(case: CaseDefinition) -> NetworkSpec:
@@ -84,6 +160,8 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         "background",
         "data_plane_mtu",
     }
+    if case.partial_path is not None:
+        required = required - {"queue", "background"} | {"flows", "service_min_fraction"}
     if (
         not isinstance(profile, dict)
         or not required <= set(profile)
@@ -176,8 +254,8 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
             raise ValueError("route check refers to an unknown router interface")
         _address(route["destination"])
         _address(route["via"])
-    queue = profile["queue"]
-    if (
+    queue = profile.get("queue", {})
+    if case.partial_path is None and (
         not isinstance(queue, dict)
         or set(queue) != {"node", "interface", "kind"}
         or queue["node"] not in routers
@@ -185,22 +263,51 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         or queue["kind"] != "tbf"
     ):
         raise ValueError("queue must identify an existing TBF-shaped router interface")
-    background = profile["background"]
-    if not isinstance(background, dict) or set(background) != {
-        "client",
-        "server",
-        "server_ip",
-        "interface",
-    }:
+    background = profile.get("background", {})
+    if case.partial_path is None and (
+        not isinstance(background, dict)
+        or set(background)
+        != {
+            "client",
+            "server",
+            "server_ip",
+            "interface",
+        }
+    ):
         raise ValueError("invalid background workload fields")
     for role in ("client", "server"):
+        if not background:
+            break
         if (
             background[role] not in nodes
             or background[role] in managed
             or background["interface"] not in all_interfaces[background[role]]
         ):
             raise ValueError("background controllers must be unmanaged topology endpoints")
-    _address(background["server_ip"])
+    if background:
+        _address(background["server_ip"])
+    flows = None
+    service_min_fraction = None
+    if case.partial_path is not None:
+        service_min_fraction = profile["service_min_fraction"]
+        if (
+            type(service_min_fraction) not in (int, float)
+            or not 0 < service_min_fraction < 1
+            or abs(service_min_fraction + case.validation.threshold - 1) > 1e-9
+        ):
+            raise ValueError("private validation must agree with the public service requirement")
+        flows = _load_flows(profile, managed, addresses, routes, links)
+        if (client, server, server_ip) not in {
+            (flow.client, flow.server, flow.server_ip) for flow in flows.values()
+        }:
+            raise ValueError("the default workload must be a named flow")
+        if case.partial_path.flow is not None:
+            impaired = flows.get(case.partial_path.flow)
+            if impaired is None or impaired.sender != (
+                case.fault.get("node"),
+                case.fault.get("interface"),
+            ):
+                raise ValueError("loss must target the named flow's inter-router egress")
     bound_files = []
     for node in routers:
         mounts = set()
@@ -224,6 +331,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         addresses,
         client,
         server_ip,
+        tuple(flows or ()),
     )
     return NetworkSpec(
         path,
@@ -239,4 +347,6 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         {node: tuple(values) for node, values in all_interfaces.items()},
         mtu,
         affinity,
+        flows,
+        service_min_fraction,
     )

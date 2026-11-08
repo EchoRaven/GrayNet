@@ -141,6 +141,9 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     excluded = {"invalid": 0, "error": 0, "no_agent": 0}
     for record in records:
         run = record["run"]
+        if "flow_evaluation" in run:
+            excluded["paired_probe"] = excluded.get("paired_probe", 0) + 1
+            continue
         if run["status"] != "valid":
             excluded[run["status"]] += 1
             continue

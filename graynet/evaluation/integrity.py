@@ -6,7 +6,7 @@ import re
 from os.path import relpath
 from typing import Any
 
-from graynet.agents.base import Diagnosis
+from graynet.agents.base import Diagnosis, FlowDiagnosis
 from graynet.environments.network import NetworkSpec
 from graynet.scenarios.definitions import CaseDefinition
 
@@ -67,7 +67,10 @@ def audit_case(case: CaseDefinition, network: NetworkSpec) -> dict[str, Any]:
                 "answer key:",
             )
         ),
-        "controllers_not_managed": not {network.background["client"], network.background["server"]}
+        "controllers_not_managed": not {
+            network.background.get("client"),
+            network.background.get("server"),
+        }
         & set(network.policy.interfaces),
         "reference_component_is_submittable": not truth.anomaly
         or any(
@@ -115,7 +118,9 @@ def runtime_environment_fingerprint(evidence: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def audit_evidence(answer: Diagnosis, trace: list[dict[str, Any]]) -> dict[str, Any]:
+def audit_evidence(
+    answer: Diagnosis | FlowDiagnosis, trace: list[dict[str, Any]]
+) -> dict[str, Any]:
     observed = {
         entry.get("observation_id"): entry
         for entry in trace

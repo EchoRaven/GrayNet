@@ -40,7 +40,7 @@ The driver supplies general agent instructions separately.
 To use a case-specific report, set `incident: incident.md` or another permitted relative path in `scenario.yaml`.
 A standalone case without a profile uses its own `incident.md`.
 A report must remain inside the case directory or repository `environments/` after symlink resolution.
-All seven current cases share one report, including the healthy control.
+Cases in each network profile share one report, including the healthy control.
 
 Cases with a network profile share `environments/<profile>/environment.md` by default.
 An `environment:` reference selects an explicit override.
@@ -67,6 +67,10 @@ The throughput probe and public answer vocabulary use them too.
 The backend verifies router bind mounts and records their sources.
 It currently supports Linux, FRR, and bounded iperf3 workloads.
 A different router platform requires a backend implementation.
+
+The [partial path profile](partial-path.md) uses two service flows and has
+its own workload backend. It reuses deployment and cleanup from the
+Containerlab backend. Its evaluator checks each flow separately.
 
 The backend sets and verifies the data-plane MTU.
 It disables and verifies TSO, GSO, and GRO on interfaces that it owns.

@@ -5,7 +5,7 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from graynet.scenarios.definitions import ValidationSpec
+from graynet.scenarios.definitions import PartialPathSpec, ValidationSpec
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,16 @@ class ValidationReport:
     affected_fraction: float | None
     recovery_deviation: float | None
     temporal: dict | None = None
+
+
+@dataclass(frozen=True)
+class FlowValidation:
+    """A measured slowdown and a separate service requirement check."""
+
+    result: ValidationReport
+    service_min_mbps: float | None
+    service_violation_fraction: float | None
+    service_violation: bool | None
 
 
 def _report(reasons: list[str], **measurements: float | None) -> ValidationReport:
@@ -111,6 +121,71 @@ def validate_sustained_case(
         affected_fraction=affected_fraction,
         recovery_deviation=recovery_deviation,
     )
+
+
+def validate_partial_paths(
+    spec: ValidationSpec,
+    selection: PartialPathSpec,
+    baseline: dict[str, Sequence[float]],
+    incident: dict[str, Sequence[float]],
+    recovery: dict[str, Sequence[float]] | None = None,
+) -> dict[str, FlowValidation]:
+    """Admit the selected severity band only if the other flow stays healthy."""
+    if (
+        len(baseline) != 2
+        or baseline.keys() != incident.keys()
+        or (recovery is not None and baseline.keys() != recovery.keys())
+        or (selection.flow is not None and selection.flow not in baseline)
+    ):
+        raise ValueError("partial path validation needs measurements for both named flows")
+    reports = {}
+    for name, healthy in baseline.items():
+        affected = name == selection.flow
+        tolerance = spec.recovery_tolerance
+        report = validate_sustained_case(
+            replace(spec, effect="stable", threshold=math.inf if affected else tolerance),
+            healthy,
+            incident[name],
+            recovery[name] if recovery is not None else None,
+        )
+        median = report.baseline_median
+        if median is None or median <= 0:
+            reports[name] = FlowValidation(report, None, None, None)
+            continue
+        ratios = [(median - value) / median for value in incident[name]]
+        slowdown = statistics.median(ratios)
+        service_min = median * (1 - spec.threshold)
+        violation_fraction = sum(value < service_min for value in incident[name]) / len(ratios)
+        violation = report.incident_median < service_min
+        reasons = list(report.reasons)
+        expected_violation = affected and spec.effect == "degraded"
+        repeat_fraction = violation_fraction if expected_violation else 1 - violation_fraction
+        if violation != expected_violation or repeat_fraction < spec.min_affected_fraction:
+            reasons.append("service_state_not_repeatable")
+        if affected:
+            if not selection.min_slowdown <= slowdown <= selection.max_slowdown:
+                reasons.append("slowdown_outside_band")
+            if sum(ratio >= selection.min_slowdown for ratio in ratios) / len(ratios) < (
+                spec.min_affected_fraction
+            ):
+                reasons.append("slowdown_not_repeatable")
+        elif sum(abs(ratio) <= tolerance for ratio in ratios) / len(ratios) < (
+            spec.min_affected_fraction
+        ):
+            reasons.append("unaffected_flow_not_stable")
+        reports[name] = FlowValidation(
+            replace(
+                report,
+                valid=not reasons,
+                reasons=tuple(reasons),
+                relative_change=slowdown,
+                affected_fraction=repeat_fraction if affected else None,
+            ),
+            service_min,
+            violation_fraction,
+            violation,
+        )
+    return reports
 
 
 def validate_temporal_case(

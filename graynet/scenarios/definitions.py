@@ -41,6 +41,15 @@ class ValidationSpec:
 
 
 @dataclass(frozen=True)
+class PartialPathSpec:
+    """Private flow selection and expected measured slowdown range."""
+
+    flow: str | None
+    min_slowdown: float
+    max_slowdown: float
+
+
+@dataclass(frozen=True)
 class CaseDefinition:
     case_id: str
     title: str
@@ -55,6 +64,7 @@ class CaseDefinition:
     environment: str = ""
     network: str | None = None
     environment_path: Path | None = None
+    partial_path: PartialPathSpec | None = None
 
 
 def _object(value: Any, field: str) -> dict[str, Any]:
@@ -114,6 +124,7 @@ def load_case(directory: Path | str) -> CaseDefinition:
             "environment",
             "network",
             "incident",
+            "partial_path",
         },
         "scenario",
     )
@@ -191,6 +202,20 @@ def load_case(directory: Path | str) -> CaseDefinition:
     fault = _object(raw.get("fault"), "fault")
     _text(workload.get("kind"), "workload.kind")
     fault_kind = _text(fault.get("kind"), "fault.kind")
+    partial_path = None
+    if "partial_path" in raw:
+        partial = _object(raw["partial_path"], "partial_path")
+        _allowed_keys(partial, {"flow", "min_slowdown", "max_slowdown"}, "partial_path")
+        flow = partial.get("flow")
+        if flow is not None:
+            flow = _text(flow, "partial_path.flow")
+        if fault_kind != ("none" if flow is None else "link_loss"):
+            raise CaseFormatError("partial paths require a healthy control or steady link loss")
+        low = _number(partial.get("min_slowdown", 0), "partial_path.min_slowdown")
+        high = _number(partial.get("max_slowdown", 0), "partial_path.max_slowdown")
+        if (flow is None and (low or high)) or (flow is not None and not 0 < low < high < 1):
+            raise CaseFormatError("invalid partial path slowdown range")
+        partial_path = PartialPathSpec(flow, low, high)
 
     expected = _object(raw.get("ground_truth"), "ground_truth")
     _allowed_keys(
@@ -215,7 +240,11 @@ def load_case(directory: Path | str) -> CaseDefinition:
         mechanism = _text(mechanism, "ground_truth.mechanism")
         if fault_kind == "none":
             raise CaseFormatError("an anomalous case needs a fault")
-    elif component is not None or mechanism is not None or fault_kind != "none":
+    elif (
+        component is not None
+        or mechanism is not None
+        or (fault_kind != "none" and partial_path is None)
+    ):
         raise CaseFormatError(
             "a healthy control needs fault.kind: none and no component or mechanism"
         )
@@ -258,6 +287,15 @@ def load_case(directory: Path | str) -> CaseDefinition:
     threshold = _number(
         validation.get("threshold"), "validation.threshold", positive=effect == "degraded"
     )
+    if partial_path is not None and (
+        not 0 < threshold < 1
+        or partial_path.flow is not None
+        and (
+            (anomaly and partial_path.min_slowdown <= threshold)
+            or (not anomaly and partial_path.max_slowdown >= threshold)
+        )
+    ):
+        raise CaseFormatError("the partial path slowdown band must agree with the service limit")
     samples = validation.get("min_samples", 3)
     if isinstance(samples, bool) or not isinstance(samples, int) or samples < 3:
         raise CaseFormatError("validation.min_samples must be an integer of at least 3")
@@ -276,6 +314,8 @@ def load_case(directory: Path | str) -> CaseDefinition:
         raise CaseFormatError("fault and validation time patterns must agree")
     if not anomaly and pattern != "sustained":
         raise CaseFormatError("healthy controls must use sustained validation")
+    if partial_path is not None and (pattern != "sustained" or samples != 5):
+        raise CaseFormatError("partial path cases require sustained validation and five samples")
     counts = {}
     for field in ("min_state_samples", "min_cycles"):
         value = validation.get(field, 2)
@@ -320,4 +360,5 @@ def load_case(directory: Path | str) -> CaseDefinition:
         environment=environment,
         network=network,
         environment_path=environment_path,
+        partial_path=partial_path,
     )

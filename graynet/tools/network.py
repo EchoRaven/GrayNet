@@ -267,7 +267,18 @@ def validate_command(node: str, argv: list[str], policy: DiagnosticPolicy = DEFA
         raise ValueError("command is not an allowed read-only network operation")
 
 
-def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str, Any]]:
+def tool_definitions(
+    policy: DiagnosticPolicy = DEFAULT_POLICY, *, probe_targets: tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
+    targets = probe_targets or policy.flow_names
+    probe_schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    }
+    if targets:
+        probe_schema["properties"]["flow"] = {"type": "string", "enum": list(targets)}
+        probe_schema["required"] = ["flow"]
     return [
         {
             "name": "network_inventory",
@@ -305,16 +316,22 @@ def tool_definitions(policy: DiagnosticPolicy = DEFAULT_POLICY) -> list[dict[str
         {
             "name": "throughput_probe",
             "description": (
-                "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. "
+                "Measure TCP throughput at the receiver and mean TCP round trip time for the selected service flow under the standard workload."
+                if targets
+                else "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. "
                 "The probe uses the standard service workload and is serialized with monitoring "
                 "so a second test flow does not create its own slowdown."
             ),
-            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "inputSchema": probe_schema,
             "annotations": {"readOnlyHint": True},
         },
         {
             "name": "healthy_reference",
-            "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+            "description": (
+                "Read normal historical throughput, the throughput requirement, and the preferred path for each service flow. This is history, not current network health."
+                if targets
+                else "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health."
+            ),
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
             "annotations": {"readOnlyHint": True},
         },
@@ -346,8 +363,9 @@ class NetworkTools:
         workload_lock: threading.Lock,
         executor: Callable[..., Any] = run_process,
         policy: DiagnosticPolicy = DEFAULT_POLICY,
-        probe: Callable[[], dict[str, Any]] | None = None,
+        probe: Callable[..., dict[str, Any]] | None = None,
         reference: Callable[[], dict[str, Any]] | None = None,
+        probe_targets: tuple[str, ...] = (),
     ) -> None:
         self.inventory = inventory
         self.lab_name = lab_name
@@ -356,6 +374,14 @@ class NetworkTools:
         self.policy = policy
         self.probe = probe
         self.reference = reference
+        self.probe_targets = probe_targets or policy.flow_names
+        if not set(self.probe_targets) <= set(policy.flow_names) or len(
+            set(self.probe_targets)
+        ) != len(self.probe_targets):
+            raise ValueError("probe targets must be distinct public flow names")
+
+    def definitions(self) -> list[dict[str, Any]]:
+        return tool_definitions(self.policy, probe_targets=self.probe_targets)
 
     def call(self, name: str, arguments: dict[str, Any]) -> Any:
         if not isinstance(arguments, dict):
@@ -363,12 +389,18 @@ class NetworkTools:
         if name == "network_inventory" and not arguments:
             return {
                 "context": self.inventory,
-                "commands": tool_definitions(self.policy)[1]["description"],
+                "commands": self.definitions()[1]["description"],
             }
         if name == "healthy_reference" and not arguments:
             if self.reference is None:
                 raise ValueError("normal workload reference is unavailable")
             return self.reference()
+        if name == "throughput_probe" and self.probe_targets:
+            if set(arguments) != {"flow"} or arguments["flow"] not in self.probe_targets:
+                raise ValueError("flow is not an available probe target")
+            if self.probe is None:
+                raise ValueError("named throughput probe is unavailable")
+            return self.probe(arguments["flow"])
         if name == "throughput_probe" and not arguments:
             if self.probe is not None:
                 return self.probe()

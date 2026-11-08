@@ -33,6 +33,19 @@ def main() -> int:
         help="validate and print a reproducible case/agent/repetition plan without executing",
     )
     plan.add_argument("config", type=Path)
+    probe_plan = commands.add_parser(
+        "plan-probe-experiment", help="check the matched fixed-probe and choice-probe plan"
+    )
+    probe_plan.add_argument("config", type=Path)
+    probe_run = commands.add_parser(
+        "run-probe-experiment", help="run the paired flow-probe baseline without a model"
+    )
+    probe_run.add_argument("config", type=Path)
+    probe_run.add_argument("--output", type=Path, required=True)
+    probe_run.add_argument("--case-id", action="append", help="include this case; can repeat")
+    probe_run.add_argument(
+        "--repetition", type=int, help="run one repetition of each selected case"
+    )
     batch = commands.add_parser(
         "run-experiment", help="run a frozen serial case/agent/repetition matrix"
     )
@@ -126,6 +139,31 @@ def main() -> int:
         parser.error(
             "semantic evaluation needs --judge-model; use --evaluation classification for label metrics only"
         )
+    if args.command in ("plan-probe-experiment", "run-probe-experiment"):
+        from graynet.execution.probe_experiment import plan_probe_experiment, run_probe_experiment
+
+        try:
+            probe_report = plan_probe_experiment(args.config)
+            if args.command == "run-probe-experiment":
+                probe_report = run_probe_experiment(
+                    probe_report,
+                    args.output,
+                    case_ids=set(args.case_id) if args.case_id else None,
+                    repetition=args.repetition,
+                    progress=lambda text: print(text, flush=True),
+                )
+        except (ValueError, OSError, RuntimeError, KeyboardInterrupt) as exc:
+            parser.exit(
+                130 if isinstance(exc, KeyboardInterrupt) else 1,
+                f"probe experiment failed: {exc}\n",
+            )
+        print(json.dumps(probe_report, indent=2))
+        return (
+            0
+            if args.command == "plan-probe-experiment"
+            or probe_report["complete_pairs"] == len(probe_report["pairs"])
+            else 1
+        )
     if args.command in ("plan-experiment", "run-experiment", "resume-experiment"):
         from graynet.execution.experiments import (
             load_experiment,
@@ -218,16 +256,18 @@ def main() -> int:
         case = load_case(args.directory)
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
+    if args.command == "run-case" and case.partial_path is not None:
+        parser.error("partial path cases use run-probe-experiment for the flow answer contract")
     if getattr(args, "fault_seed", None) is not None:
         if case.fault["kind"] != "link_loss" or not 0 <= args.fault_seed < 2**32:
             parser.exit(1, "--fault-seed requires link_loss and an unsigned 32-bit seed\n")
         case = replace(case, fault={**case.fault, "seed": args.fault_seed})
     if args.command in ("check-case", "audit-case"):
         if case.network:
-            from graynet.environments.containerlab import ContainerlabBackend
+            from graynet.environments.containerlab import create_backend
 
             try:
-                backend = ContainerlabBackend(case)
+                backend = create_backend(case)
             except (ValueError, OSError) as exc:
                 parser.exit(1, f"invalid network profile: {exc}\n")
         elif args.command == "audit-case":
@@ -238,7 +278,7 @@ def main() -> int:
         print(f"case definition valid: {case.case_id}")
         return 0
 
-    from graynet.environments.containerlab import ContainerlabBackend
+    from graynet.environments.containerlab import create_backend
     from graynet.execution.runner import run_case, validate_case
 
     requested = {
@@ -269,7 +309,7 @@ def main() -> int:
     driver = None
     backend = None
     try:
-        backend = ContainerlabBackend(case)
+        backend = create_backend(case)
         if args.command == "run-case":
             from graynet.evaluation.integrity import runtime_environment_fingerprint
             from graynet.tools.network import NetworkTools

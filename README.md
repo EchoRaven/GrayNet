@@ -28,7 +28,7 @@ Generated runs are not source code and are ignored by Git.
 
 ## Cases and shared environment
 
-The seven cases use one two-path network and the same operational context:
+The original seven cases use one two-path network and the same operational context:
 
 | Case | Injected mechanism | Independent checks |
 | --- | --- | --- |
@@ -44,7 +44,11 @@ Each case requires a stable healthy baseline, intact routing, basic reachability
 and recovery. The shared topology and router configurations are in
 `environments/two_path/`.
 
-All cases use the operator's report in `environments/two_path/incident.md`.
+The [partial path cases](docs/partial-path.md) use a separate network with
+two active service flows. See the guide for case checks and the paired
+comparison of fixed and selectable throughput probes.
+
+The original cases use the operator's report in `environments/two_path/incident.md`.
 The driver supplies general investigation instructions.
 To use a different report, specify an `incident:` path in the case manifest.
 
