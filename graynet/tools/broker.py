@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from graynet.tools.network import NetworkTools, tool_definitions
+from graynet.tools.network import NetworkTools
 
 
 class ToolBroker:
@@ -51,7 +51,7 @@ class ToolBroker:
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": tool_definitions(self.tools.policy)}
+            result = {"tools": self.tools.definitions()}
         elif method == "tools/call":
             started = time.monotonic()
             entry = {

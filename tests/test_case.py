@@ -57,16 +57,17 @@ def standalone_case(directory: Path, extra: str = "") -> Path:
     return directory
 
 
-def test_portfolio_uses_one_shared_incident_report():
+@pytest.mark.parametrize("profile", ["two_path", "partial_path"])
+def test_each_portfolio_uses_shared_public_inputs(profile):
     root = Path(__file__).parents[1]
-    expected = root / "environments/two_path/incident.md"
+    environment = root / "environments" / profile
+    expected = environment / "incident.md"
     cases = [load_case(path) for path in sorted((root / "cases").iterdir()) if path.is_dir()]
+    cases = [case for case in cases if case.network == profile]
     assert len(cases) == 7
     assert {case.incident_path for case in cases} == {expected.resolve()}
     assert {case.incident for case in cases} == {expected.read_text().strip()}
-    assert {case.environment_path for case in cases} == {
-        root / "environments/two_path/environment.md"
-    }
+    assert {case.environment_path for case in cases} == {environment / "environment.md"}
     assert len({case.environment for case in cases}) == 1
     assert all(case.ground_truth.diagnosis for case in cases)
 

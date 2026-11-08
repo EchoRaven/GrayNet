@@ -76,6 +76,7 @@ def normalize_trajectory(
     turns_started = turns_completed = 0
     driver = metadata.get("driver") or "unknown"
     model = metadata.get("model")
+    scripted = metadata.get("uses_model") is False
 
     def append(source: str, message: str, *, extra: dict[str, Any], **fields: Any) -> Step:
         step = Step(
@@ -298,7 +299,7 @@ def normalize_trajectory(
                 "ordering": "broker order; position relative to provider messages unknown",
             },
             model_name=model,
-            llm_call_count=0 if driver == "smoke" else None,
+            llm_call_count=0 if scripted or driver == "smoke" else None,
             tool_calls=[
                 ToolCall(
                     tool_call_id=f"broker:{index + 1}",
@@ -324,9 +325,8 @@ def normalize_trajectory(
             usage[name] = value if _known_count(value) else None
     completeness = (
         "complete"
-        if turns_started > 0
-        and turns_started == turns_completed
-        and metadata.get("status") == "completed"
+        if metadata.get("status") == "completed"
+        and (scripted or turns_started > 0 and turns_started == turns_completed)
         else "partial_or_unknown"
     )
     metrics = FinalMetrics(
@@ -365,7 +365,11 @@ def normalize_trajectory(
         ),
         steps=steps,
         final_metrics=metrics,
-        notes="Converted from recorded exec events and broker observations. Per-inference boundaries and hidden reasoning are unavailable; llm_call_count is unknown for Codex steps. Broker-only results do not confirm delivery to the agent.",
+        notes=(
+            "Recorded from scripted calls to the network tool broker. No model was called."
+            if scripted
+            else "Converted from recorded exec events and broker observations. Per-inference boundaries and hidden reasoning are unavailable; llm_call_count is unknown for Codex steps. Broker-only results do not confirm delivery to the agent."
+        ),
         extra={
             "graynet": {
                 "status": metadata.get("status", "unknown"),

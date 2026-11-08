@@ -3,7 +3,13 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from graynet.agents.base import Agent, Diagnosis, validate_submission
+from graynet.agents.base import (
+    Agent,
+    Diagnosis,
+    FlowDiagnosis,
+    validate_flow_submission,
+    validate_submission,
+)
 from graynet.environments.base import NetworkBackend
 from graynet.evaluation.classification import ClassificationScore, score_classification
 from graynet.evaluation.integrity import audit_evidence, audit_observations
@@ -27,7 +33,7 @@ class CaseRun:
     error: str | None
     cleanup_errors: tuple[str, ...]
     agent_status: Literal["not_run", "completed", "error"]
-    agent_answer: Diagnosis | None
+    agent_answer: Diagnosis | FlowDiagnosis | None
     agent_error: str | None
     classification: ClassificationScore | None
     evaluation: EvaluationResult | None = None
@@ -53,7 +59,7 @@ def run_case(
     error: str | None = None
     cleanup_errors: list[str] = []
     agent_status: Literal["not_run", "completed", "error"] = "not_run"
-    agent_answer: Diagnosis | None = None
+    agent_answer: Diagnosis | FlowDiagnosis | None = None
     agent_error: str | None = None
     deployment_attempted = False
     injection_attempted = False
@@ -65,6 +71,8 @@ def run_case(
             case.validation, baseline, incident, recovery
         ),
     )
+    if case.partial_path is not None and evaluator is not None:
+        raise ValueError("partial path cases need the flow diagnosis evaluator")
 
     try:
         deployment_attempted = True
@@ -81,7 +89,10 @@ def run_case(
                 start_window(case)
             try:
                 agent_answer = agent.diagnose(case.incident)
-                validate_submission(agent_answer)
+                if case.partial_path is None:
+                    validate_submission(agent_answer)
+                else:
+                    validate_flow_submission(agent_answer)
                 if not audit_evidence(agent_answer, getattr(agent, "trace", []))["passed"]:
                     raise ValueError(
                         "agent cites missing, duplicate, or non-network observation IDs"
@@ -134,12 +145,14 @@ def run_case(
     else:
         status = "invalid"
     classification = None
-    evaluation = (
-        classification_evaluation()
-        if evaluator is None
-        else EvaluationResult("semantic", "not_run", evaluator.identity, evaluator.identity_sha256)
-    )
-    if status == "valid" and agent_status == "completed" and agent_answer is not None:
+    evaluation = None
+    if evaluator is not None:
+        evaluation = EvaluationResult(
+            "semantic", "not_run", evaluator.identity, evaluator.identity_sha256
+        )
+    elif case.partial_path is None:
+        evaluation = classification_evaluation()
+    if status == "valid" and agent_status == "completed" and isinstance(agent_answer, Diagnosis):
         try:
             classification = score_classification(True, case.ground_truth, agent_answer)
         except ValueError as exc:

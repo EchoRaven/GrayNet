@@ -103,13 +103,13 @@ class ContainerlabBackend:
         self.LAB_NAME = self.network.lab_name
         self.NODES = self.network.nodes
         self.USER_SERVER_IP = self.network.policy.server_ip
-        self.LOAD_SERVER_IP = self.network.background["server_ip"]
+        self.LOAD_SERVER_IP = self.network.background.get("server_ip")
         self.client = case.workload["client"]
         self.server = case.workload["server"]
-        self.load_client = self.network.background["client"]
-        self.load_server = self.network.background["server"]
-        self.queue_node = self.network.queue["node"]
-        self.queue_interface = self.network.queue["interface"]
+        self.load_client = self.network.background.get("client")
+        self.load_server = self.network.background.get("server")
+        self.queue_node = self.network.queue.get("node")
+        self.queue_interface = self.network.queue.get("interface")
         self.owned = False
         self.evidence: dict[str, Any] = {
             "phases": {},
@@ -255,7 +255,7 @@ class ContainerlabBackend:
             }
 
     def _read_workload_log(self, node: str) -> str:
-        if node not in (self.server, self.load_server):
+        if node not in self._service_servers():
             raise ValueError("not an owned workload server")
         pid = run_process(
             ["docker", "inspect", "--format", "{{.State.Pid}}", self._container(node)], timeout=5
@@ -269,28 +269,38 @@ class ContainerlabBackend:
             stream.seek(max(0, stream.tell() - 64000))
             return stream.read(64000).decode("utf-8", errors="replace")
 
-    def _wait_for_workload_ready(self, *, timeout_seconds: float = 10.0) -> dict[str, Any]:
+    def _wait_for_workload_ready(
+        self,
+        *,
+        server: str | None = None,
+        expected: int | None = None,
+        timeout_seconds: float = 10.0,
+    ) -> dict[str, Any]:
         # iperf closes/reopens its listener between tests. A completed client
         # does not establish that server cleanup has finished, especially
         # under CPU contention. Poll readiness, not a retry of the workload.
+        server = server or self.server
+        expected = self._next_workload_test if expected is None else expected
         started = time.monotonic()
         record = {
-            "expected_test": self._next_workload_test,
+            "expected_test": expected,
             "observed_test": None,
             "wait_seconds": 0.0,
         }
+        if self.network.flows:
+            record["server"] = server
         self.evidence.setdefault("workload_readiness", []).append(record)
         while True:
             try:
-                raw = self._read_workload_log(self.server)
+                raw = self._read_workload_log(server)
             except FileNotFoundError:
                 raw = ""
             generations = re.findall(r"Server listening on 5201 \(test #([1-9][0-9]*)\)", raw)
             observed = int(generations[-1]) if generations else None
             record.update(observed_test=observed, wait_seconds=time.monotonic() - started)
-            if observed == self._next_workload_test:
+            if observed == expected:
                 return record
-            if observed is not None and observed > self._next_workload_test:
+            if observed is not None and observed > expected:
                 raise CommandError(
                     "unexpected workload test: another client or server state change"
                 )
@@ -317,18 +327,19 @@ class ContainerlabBackend:
             )
             for name, route in self.network.routes.items()
         }
-        ping = self._docker(
-            self.client, "ping", "-c", "3", "-W", "1", self.USER_SERVER_IP, timeout=8
-        )
+        return {"bgp": peers, "routes": routes, **self._ping(self.client, self.USER_SERVER_IP)}
+
+    def _ping(self, client: str, server_ip: str) -> dict[str, Any]:
+        ping = self._docker(client, "ping", "-c", "3", "-W", "1", server_ip, timeout=8)
         rtt = re.search(r"= [0-9.]+/([0-9.]+)/", ping)
         return {
-            "bgp": peers,
-            "routes": routes,
             "ping": ping.strip(),
             "rtt_avg_ms": float(rtt.group(1)) if rtt else None,
         }
 
     def _load_running(self) -> bool:
+        if self.load_client is None:
+            return False
         result = run_process(
             ["docker", "exec", self._container(self.load_client), "pgrep", "-x", "iperf3"],
             check=False,
@@ -440,24 +451,16 @@ class ContainerlabBackend:
         self._disable_offloads()
         self._configure_endpoint_resources()
         self._wait_for_routing()
-        self._docker(
-            self.server,
-            "iperf3",
-            "-s",
-            "-D",
-            "--logfile",
-            "/tmp/graynet-workload.log",
-            "--forceflush",
-        )
-        self._docker(
-            self.load_server,
-            "iperf3",
-            "-s",
-            "-D",
-            "--logfile",
-            "/tmp/graynet-workload.log",
-            "--forceflush",
-        )
+        for server in self._service_servers():
+            self._docker(
+                server,
+                "iperf3",
+                "-s",
+                "-D",
+                "--logfile",
+                "/tmp/graynet-workload.log",
+                "--forceflush",
+            )
         time.sleep(1)
         self.evidence["post_deploy"] = self._checks()
 
@@ -473,7 +476,14 @@ class ContainerlabBackend:
                 time.sleep(1)
         raise CommandError(f"BGP did not converge: {last_error}")
 
+    def _service_servers(self) -> tuple[str, ...]:
+        return (self.server, self.load_server)
+
     def _configure_endpoint_resources(self) -> None:
+        if resources := self._configure_endpoint(self.server):
+            self.evidence["endpoint_resources"] = resources
+
+    def _configure_endpoint(self, server: str) -> dict[str, Any] | None:
         command = ["docker", "update"]
         if self.cpu_limit is not None:
             command += ["--cpus", str(self.cpu_limit)]
@@ -483,9 +493,9 @@ class ContainerlabBackend:
             command += ["--cpuset-cpus", str(cpu)]
         if len(command) == 2:
             return
-        run_process([*command, self._container(self.server)], timeout=15)
+        run_process([*command, self._container(server)], timeout=15)
         pid = run_process(
-            ["docker", "inspect", "--format", "{{.State.Pid}}", self._container(self.server)],
+            ["docker", "inspect", "--format", "{{.State.Pid}}", self._container(server)],
             timeout=5,
         ).stdout.strip()
         if not pid.isdigit() or int(pid) <= 0:
@@ -503,8 +513,8 @@ class ContainerlabBackend:
             or abs(int(fields[0]) / int(fields[1]) - self.cpu_limit) > 1e-6
         ):
             raise CommandError("endpoint CPU quota was not applied")
-        self.evidence["endpoint_resources"] = {
-            "endpoint": self.server,
+        return {
+            "endpoint": server,
             "cpu_max": quota,
             "cpuset_cpus": cpuset,
             "affinity_policy": self.network.endpoint_cpu_affinity,
@@ -793,7 +803,7 @@ class ContainerlabBackend:
 
     def _collect_workload_logs(self) -> None:
         logs = {}
-        for node in (self.server, self.load_server):
+        for node in self._service_servers():
             try:
                 result = run_process(
                     ["docker", "exec", self._container(node), "cat", "/tmp/graynet-workload.log"],
@@ -808,3 +818,12 @@ class ContainerlabBackend:
             except Exception as exc:
                 logs[node] = {"error": f"{type(exc).__name__}: {exc}"}
         self.evidence["workload_server_logs"] = logs
+
+
+def create_backend(case: CaseDefinition) -> ContainerlabBackend:
+    """Select the workload implementation for the case's network profile."""
+    if case.partial_path is not None:
+        from graynet.environments.partial_path import PartialPathBackend
+
+        return PartialPathBackend(case)
+    return ContainerlabBackend(case)

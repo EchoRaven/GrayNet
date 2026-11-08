@@ -16,7 +16,7 @@ import yaml
 
 from graynet.agents.registry import available_drivers
 from graynet.artifacts.records import load_results, write_json
-from graynet.environments.containerlab import ContainerlabBackend
+from graynet.environments.containerlab import create_backend
 from graynet.evaluation.reporting import summarize
 from graynet.paths import REPOSITORY_ROOT
 from graynet.scenarios.definitions import load_case
@@ -50,7 +50,7 @@ def runtime_fingerprint() -> str:
 def case_fingerprint(directory: Path) -> str:
     """Hash a scenario manifest and its bound environment inputs."""
     case = load_case(directory)
-    backend = ContainerlabBackend(case)
+    backend = create_backend(case)
     value = {
         "manifest": (directory / "scenario.yaml").read_text(),
         "environment": backend.environment_sha256,
@@ -188,13 +188,16 @@ def load_experiment(path: Path) -> ExperimentSpec:
     cases = tuple((path.parent / item).resolve() for item in raw["cases"])
     if len(set(cases)) != len(cases):
         raise ValueError("duplicate experiment cases")
-    ids = [load_case(directory).case_id for directory in cases]
+    definitions = [load_case(directory) for directory in cases]
+    if any(case.partial_path is not None for case in definitions):
+        raise ValueError("partial path cases use plan-probe-experiment")
+    ids = [case.case_id for case in definitions]
     if len(set(ids)) != len(ids):
         raise ValueError("experiment cases must have unique IDs")
     if (
         evaluation is not None
         and evaluation["mode"] == "semantic"
-        and any(not load_case(case).ground_truth.diagnosis for case in cases)
+        and any(not case.ground_truth.diagnosis for case in definitions)
     ):
         raise ValueError("semantic experiments require a reference diagnosis for each case")
     agents = raw["agents"]

@@ -12,6 +12,13 @@ if TYPE_CHECKING:
     from graynet.environments.containerlab import ContainerlabBackend
 
 
+def loss_parameters(raw: str) -> tuple[float, int | None]:
+    """Read effective loss and seed from a private netem queue snapshot."""
+    loss = re.search(r"\bloss\s+(?:random\s+)?([\d.]+)%", raw)
+    seed = re.search(r"\bseed (\d+)\b", raw)
+    return float(loss[1]) if loss else 0.0, int(seed[1]) if seed else None
+
+
 def positive(value: Any, name: str, maximum: float) -> float:
     if (
         isinstance(value, bool)
@@ -98,10 +105,27 @@ class FaultController:
             if self.backend._load_running() != expected:
                 raise RuntimeError(f"unexpected cross traffic state during {phase}")
         elif self.kind in ("link_loss", "link_delay"):
+            partial = self.backend.case.partial_path is not None
             raw = self.backend._docker(
-                self.node, "tc", "-s", "qdisc", "show", "dev", self.interface
+                self.node,
+                "tc",
+                *(("-d",) if partial else ()),
+                "-s",
+                "qdisc",
+                "show",
+                "dev",
+                self.interface,
             )
-            if ("qdisc netem" in raw) != expected:
+            if partial:
+                loss, seed = loss_parameters(raw)
+                matched = "qdisc netem" in raw and (
+                    math.isclose(loss, self.value, abs_tol=0.0001) and seed == self.seed
+                    if expected
+                    else loss == 0
+                )
+            else:
+                matched = ("qdisc netem" in raw) == expected
+            if not matched:
                 raise RuntimeError(f"link impairment state changed during {phase}")
         elif self.kind == "endpoint_overload":
             result = run_process(
@@ -138,7 +162,8 @@ class FaultController:
             self.backend._docker(self.node, "sh", "-c", script, detached=True)
         else:
             existing = self.backend._docker(self.node, "tc", "qdisc", "show", "dev", self.interface)
-            if existing.strip() and "qdisc noqueue" not in existing:
+            uses_neutral_queue = self.backend.case.partial_path is not None
+            if not uses_neutral_queue and existing.strip() and "qdisc noqueue" not in existing:
                 self.started = False
                 raise RuntimeError("refusing to replace an existing operational queue")
             option = (
@@ -150,7 +175,7 @@ class FaultController:
                 self.node,
                 "tc",
                 "qdisc",
-                "add",
+                "change" if uses_neutral_queue else "add",
                 "dev",
                 self.interface,
                 "root",
@@ -197,6 +222,24 @@ class FaultController:
             )
             if result.returncode not in (0, 1):
                 raise RuntimeError("could not stop endpoint competing work")
+        elif self.backend.case.partial_path is not None:
+            self.backend._docker(
+                self.node,
+                "tc",
+                "qdisc",
+                "change",
+                "dev",
+                self.interface,
+                "root",
+                "netem",
+                "limit",
+                "10000",
+                "loss",
+                "random",
+                "0%",
+                "seed",
+                "0",
+            )
         else:
             self.backend._docker(self.node, "tc", "qdisc", "del", "dev", self.interface, "root")
         self.active = self.started = False
