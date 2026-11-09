@@ -1,0 +1,36 @@
+schema_version: 1
+id: tcp-close-combined
+title: New connections to the API
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_close/incident.md
+environment: ../../environments/multisite_tcp_close/environment.md
+workload:
+  kind: tcp_close_fabric
+  client: iad-client2
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 0
+fault:
+  kind: blocked_tcp_recovery
+ground_truth:
+  anomaly: true
+  component: iad-client1
+  component_aliases:
+  - ord-l1
+  - ord-api
+  mechanism: packet_loss
+  diagnosis: The service leaf ord-l1 drops the FIN for earlier connections. Ord-api
+    therefore keeps sockets in FIN-WAIT-2. When iad-client2 uses the same source address
+    and port to connect to ord-api, the replica sends a challenge ACK for the earlier
+    socket. The gateway iad-client1 drops that ACK on the return path, so the new
+    worker cannot reset the old socket. New ports and another replica work. Allowing
+    the ACK lets the same connections work.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

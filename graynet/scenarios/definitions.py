@@ -10,7 +10,14 @@ import yaml
 from graynet.paths import REPOSITORY_ROOT
 
 FABRIC_WORKLOADS = frozenset(
-    {"http_fabric", "dns_fabric", "dns_cache_fabric", "dnssec_cache_fabric", "replica_fabric"}
+    {
+        "http_fabric",
+        "dns_fabric",
+        "dns_cache_fabric",
+        "dnssec_cache_fabric",
+        "replica_fabric",
+        "tcp_close_fabric",
+    }
 )
 
 
