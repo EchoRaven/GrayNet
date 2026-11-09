@@ -5,6 +5,7 @@ import pytest
 from graynet.agents.base import FabricDiagnosis
 from graynet.environments.containerlab import create_backend
 from graynet.environments.fabric_capture import attach_paths
+from graynet.environments.fabric_congestion import probe_egresses
 from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis
 from graynet.evaluation.reporting import summarize
 from graynet.scenarios.definitions import load_case
@@ -29,6 +30,13 @@ def test_fabric_capture_matches_exact_connection_and_direction():
         ("spine2", "forward", "In"),
         ("spine2", "return", "Out"),
     ]
+
+
+def test_udp_calibration_uses_observed_egress_and_exact_tuple():
+    sent = "123.1 eth2 Out IP 10.70.4.18.16001 > 10.70.2.2.5201: UDP, length 1200"
+    incoming = sent.replace("eth2 Out", "eth4 In").replace("16001", "16002")
+    unrelated = sent.replace("10.70.2.2", "10.70.1.2").replace("16001", "16003")
+    assert probe_egresses([sent, incoming, unrelated], "10.70.4.18", "10.70.2.2") == {16001: "eth2"}
 
 
 @pytest.mark.parametrize(

@@ -1,20 +1,46 @@
 """Cross traffic and egress queue measurements for the shared uplink case."""
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from graynet.environments.fabric_capture import capture_packets
 from graynet.runtime.commands import CommandError
 
 if TYPE_CHECKING:
     from graynet.environments.fabric import FabricBackend
 
 UDP_PORT = 5201
+PROBE_PORTS = range(16000, 16032)
 LINK_RATE = "45mbit"
 LOAD_RATE = "54M"
 QUEUE_LIMIT = "160kb"
 LOAD_SECONDS = 90
+PROBE_SENDER = """
+import socket
+import sys
+
+source, destination, target_port, first, stop = sys.argv[1:]
+for port in range(int(first), int(stop)):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind((source, port))
+        probe.sendto(bytes(1200), (destination, int(target_port)))
+"""
+
+
+def probe_egresses(lines: list[str], source: str, destination: str) -> dict[int, str]:
+    """Map probe source ports to egress interfaces observed in the capture."""
+    pattern = re.compile(
+        rf"^\d+\.\d+\s+(eth\d+)\s+Out\s+IP\s+"
+        rf"{re.escape(source)}\.(\d+) > {re.escape(destination)}\.{UDP_PORT}: UDP"
+    )
+    return {
+        int(match[2]): match[1]
+        for line in lines
+        if (match := pattern.match(line)) and int(match[2]) in PROBE_PORTS
+    }
 
 
 @dataclass(frozen=True)
@@ -50,41 +76,42 @@ class Congestion:
             raise ValueError("cross traffic must travel from a service rack over a spine uplink")
         return target
 
-    def start(self, backend: "FabricBackend") -> dict:
+    def start(self, backend: "FabricBackend") -> None:
         """Start an independent UDP stream verified to select the target egress."""
         source = backend.hosts[self.sender]
         destination = backend.hosts[self.receiver]
-        ingress = next(
-            item.split(":")[1]
-            for link in backend.links
-            if f"{self.sender}:eth1" in link
-            for item in link
-            if item.startswith(f"{self.node}:")
+        expression = (
+            f"ip and udp and src host {source.address} and dst host {destination.address} "
+            f"and dst port {UDP_PORT}"
         )
-        for port in range(16000, 16032):
-            raw = backend._ns(
-                self.node,
-                "ip",
-                "-j",
-                "route",
-                "get",
-                destination.address,
-                "from",
+        with capture_packets({self.node: backend.namespaces[self.node]}, expression) as probes:
+            backend._docker(
+                self.sender,
+                "python3",
+                "-c",
+                PROBE_SENDER,
                 source.address,
-                "iif",
-                ingress,
-                "ipproto",
-                "udp",
-                "sport",
-                str(port),
-                "dport",
+                destination.address,
                 str(UDP_PORT),
+                str(PROBE_PORTS.start),
+                str(PROBE_PORTS.stop),
             )
-            route = json.loads(raw)[0]
-            if route.get("dev") == self.interface:
-                break
-        else:
+        egresses = probe_egresses(probes[self.node], source.address, destination.address)
+        evidence = backend.evidence["cross_traffic"] = {
+            "probe_egresses": egresses,
+            "sender": self.sender,
+            "receiver": self.receiver,
+            "destination_port": UDP_PORT,
+            "offered_rate": LOAD_RATE,
+            "link_rate": LINK_RATE,
+        }
+        port = next(
+            (port for port, interface in sorted(egresses.items()) if interface == self.interface),
+            None,
+        )
+        if port is None:
             raise CommandError("no cross traffic flow selected the target uplink")
+        evidence["source_port"] = port
 
         backend._docker(
             self.receiver,
@@ -168,16 +195,7 @@ class Congestion:
         ).splitlines()
         if len(packets) != 8:
             raise CommandError("cross traffic was not observed leaving the target uplink")
-        return {
-            "route": route,
-            "sender": self.sender,
-            "receiver": self.receiver,
-            "source_port": port,
-            "destination_port": UDP_PORT,
-            "offered_rate": LOAD_RATE,
-            "link_rate": LINK_RATE,
-            "packets_observed_on_egress": packets,
-        }
+        evidence["packets_observed_on_egress"] = packets
 
     def running(self, backend: "FabricBackend") -> bool:
         """Check whether the owned cross traffic process still runs."""

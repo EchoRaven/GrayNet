@@ -11,7 +11,7 @@ from typing import Any
 
 from graynet.environments.base import Phase
 from graynet.environments.containerlab import ContainerlabBackend
-from graynet.environments.fabric_capture import attach_paths, capture_connections
+from graynet.environments.fabric_capture import HTTP_HANDSHAKES, attach_paths, capture_packets
 from graynet.environments.fabric_congestion import Congestion, queue_counters
 from graynet.evaluation.validation import ValidationReport
 from graynet.runtime.commands import CommandError, run_process
@@ -221,7 +221,7 @@ class FabricBackend(ContainerlabBackend):
     def _window(self) -> dict:
         batches = {node: self._batch(node) for node in self.clients}
         queues_before = self._queues()
-        with capture_connections(self.namespaces) as captures:
+        with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures:
             with ThreadPoolExecutor(max_workers=len(batches)) as pool:
                 futures = [
                     pool.submit(self._request, node, batch) for node, batch in batches.items()
@@ -292,7 +292,7 @@ class FabricBackend(ContainerlabBackend):
             self.active = True
             self._set_delay(case.fault["delay_ms"])
         elif self.congestion is not None:
-            self.evidence["cross_traffic"] = self.congestion.start(self)
+            self.congestion.start(self)
 
     def _set_delay(self, delay_ms: int) -> None:
         self._docker(

@@ -14,11 +14,12 @@ SYN = re.compile(
     r"^(\d+\.\d+)\s+(eth\d+)\s+(In|Out)\s+IP\s+"
     r"([\d.]+)\.(\d+) > ([\d.]+)\.(\d+): Flags \[([S.]+)\]"
 )
+HTTP_HANDSHAKES = "ip and tcp and (port 8080 or port 8081) and tcp[13] & 2 != 0"
 
 
 @contextmanager
-def capture_connections(namespaces: dict[str, str]):
-    """Collect SYN and SYN-ACK headers during one finite workload window."""
+def capture_packets(namespaces: dict[str, str], expression: str):
+    """Collect headers matching a private filter during a finite window."""
     records: dict[str, list[str]] = {}
     with ExitStack() as stack:
         for node, pid in namespaces.items():
@@ -40,7 +41,7 @@ def capture_connections(namespaces: dict[str, str]):
                         "-l",
                         "-s",
                         "96",
-                        "ip and tcp and (port 8080 or port 8081) and tcp[13] & 2 != 0",
+                        expression,
                     ],
                     stdout=output,
                     stderr=subprocess.PIPE,
