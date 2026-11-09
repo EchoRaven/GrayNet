@@ -1,0 +1,30 @@
+schema_version: 1
+id: check-queue-holdout-control
+title: Shared worker investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_health_queue/incident.md
+environment: ../../environments/multisite_health_queue/environment.md
+workload:
+  kind: http_fabric
+  profile: health_queue
+  client: iad-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 1
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: Catalog requests meet the requirement, checks remain fresh, and all replicas
+    receive traffic.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  direction: null
+  threshold: 0.25
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

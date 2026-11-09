@@ -1,0 +1,33 @@
+schema_version: 1
+id: check-queue-repeat-backlog
+title: Shared worker investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_health_queue/incident.md
+environment: ../../environments/multisite_health_queue/environment.md
+workload:
+  kind: http_fabric
+  profile: health_queue
+  client: sjc-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 4
+fault:
+  kind: delayed_health_checks
+ground_truth:
+  anomaly: true
+  component: sjc-client1
+  mechanism: multiple
+  diagnosis: A forwarding gap at the supervisor site blocks background discovery checks.
+    Slow checks occupy the shared workers, fill the queue, and delay or drop checks
+    of reachable catalog replicas. Their successful-check records become stale, so
+    the supervisor excludes them. The static fallback queues the unchanged workload,
+    delaying clients at every site.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.25
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

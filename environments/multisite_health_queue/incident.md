@@ -1,0 +1,1 @@
+Some users have reported slow catalog requests. Check whether the service is meeting its latency requirement. If it is degraded, identify the affected traffic, locate the problem, and explain its cause using the available observations.

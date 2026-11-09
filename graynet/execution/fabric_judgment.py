@@ -19,6 +19,7 @@ from graynet.environments.fabric_dnssec_cache import FAULTS as DNSSEC_CACHE_FAUL
 from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_health import PROFILE as HEALTH_PROFILE
+from graynet.environments.fabric_health_queue import PROFILE as HEALTH_QUEUE_PROFILE
 from graynet.environments.fabric_http_body import WORKLOAD as HTTP_BODY_WORKLOAD
 from graynet.environments.fabric_multisite import (
     APPLICATION_FAULT,
@@ -59,6 +60,8 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"].get("profile") == HEALTH_QUEUE_PROFILE:
+        return {**truth, "service_violation": impact, "health_queue": True}
     if scenario["workload"].get("profile") == HEALTH_PROFILE:
         return {**truth, "service_violation": impact, "health_feedback": True}
     if scenario["workload"]["kind"] == HTTP_BODY_WORKLOAD:

@@ -3,6 +3,7 @@
 import concurrent.futures
 import http.client
 import json
+import queue
 import socket
 import sys
 import threading
@@ -146,12 +147,123 @@ def supervise(config: dict) -> None:
         time.sleep(0.15)
 
 
+def supervise_queued(config: dict) -> None:
+    """Measure actual check work queued behind slow network requests."""
+    pending = queue.Queue(maxsize=config["queue_limit"])
+    Path("/tmp/probe-admission.jsonl").touch()
+    lock = threading.Lock()
+    output_lock = threading.Lock()
+    started = time.time()
+    state = {
+        "last_ok": {node: started for node in config["managed"]},
+        "excluded": {node: False for node in config["managed"]},
+        "scheduled": 0,
+        "dropped": 0,
+        "completed": 0,
+        "active": 0,
+    }
+
+    def log(name: str, row: dict) -> None:
+        with output_lock:
+            with Path(f"/tmp/{name}.jsonl").open("a") as stream:
+                stream.write(json.dumps(row) + "\n")
+
+    def worker(index: int) -> None:
+        while True:
+            task = pending.get()
+            begun = time.time()
+            with lock:
+                state["active"] += 1
+            result = request(
+                task["address"], task.get("port", config["port"]), "/health", config["timeout"]
+            )
+            ended = time.time()
+            with lock:
+                state["active"] -= 1
+                state["completed"] += 1
+                if result["status"] == 200 and task["node"] in state["last_ok"]:
+                    state["last_ok"][task["node"]] = ended
+            log(
+                "health-checks",
+                {
+                    **task,
+                    "begun": begun,
+                    "ended": ended,
+                    "time": ended,
+                    "result": result,
+                    "queue_ms": (begun - task["scheduled"]) * 1000,
+                    "worker": index,
+                },
+            )
+            pending.task_done()
+
+    def scheduler() -> None:
+        sequence = 0
+        while True:
+            for target in config["targets"]:
+                sequence += 1
+                task = {**target, "id": sequence, "scheduled": time.time()}
+                with lock:
+                    state["scheduled"] += 1
+                try:
+                    pending.put_nowait(task)
+                except queue.Full:
+                    with lock:
+                        state["dropped"] += 1
+                    log("probe-admission", {**task, "event": "queue_full"})
+            time.sleep(config["interval"])
+
+    for index in range(config["workers"]):
+        threading.Thread(target=worker, args=(index,), daemon=True).start()
+    threading.Thread(target=scheduler, daemon=True).start()
+    mode = Path("/tmp/check-mode")
+    while True:
+        enforce = mode.read_text().strip() == "enforce"
+        with lock:
+            snapshot = {
+                key: dict(value) if isinstance(value, dict) else value
+                for key, value in state.items()
+            }
+        now = time.time()
+        transitions = []
+        for node in config["managed"]:
+            desired = enforce and now - snapshot["last_ok"][node] > config["freshness"]
+            if desired == snapshot["excluded"][node]:
+                continue
+            action = "maint" if desired else "ready"
+            reply = command(
+                config["admin"], config["admin_port"], f"set server service/{node} state {action}"
+            )
+            if reply.strip():
+                raise RuntimeError(reply)
+            with lock:
+                state["excluded"][node] = desired
+            transitions.append(
+                {"node": node, "state": action, "last_ok": snapshot["last_ok"][node]}
+            )
+        snapshot.update(
+            {
+                "time": now,
+                "queue_length": pending.qsize(),
+                "transitions": transitions,
+                "enforce": enforce,
+            }
+        )
+        temporary = Path("/tmp/checker-state.tmp")
+        temporary.write_text(json.dumps(snapshot))
+        temporary.replace("/tmp/checker-state.json")
+        log("checker-history", snapshot)
+        time.sleep(0.05)
+
+
 if __name__ == "__main__":
     mode, *arguments = sys.argv[1:]
     if mode == "serve":
         serve(arguments[0], int(arguments[1]), int(arguments[2]), float(arguments[3]))
     elif mode == "wave":
         wave(arguments[0], int(arguments[1]), int(arguments[2]), float(arguments[3]))
+    elif mode == "supervise_queued":
+        supervise_queued(json.loads(arguments[0]))
     elif mode == "supervise":
         supervise(json.loads(arguments[0]))
     elif mode == "command":

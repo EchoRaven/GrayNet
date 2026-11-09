@@ -871,9 +871,15 @@ def create_backend(case: CaseDefinition) -> ContainerlabBackend:
         from graynet.environments.fabric import FabricBackend
         from graynet.environments.fabric_control import ControlPlaneBackend, is_control_case
         from graynet.environments.fabric_health import HealthFeedbackBackend, is_health_case
+        from graynet.environments.fabric_health_queue import (
+            HealthQueueBackend,
+            is_health_queue_case,
+        )
         from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
         from graynet.environments.fabric_programming import ProgrammingBackend, is_programming_case
 
+        if is_health_queue_case(case):
+            return HealthQueueBackend(case)
         if is_health_case(case):
             return HealthFeedbackBackend(case)
         if is_programming_case(case):

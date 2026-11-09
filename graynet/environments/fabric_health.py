@@ -38,17 +38,23 @@ def is_health_case(case: CaseDefinition) -> bool:
     return case.workload.get("profile") == PROFILE
 
 
-def request_missed(row: dict) -> bool:
+def request_missed(row: dict, deadline_ms: float = DEADLINE_MS) -> bool:
     """Apply the workload's latency and response requirement."""
-    return row["status"] != 200 or row["latency_ms"] > DEADLINE_MS
+    return row["status"] != 200 or row["latency_ms"] > deadline_ms
 
 
 class HealthFeedbackBackend(ProgrammingBackend):
     """Run a load balancer and independent checks across the shared fabric."""
 
+    deadline_ms = DEADLINE_MS
+    work_seconds = WORK_SECONDS
+    wave_lead_seconds = 1.0
+    supervisor_mode = "supervise"
+    capture_filter = f"ip and tcp port {SERVICE_PORT} and tcp[13] & 2 != 0"
+
     def __init__(self, case: CaseDefinition) -> None:
         super().__init__(case)
-        self.limit_ms = DEADLINE_MS
+        self.limit_ms = self.deadline_ms
         self.monitor = self.client_node
         self.proxy = f"{self.source_site}-client2"
         self.measured_clients = tuple(f"{site}-client1" for site in SITES)
@@ -98,7 +104,29 @@ class HealthFeedbackBackend(ProgrammingBackend):
 
     def _mode(self, *, enforce: bool) -> None:
         value = "enforce" if enforce else "observe"
-        self._docker(self.monitor, "sh", "-ec", 'echo "$1" > /tmp/check-mode', "mode", value)
+        self._docker(
+            self.monitor,
+            "sh",
+            "-ec",
+            'echo "$1" > /tmp/check-mode.tmp && mv /tmp/check-mode.tmp /tmp/check-mode',
+            "mode",
+            value,
+        )
+
+    def _start_services(self) -> None:
+        for node, workers in self.capacities.items():
+            self._call(node, "serve", node, SERVICE_PORT, workers, self.work_seconds, detached=True)
+
+    def _supervisor_configuration(self) -> dict:
+        return {
+            "admin": self.hosts[self.proxy].address,
+            "admin_port": ADMIN_PORT,
+            "port": SERVICE_PORT,
+            "checks": {
+                node: self.new_service.address if node == self.service else self.hosts[node].address
+                for node in self.capacities
+            },
+        }
 
     def _configuration(self) -> str:
         proxy = self.hosts[self.proxy].address
@@ -143,8 +171,7 @@ class HealthFeedbackBackend(ProgrammingBackend):
             self._ns(node, "ip", "route", "replace", "blackhole", "10.91.0.0/16")
         self._announce(endpoint, active=True)
         self._converge(endpoint, announced=True)
-        for node, workers in self.capacities.items():
-            self._call(node, "serve", node, SERVICE_PORT, workers, WORK_SECONDS, detached=True)
+        self._start_services()
         self.runtime_directory = Path(tempfile.mkdtemp(prefix="graynet-health-"))
         config = self.runtime_directory / "haproxy.cfg"
         config.write_text(self._configuration(), encoding="utf-8")
@@ -172,28 +199,12 @@ class HealthFeedbackBackend(ProgrammingBackend):
         )
         time.sleep(1)
         self._mode(enforce=True)
-        checks = {
-            node: endpoint.address if node == self.service else self.hosts[node].address
-            for node in self.capacities
-        }
-        self.evidence["health_configuration"] = {
-            "source": self.monitor,
-            "targets": checks,
-            "port": SERVICE_PORT,
-            "fail_threshold": 2,
-            "recovery_threshold": 2,
-        }
+        configuration = self._supervisor_configuration()
+        self.evidence["health_configuration"] = {"source": self.monitor, **configuration}
         self._call(
             self.monitor,
-            "supervise",
-            json.dumps(
-                {
-                    "admin": self.hosts[self.proxy].address,
-                    "admin_port": ADMIN_PORT,
-                    "port": SERVICE_PORT,
-                    "checks": checks,
-                }
-            ),
+            self.supervisor_mode,
+            json.dumps(configuration),
             detached=True,
         )
         time.sleep(2)
@@ -265,7 +276,7 @@ class HealthFeedbackBackend(ProgrammingBackend):
             return [row for rows in pool.map(probes, self.measured_clients) for row in rows]
 
     def _window(self) -> dict:
-        start = time.time() + 1
+        start = time.time() + self.wave_lead_seconds
         samples = []
         with ThreadPoolExecutor(max_workers=3) as pool:
             jobs = {
@@ -300,7 +311,7 @@ class HealthFeedbackBackend(ProgrammingBackend):
         routing = self._routing_history()
         with capture_packets(
             {node: self.namespaces[node] for node in self.collectors},
-            f"ip and tcp port {SERVICE_PORT} and tcp[13] & 2 != 0",
+            self.capture_filter,
         ) as captures:
             windows = [self._window() for _ in range(self.case.validation.min_samples)]
             direct = self._direct()
@@ -310,7 +321,8 @@ class HealthFeedbackBackend(ProgrammingBackend):
             if (row := json.loads(line))["time"] >= started
         ]
         fractions = [
-            sum(request_missed(row) for row in w["requests"]) / len(w["requests"]) for w in windows
+            sum(request_missed(row, self.deadline_ms) for row in w["requests"]) / len(w["requests"])
+            for w in windows
         ]
         self.evidence["phases"][phase] = {
             "started": started,
@@ -349,7 +361,7 @@ class HealthFeedbackBackend(ProgrammingBackend):
         self._wait_membership(excluded=False)
         self.fault_active = False
 
-    def _check_phase(self, name: str, *, gap: bool, excluded: bool) -> set[str]:
+    def _check_routing(self, name: str, *, gap: bool) -> set[str]:
         data = self.evidence["phases"][name]
         reasons = set()
         for snapshot in (data["routing"], data["routing_after"]):
@@ -361,6 +373,11 @@ class HealthFeedbackBackend(ProgrammingBackend):
                     gap and node in self.blockers
                 ):
                     reasons.add(f"{name}:{node}:unexpected_forwarding")
+        return reasons
+
+    def _check_direct(self, name: str, *, gap: bool) -> set[str]:
+        data = self.evidence["phases"][name]
+        reasons = set()
         for client in self.measured_clients:
             direct = [row for row in data["direct"] if row["client"] == client]
             if len(direct) != len(self.capacities) + 1:
@@ -373,6 +390,11 @@ class HealthFeedbackBackend(ProgrammingBackend):
                     row.get("body") != row["replica"] or row["latency_ms"] > MAX_DIRECT_MS
                 ):
                     reasons.add(f"{name}:{client}:direct_service_degraded")
+        return reasons
+
+    def _check_phase(self, name: str, *, gap: bool, excluded: bool) -> set[str]:
+        data = self.evidence["phases"][name]
+        reasons = self._check_routing(name, gap=gap) | self._check_direct(name, gap=gap)
         for node in self.capacities:
             checks = [row for row in data["checks"] if row["node"] == node]
             if len(checks) < 3 or any(
@@ -397,7 +419,7 @@ class HealthFeedbackBackend(ProgrammingBackend):
                 reasons.add(f"{name}:incomplete_workload")
             if any(row.get("body") not in self.capacities for row in rows):
                 reasons.add(f"{name}:unexpected_replica")
-            fraction = sum(request_missed(row) for row in rows) / len(rows)
+            fraction = sum(request_missed(row, self.deadline_ms) for row in rows) / len(rows)
             if (fraction >= self.case.validation.threshold) != excluded or (
                 not excluded and fraction
             ):

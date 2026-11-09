@@ -4,7 +4,6 @@ import json
 
 from graynet.environments.fabric import percentile95
 from graynet.environments.fabric_health import (
-    DEADLINE_MS,
     SERVICE_PORT,
     HealthFeedbackBackend,
     request_missed,
@@ -184,7 +183,7 @@ class HealthFeedbackTools(NetworkTools):
                     arguments["client"],
                     "request",
                     arguments["destination"],
-                    SERVICE_PORT,
+                    arguments.get("port", SERVICE_PORT),
                     arguments["path"],
                     1.0,
                 )
@@ -261,7 +260,7 @@ class HealthFeedbackTools(NetworkTools):
                 records.append(
                     {
                         "requests": len(rows),
-                        "misses": sum(request_missed(row) for row in rows),
+                        "misses": sum(request_missed(row, backend.deadline_ms) for row in rows),
                         "p95_ms": percentile95([row["latency_ms"] for row in rows])
                         if rows
                         else None,
@@ -271,7 +270,7 @@ class HealthFeedbackTools(NetworkTools):
         return {
             "phase": phase,
             "group_by": group,
-            "deadline_ms": DEADLINE_MS,
+            "deadline_ms": backend.deadline_ms,
             "allowed_miss_fraction": backend.case.validation.threshold,
             "groups": groups,
         }

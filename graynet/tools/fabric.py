@@ -471,9 +471,13 @@ def create_fabric_tools(
         return ControlPlaneTools(backend)
     if isinstance(backend, ProgrammingBackend):
         from graynet.environments.fabric_health import HealthFeedbackBackend
+        from graynet.environments.fabric_health_queue import HealthQueueBackend
         from graynet.tools.fabric_health import HealthFeedbackTools
+        from graynet.tools.fabric_health_queue import HealthQueueTools
         from graynet.tools.fabric_programming import ProgrammingTools
 
+        if isinstance(backend, HealthQueueBackend):
+            return HealthQueueTools(backend)
         if isinstance(backend, HealthFeedbackBackend):
             return HealthFeedbackTools(backend)
         return ProgrammingTools(backend)

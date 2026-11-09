@@ -532,3 +532,32 @@ sudo docker pull haproxy:3.0-alpine@sha256:1c15903c50d5510dcc01de755049e7015a6dd
 The initial pair is `health_control` and `health_exclusion`. The holdout and
 repeat pairs change the supervisor and high-capacity replica sites. Each
 matched pair shares its incident report, workload, environment, and tools.
+
+## Delayed checks of healthy catalog replicas
+
+The check-queue cases extend the checking subsystem. Twelve background
+discovery endpoints and two catalog replicas share a bounded checking queue
+and two workers. Each discovery endpoint has its own HTTP listener. One
+small catalog replica has static membership, so reduced capacity can still
+serve requests while the managed replicas are excluded.
+
+A forwarding gap blocks the background checking address. The catalog
+serving addresses remain reachable. Slow background requests occupy the
+checking workers and fill the queue. Catalog checks wait or are dropped,
+allowing their most recent successful results to expire. The supervisor
+then excludes healthy catalog replicas. The static fallback queues the
+same request bursts, causing deadline misses.
+
+Each window contains eight bursts of 24 requests with a 180 ms deadline.
+Admission requires working direct service requests, the background
+forwarding gap, actual long-running background checks, a full checking
+queue, dropped catalog check jobs, and measured service impact. Recovery
+restores membership while the checking queue remains overloaded, then
+enables exclusion again before repairing forwarding. The tools also expose
+check scheduling, completion times, worker use, and health freshness.
+
+The [AWS incident report](https://aws.amazon.com/message/101925/) describes
+overload of the checking subsystem and further capacity removal. The lab
+uses a bounded FIFO queue to reproduce those effects. Its scheduling policy,
+freshness limit, static fallback, and service scale are controlled lab
+choices, rather than reconstructions of AWS's private implementation.

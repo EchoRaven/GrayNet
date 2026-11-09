@@ -7,6 +7,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.control_walkthrough import diagnose_control
 from graynet.agents.dns_cache_walkthrough import diagnose_dns_cache
 from graynet.agents.dns_walkthrough import diagnose_dns
+from graynet.agents.health_queue_walkthrough import diagnose_health_queue
 from graynet.agents.health_walkthrough import diagnose_health_feedback
 from graynet.agents.http_body_walkthrough import diagnose_http_body
 from graynet.agents.multisite_walkthrough import diagnose_multisite
@@ -66,6 +67,8 @@ class FabricWalkthrough:
 
         if "control_history" in tools:
             return replace(diagnose_control(call, inventory), evidence=self._references())
+        if "checker_activity" in tools:
+            return replace(diagnose_health_queue(call, inventory), evidence=self._references())
         if "load_balancer" in tools:
             return replace(diagnose_health_feedback(call, inventory), evidence=self._references())
         if "forwarding_history" in tools:
