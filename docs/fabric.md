@@ -44,6 +44,9 @@ installed. Cases use one fault at a time.
   completed requests. It also provides request IDs for examples.
 - `trace_requests` shows the packets observed for up to 12 request IDs.
   It includes measured server processing time when the replica logs a request.
+- `http_probe` sends up to six fresh requests from one managed client to one
+  replica. The tool returns latency, timeouts, observed TCP paths, and
+  available server processing time. Each run allows up to eight probes.
 - `device_observations` shows routes, BGP peer state, interface counters, and
   queue activity. The operator can query only managed devices.
 
@@ -61,9 +64,32 @@ windows. The results retain the measured latency and miss fraction separately.
 The score reports service impact, affected traffic, location, and mechanism
 separately. A supported claim needs cited observations. A correct guess
 without supporting observations receives an unsupported result. The
-walkthrough can report uncertainty for each part.
+investigator can report uncertainty for each part. In a prefix loss case,
+packet observations can support location and packet loss. The exact prefix
+also needs a route citation.
 
-## Run a case
+## Run Codex against a live lab
+
+Use the same clean source revision on the controller and the Linux lab.
+Build the workload image on the lab as described below. Codex runs on the
+controller with its evaluation login in `~/.codex-eval`. The lab handles
+deployment, tools, scoring, and cleanup. The MCP bridge sends tool requests
+over a strict SSH connection with forwarding disabled.
+
+```sh
+.venv/bin/python -m graynet run-case cases/fabric_prefix1 \
+  --lab-ssh pial-graynet \
+  --lab-hostname ms0927.utah.cloudlab.us \
+  --lab-checkout /users/Pial/CS538/GrayNet \
+  --output /Users/pial/Projects/CS538/graynet-runs/live-prefix-example
+```
+
+Run the command on the controller. The local output contains the score,
+observations, and ATIF trajectory. The lab also saves a run record under
+`graynet-runs/live-fabric` beside its checkout. Fresh probe results stay
+separate from the measurements used to admit a case.
+
+## Run the scripted walkthrough
 
 On the Linux lab host, build the workload image after building
 `graynet-host:0.1` from `docker/hosts`. Then run one case at a time from the

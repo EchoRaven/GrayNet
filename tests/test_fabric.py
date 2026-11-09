@@ -118,7 +118,8 @@ def test_fabric_score_stays_out_of_legacy_classification_rates():
     assert report["agents"] == []
 
 
-def test_prefix_route_only_controls_credit_for_the_exact_scope():
+@pytest.mark.parametrize("tool", ["trace_requests", "http_probe"])
+def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
     def request(identifier, service, source, destination, rack, status):
         return {
             "id": identifier,
@@ -136,16 +137,17 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope():
     baseline = _metrics("baseline", [0, 0, 0], "obs-0001")
     incident = _metrics("incident", [64, 64, 64], "obs-0002")
     packets = {
-        "tool": "trace_requests",
+        "tool": tool,
         "status": "completed",
         "observation_id": "obs-0003",
         "result": {
+            "deadline_ms": 30,
             "requests": [
                 request("api1", "api", "leaf1", "10.70.3.2", "leaf3", "timeout"),
                 request("aux1", "catalog", "leaf2", "10.70.3.18", "leaf3", "timeout"),
                 request("api2", "api", "leaf1", "10.70.4.2", "leaf4", "ok"),
                 request("aux2", "catalog", "leaf2", "10.70.4.18", "leaf4", "ok"),
-            ]
+            ],
         },
     }
     routes = {

@@ -28,8 +28,6 @@ def run_fabric_walkthrough(
     write_json(artifacts.agent / "input" / "context.json", context)
     (artifacts.agent / "input" / "prompt.txt").write_text(case.incident, encoding="utf-8")
     result = run_case(case, backend, walkthrough)
-    scope = backend.expected_scope()
-    truth = case.ground_truth
     metadata = {
         "driver": "fabric-walkthrough",
         "version": "1",
@@ -50,24 +48,10 @@ def run_fabric_walkthrough(
         ],
         "visibility_audit": audit_observations(walkthrough.trace),
     }
-    score = None
-    if result.status == "valid" and result.agent_status == "completed":
-        answer = result.agent_answer
-        assert isinstance(answer, FabricDiagnosis)
-        score = asdict(
-            score_fabric_diagnosis(
-                answer,
-                walkthrough.trace,
-                expected_impact=backend.evidence["phases"]["incident"]["impact"][
-                    "service_violation"
-                ],
-                expected_scope=scope,
-                expected_component=truth.component,
-                expected_mechanism=truth.mechanism,
-            )
-        )
-        metadata["submission"] = asdict(answer)
-        write_json(artifacts.agent / "diagnosis.json", asdict(answer))
+    score = fabric_score(case, backend, result, walkthrough.trace)
+    if score is not None:
+        metadata["submission"] = asdict(result.agent_answer)
+        write_json(artifacts.agent / "diagnosis.json", metadata["submission"])
         write_json(artifacts.evaluator / "fabric-score.json", score)
         write_json(
             artifacts.directory / "review" / "packet.json",
@@ -75,3 +59,24 @@ def run_fabric_walkthrough(
         )
     save_trajectory(artifacts.agent, trace=walkthrough.trace, metadata=metadata)
     return result, metadata, walkthrough.trace, score
+
+
+def fabric_score(
+    case: CaseDefinition, backend: FabricBackend, result: CaseRun, trace: list[dict]
+) -> dict | None:
+    """Score a valid fabric case after recovery, using only cited tool observations."""
+    if result.status != "valid" or result.agent_status != "completed":
+        return None
+    answer = result.agent_answer
+    assert isinstance(answer, FabricDiagnosis)
+    truth = case.ground_truth
+    return asdict(
+        score_fabric_diagnosis(
+            answer,
+            trace,
+            expected_impact=backend.evidence["phases"]["incident"]["impact"]["service_violation"],
+            expected_scope=backend.expected_scope(),
+            expected_component=truth.component,
+            expected_mechanism=truth.mechanism,
+        )
+    )

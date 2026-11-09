@@ -119,10 +119,12 @@ def main() -> int:
             )
             live.add_argument("--timeout", type=int, default=300, help="agent deadline in seconds")
             live.add_argument("--max-tool-calls", type=int, default=64)
+            live.add_argument("--lab-ssh", help="SSH host or alias for a live fabric run")
+            live.add_argument("--lab-checkout", type=Path, help="absolute checkout path on the lab")
+            live.add_argument("--lab-hostname", help="expected hostname reported by the lab")
             live.add_argument(
                 "--evaluation",
                 choices=["semantic", "classification"],
-                default="semantic",
                 help="semantic diagnosis judgment (default), or label-only classification metrics",
             )
             live.add_argument(
@@ -134,12 +136,17 @@ def main() -> int:
             live.add_argument(
                 "--auth-file",
                 type=Path,
-                default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json",
             )
     args = parser.parse_args()
-    if args.command == "run-case" and args.evaluation == "semantic" and not args.judge_model:
+    if (
+        args.command == "run-case"
+        and not any((args.lab_ssh, args.lab_checkout, args.lab_hostname))
+        and args.evaluation != "classification"
+        and not args.judge_model
+    ):
         parser.error(
-            "semantic evaluation needs --judge-model; use --evaluation classification for label metrics only"
+            "semantic evaluation needs --judge-model; use --evaluation classification for label "
+            "metrics, or supply the SSH lab options for a fabric run"
         )
     if args.command in ("plan-probe-experiment", "run-probe-experiment"):
         from graynet.execution.probe_experiment import plan_probe_experiment, run_probe_experiment
@@ -261,10 +268,22 @@ def main() -> int:
     fabric = case.workload.get("kind") == "http_fabric"
     if args.command == "walk-fabric-case" and not fabric:
         parser.error("walk-fabric-case requires an HTTP fabric case")
-    if args.command == "run-case" and fabric:
-        parser.error("HTTP fabric cases currently use walk-fabric-case for model-free diagnosis")
     if args.command == "run-case" and case.partial_path is not None:
         parser.error("partial path cases use run-probe-experiment for the flow answer contract")
+    if args.command == "run-case":
+        lab = (args.lab_ssh, args.lab_checkout, args.lab_hostname)
+        if fabric:
+            if not all(lab):
+                parser.error("fabric runs require --lab-ssh, --lab-checkout, and --lab-hostname")
+            if args.evaluation is not None or args.judge_model or args.auth_file is not None:
+                parser.error("fabric runs use the fabric scorer and local Codex evaluation login")
+        else:
+            if any(lab):
+                parser.error("SSH lab options apply only to fabric cases")
+            args.evaluation = args.evaluation or "semantic"
+            args.auth_file = args.auth_file or (
+                Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
+            )
     if getattr(args, "fault_seed", None) is not None:
         if case.fault["kind"] != "link_loss" or not 0 <= args.fault_seed < 2**32:
             parser.exit(1, "--fault-seed requires link_loss and an unsigned 32-bit seed\n")
@@ -301,9 +320,14 @@ def main() -> int:
             "judge_model",
             "judge_reasoning_effort",
             "judge_timeout",
+            "lab_ssh",
+            "lab_checkout",
+            "lab_hostname",
         )
         if hasattr(args, key)
     }
+    if requested.get("lab_checkout") is not None:
+        requested["lab_checkout"] = str(requested["lab_checkout"])
     try:
         artifacts = RunArtifacts.create(
             case.case_id, args.command, output=args.output, requested=requested
@@ -311,6 +335,44 @@ def main() -> int:
     except (ValueError, OSError) as exc:
         parser.exit(1, f"cannot create run directory: {exc}\n")
     print(f"run directory: {artifacts.directory}", flush=True)
+    if fabric and args.command == "run-case":
+        from graynet.execution.fabric_ssh import run_live_fabric
+
+        try:
+            live_result = run_live_fabric(
+                case,
+                artifacts,
+                host=args.lab_ssh,
+                checkout=args.lab_checkout,
+                hostname=args.lab_hostname,
+                model=args.model,
+                effort=args.reasoning_effort,
+                timeout=args.timeout,
+                max_calls=args.max_tool_calls,
+            )
+        except (Exception, KeyboardInterrupt) as exc:
+            artifacts.fail(exc)
+            parser.exit(
+                130 if isinstance(exc, KeyboardInterrupt) else 1,
+                f"fabric run failed: {exc}\nartifacts: {artifacts.directory}\n",
+            )
+        print(f"case {live_result['status']}: {case.case_id}")
+        print(f"codex: {live_result['agent_status']}")
+        for error in (
+            live_result["error"],
+            live_result["agent_error"],
+            *live_result["cleanup_errors"],
+        ):
+            if error:
+                print(error)
+        if live_result["fabric_evaluation"] is not None:
+            print(json.dumps(live_result["fabric_evaluation"]))
+        print(f"result: {artifacts.directory / 'result.json'}")
+        return (
+            0
+            if live_result["status"] == "valid" and live_result["agent_status"] == "completed"
+            else 1
+        )
     trace = []
     agent_metadata = {}
     driver = None

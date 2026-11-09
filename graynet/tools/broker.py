@@ -4,11 +4,46 @@ import json
 import socketserver
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from graynet.tools.network import NetworkTools
+from graynet.tools.stdio import MAX_MESSAGE
+
+
+def start_mcp_socket(
+    path: Path, dispatch: Callable[[Any], dict[str, Any] | None]
+) -> tuple[socketserver.UnixStreamServer, threading.Thread]:
+    """Listen on a Unix socket for one MCP message per connection."""
+
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self) -> None:
+            self.request.settimeout(20)
+            raw = self.rfile.readline(MAX_MESSAGE + 1)
+            if not raw or len(raw) > MAX_MESSAGE:
+                return
+            try:
+                response = dispatch(json.loads(raw))
+            except (ValueError, RecursionError):
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": "Parse error"},
+                }
+            if response is not None:
+                self.wfile.write(json.dumps(response, separators=(",", ":")).encode() + b"\n")
+
+    class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = False
+        block_on_close = True
+
+    server = Server(str(path), Handler)
+    path.chmod(0o666)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, thread
 
 
 class ToolBroker:
@@ -97,33 +132,7 @@ class ToolBroker:
         return {**response, "result": result}
 
     def start(self, path: Path) -> None:
-        broker = self
-
-        class Handler(socketserver.StreamRequestHandler):
-            def handle(self) -> None:
-                self.request.settimeout(20)
-                raw = self.rfile.readline(65537)
-                if len(raw) > 65536:
-                    return
-                try:
-                    response = broker.dispatch(json.loads(raw))
-                except (ValueError, RecursionError):
-                    response = {
-                        "jsonrpc": "2.0",
-                        "id": None,
-                        "error": {"code": -32700, "message": "Parse error"},
-                    }
-                if response is not None:
-                    self.wfile.write(json.dumps(response).encode() + b"\n")
-
-        class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
-            daemon_threads = False
-            block_on_close = True
-
-        self.server = Server(str(path), Handler)
-        path.chmod(0o666)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.server, self.thread = start_mcp_socket(path, self.dispatch)
 
     def close(self) -> None:
         self.deadline = 0
