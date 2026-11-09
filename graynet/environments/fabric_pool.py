@@ -396,6 +396,10 @@ class PoolFabricBackend(ContainerlabBackend):
             self._prepare_epoch("baseline")
         return self._sample(phase, signal="start" if phase in ("baseline", "incident") else None)
 
+    def start_agent_window(self, case: CaseDefinition) -> None:
+        """Record when diagnosis starts without interrupting the live pools."""
+        self.evidence["investigation_started"] = time.time()
+
     def finish_agent_window(
         self, case: CaseDefinition, baseline: tuple[float, ...]
     ) -> ValidationReport:
