@@ -144,7 +144,7 @@ forward-zone:
     def _publish(self, authority: str, name: str, *, present: bool) -> None:
         if present:
             self.resolver_lab.control(authority, "local_data", self._record(name))
-            self.missing.remove((authority, name))
+            self.missing.discard((authority, name))
         else:
             self.resolver_lab.control(authority, "local_data_remove", name)
             self.missing.add((authority, name))
@@ -166,6 +166,8 @@ forward-zone:
     def inject(self, case: CaseDefinition) -> None:
         """Apply a transient omission and a separate authority divergence."""
         faults = FAULTS[self.kind]
+        for node in self.authorities:
+            self._publish(node, SEARCH, present=True)
         if CACHE in faults:
             for node in self.authorities:
                 self._publish(node, CATALOG, present=False)
