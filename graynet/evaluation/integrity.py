@@ -6,7 +6,7 @@ import re
 from os.path import relpath
 from typing import Any
 
-from graynet.agents.base import Diagnosis, FlowDiagnosis
+from graynet.agents.base import Diagnosis, FabricDiagnosis, FlowDiagnosis
 from graynet.environments.network import NetworkSpec
 from graynet.scenarios.definitions import CaseDefinition
 
@@ -119,7 +119,7 @@ def runtime_environment_fingerprint(evidence: dict[str, Any]) -> str:
 
 
 def audit_evidence(
-    answer: Diagnosis | FlowDiagnosis, trace: list[dict[str, Any]]
+    answer: Diagnosis | FlowDiagnosis | FabricDiagnosis, trace: list[dict[str, Any]]
 ) -> dict[str, Any]:
     observed = {
         entry.get("observation_id"): entry

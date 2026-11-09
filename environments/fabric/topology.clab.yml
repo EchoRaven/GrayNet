@@ -1,0 +1,154 @@
+name: graynet-fabric
+topology:
+  nodes:
+    leaf1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/leaf1.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.30.1.1/30 dev eth1
+        - ip addr add 172.30.1.5/30 dev eth2
+        - ip addr add 10.70.1.1/28 dev eth3
+        - ip addr add 10.70.1.17/28 dev eth4
+        - ip route replace blackhole 10.70.1.0/24
+    client1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.1.2/28 dev eth1
+        - ip route replace default via 10.70.1.1
+    client2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.1.18/28 dev eth1
+        - ip route replace default via 10.70.1.17
+    leaf2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/leaf2.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.30.2.1/30 dev eth1
+        - ip addr add 172.30.2.5/30 dev eth2
+        - ip addr add 10.70.2.1/28 dev eth3
+        - ip addr add 10.70.2.17/28 dev eth4
+        - ip route replace blackhole 10.70.2.0/24
+    client3:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.2.2/28 dev eth1
+        - ip route replace default via 10.70.2.1
+    client4:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.2.18/28 dev eth1
+        - ip route replace default via 10.70.2.17
+    leaf3:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/leaf3.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.30.3.1/30 dev eth1
+        - ip addr add 172.30.3.5/30 dev eth2
+        - ip addr add 10.70.3.1/28 dev eth3
+        - ip addr add 10.70.3.17/28 dev eth4
+        - ip route replace blackhole 10.70.3.0/24
+    api1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.3.2/28 dev eth1
+        - ip route replace default via 10.70.3.1
+    aux1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.3.18/28 dev eth1
+        - ip route replace default via 10.70.3.17
+    leaf4:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/leaf4.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.30.4.1/30 dev eth1
+        - ip addr add 172.30.4.5/30 dev eth2
+        - ip addr add 10.70.4.1/28 dev eth3
+        - ip addr add 10.70.4.17/28 dev eth4
+        - ip route replace blackhole 10.70.4.0/24
+    api2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.4.2/28 dev eth1
+        - ip route replace default via 10.70.4.1
+    aux2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.70.4.18/28 dev eth1
+        - ip route replace default via 10.70.4.17
+    spine1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/spine1.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip addr add 172.30.1.2/30 dev eth1
+        - ip addr add 172.30.2.2/30 dev eth2
+        - ip addr add 172.30.3.2/30 dev eth3
+        - ip addr add 172.30.4.2/30 dev eth4
+    spine2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - frr/daemons:/etc/frr/daemons:ro
+        - frr/spine2.conf:/etc/frr/frr.conf:ro
+        - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip addr add 172.30.1.6/30 dev eth1
+        - ip addr add 172.30.2.6/30 dev eth2
+        - ip addr add 172.30.3.6/30 dev eth3
+        - ip addr add 172.30.4.6/30 dev eth4
+  links:
+    - endpoints: [leaf1:eth1, spine1:eth1]
+    - endpoints: [leaf1:eth2, spine2:eth1]
+    - endpoints: [leaf1:eth3, client1:eth1]
+    - endpoints: [leaf1:eth4, client2:eth1]
+    - endpoints: [leaf2:eth1, spine1:eth2]
+    - endpoints: [leaf2:eth2, spine2:eth2]
+    - endpoints: [leaf2:eth3, client3:eth1]
+    - endpoints: [leaf2:eth4, client4:eth1]
+    - endpoints: [leaf3:eth1, spine1:eth3]
+    - endpoints: [leaf3:eth2, spine2:eth3]
+    - endpoints: [leaf3:eth3, api1:eth1]
+    - endpoints: [leaf3:eth4, aux1:eth1]
+    - endpoints: [leaf4:eth1, spine1:eth4]
+    - endpoints: [leaf4:eth2, spine2:eth4]
+    - endpoints: [leaf4:eth3, api2:eth1]
+    - endpoints: [leaf4:eth4, aux2:eth1]

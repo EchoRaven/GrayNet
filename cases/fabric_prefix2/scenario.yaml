@@ -1,0 +1,28 @@
+schema_version: 1
+id: fabric-prefix2
+title: Silent forwarding loss for 10.70.4.0/24
+topology: ../../environments/fabric/topology.clab.yml
+network: fabric
+workload:
+  kind: http_fabric
+  client: client1
+  server: api1
+  server_ip: 10.70.3.2
+fault:
+  kind: prefix_loss
+  node: leaf4
+  prefix: 10.70.4.0/24
+ground_truth:
+  anomaly: true
+  component: leaf4
+  mechanism: packet_loss
+  diagnosis: Traffic to 10.70.4.0/24 is received and dropped on leaf4 while routing
+    stays established.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.1
+  min_samples: 3
+  recovery_tolerance: 0.05
+  min_affected_fraction: 0.67
