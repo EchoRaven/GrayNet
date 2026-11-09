@@ -1,0 +1,30 @@
+schema_version: 1
+id: multisite-repeat-overlap
+title: Independent backbone and worker faults
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+workload:
+  kind: http_fabric
+  client: sjc-client1
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 5
+fault:
+  kind: detour_and_stall
+ground_truth:
+  anomaly: true
+  component: ord-b2:eth4
+  mechanism: multiple
+  diagnosis: ord-b1 stopped advertising the sjc client routes to the local spines. Responses from
+    ord to sjc moved to ord-b2:eth4, where background transfer traffic and HTTP filled the lower-capacity
+    link. This affects both services on that path. Independently, the classification stage on ord-api
+    stopped completing requests and occupied all HTTP workers. Requests to that replica missed their
+    deadline even on paths that did not cross the backbone bottleneck.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.035
+  min_affected_fraction: 1.0

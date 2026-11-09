@@ -1,0 +1,35 @@
+schema_version: 1
+id: health-repeat-exclusion
+title: Catalog service investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_health/incident.md
+environment: ../../environments/multisite_health/environment.md
+workload:
+  kind: http_fabric
+  profile: health_feedback
+  client: sjc-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 5
+fault:
+  kind: health_check_forwarding_gap
+ground_truth:
+  anomaly: true
+  component: sjc-s1 and sjc-s2
+  mechanism: routing
+  diagnosis: BGP learns the check endpoint route, but the sjc spines do not install
+    it. Checks from sjc-client1 time out although direct service requests work. The
+    supervisor excludes the functioning four-slot ord-catalog replica. The remaining
+    two one-slot replicas queue the catalog workload, degrading clients at all sites.
+  component_aliases:
+  - sjc-s1
+  - sjc-s2
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.25
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

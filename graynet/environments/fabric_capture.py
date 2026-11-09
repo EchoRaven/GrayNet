@@ -18,7 +18,7 @@ HTTP_HANDSHAKES = "ip and tcp and (port 8080 or port 8081) and tcp[13] & 2 != 0"
 
 
 @contextmanager
-def capture_packets(namespaces: dict[str, str], expression: str):
+def capture_packets(namespaces: dict[str, str], expression: str, *, absolute_sequences=False):
     """Collect headers matching a private filter during a finite window."""
     records: dict[str, list[str]] = {}
     with ExitStack() as stack:
@@ -41,6 +41,7 @@ def capture_packets(namespaces: dict[str, str], expression: str):
                         "-l",
                         "-s",
                         "96",
+                        *(["-S"] if absolute_sequences else []),
                         expression,
                     ],
                     stdout=output,

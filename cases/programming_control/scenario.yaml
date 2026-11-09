@@ -1,0 +1,31 @@
+schema_version: 1
+id: programming-control
+title: Catalog endpoint update control
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: iad-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 0
+  spines: [1, 1]
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: >-
+    Both endpoint updates converged in BGP and in the kernel. All measured traffic met the requirement.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

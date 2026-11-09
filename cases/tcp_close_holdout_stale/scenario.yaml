@@ -1,0 +1,31 @@
+schema_version: 1
+id: tcp-close-holdout-stale
+title: New connections to the API
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_close/incident.md
+environment: ../../environments/multisite_tcp_close/environment.md
+workload:
+  kind: tcp_close_fabric
+  client: ord-client2
+  server: sjc-api
+  server_ip: 10.83.33.2
+  placement: 3
+  reuse_count: 3
+fault:
+  kind: none
+  comparison: stale
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: The earlier socket remains in FIN-WAIT-2 at sjc-api. Its challenge ACK
+    reaches ord-client2, which resets the old state and reconnects within the deadline.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

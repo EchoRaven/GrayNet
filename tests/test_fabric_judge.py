@@ -114,6 +114,15 @@ def test_fabric_judge_uses_the_existing_cited_evidence_recorder(tmp_path):
     assert (tmp_path / "judge/evaluation.json").is_file()
 
 
+def test_signed_dns_rubric_requires_both_causes_in_a_paired_case(tmp_path):
+    reference = {**REFERENCE, "dnssec_cache_faults": ["cache", "proof"]}
+    model = Model()
+    judge_fabric(model, tmp_path / "judge", reference, ANSWER, TRACE, **CONTEXT)
+    questions = model.calls[0][1]["properties"]
+    assert {"cache.cause", "proof.cause", "proof.location"} <= questions.keys()
+    assert "authority.cause" not in questions
+
+
 def test_saved_fabric_grading_preserves_the_run_and_uses_its_archived_scope(tmp_path):
     source = tmp_path / "original"
     artifacts = RunArtifacts.create("fabric-prefix-example", "run-case", output=source)

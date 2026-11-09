@@ -839,9 +839,59 @@ class ContainerlabBackend:
 
 def create_backend(case: CaseDefinition) -> ContainerlabBackend:
     """Select the workload implementation for the case's network profile."""
+    if case.workload.get("kind") == "operations_fabric":
+        from graynet.environments.fabric_operations import OperationsBackend
+
+        return OperationsBackend(case)
+    if case.workload.get("kind") == "http_body_fabric":
+        from graynet.environments.fabric_http_body import HttpBodyBackend
+
+        return HttpBodyBackend(case)
+    if case.workload.get("kind") == "tcp_nat_fabric":
+        from graynet.environments.fabric_tcp_nat import TcpNatBackend
+
+        return TcpNatBackend(case)
+    if case.workload.get("kind") == "tcp_close_fabric":
+        from graynet.environments.fabric_tcp_close import TcpCloseBackend
+
+        return TcpCloseBackend(case)
+    if case.workload.get("kind") == "dnssec_cache_fabric":
+        from graynet.environments.fabric_dnssec_cache import DnssecCacheBackend
+
+        return DnssecCacheBackend(case)
+    if case.workload.get("kind") == "dns_cache_fabric":
+        from graynet.environments.fabric_dns_cache import DnsCacheBackend
+
+        return DnsCacheBackend(case)
+    if case.workload.get("kind") == "replica_fabric":
+        from graynet.environments.fabric_replication import ReplicaFabricBackend
+
+        return ReplicaFabricBackend(case)
+    if case.workload.get("kind") == "dns_fabric":
+        from graynet.environments.fabric_dns import DnsFabricBackend
+
+        return DnsFabricBackend(case)
     if case.workload.get("kind") == "http_fabric":
         from graynet.environments.fabric import FabricBackend
+        from graynet.environments.fabric_control import ControlPlaneBackend, is_control_case
+        from graynet.environments.fabric_health import HealthFeedbackBackend, is_health_case
+        from graynet.environments.fabric_health_queue import (
+            HealthQueueBackend,
+            is_health_queue_case,
+        )
+        from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
+        from graynet.environments.fabric_programming import ProgrammingBackend, is_programming_case
 
+        if is_health_queue_case(case):
+            return HealthQueueBackend(case)
+        if is_health_case(case):
+            return HealthFeedbackBackend(case)
+        if is_programming_case(case):
+            return ProgrammingBackend(case)
+        if is_control_case(case):
+            return ControlPlaneBackend(case)
+        if is_pool_case(case):
+            return PoolFabricBackend(case)
         return FabricBackend(case)
     if case.partial_path is not None:
         from graynet.environments.partial_path import PartialPathBackend

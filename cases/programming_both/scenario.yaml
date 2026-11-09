@@ -1,0 +1,32 @@
+schema_version: 1
+id: programming-both
+title: Catalog endpoint update both
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: iad-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 0
+  spines: [1, 1]
+fault:
+  kind: paired_forwarding_gaps
+ground_truth:
+  anomaly: true
+  component: iad-s1
+  component_aliases: [ord-s1]
+  mechanism: routing
+  diagnosis: >-
+    The endpoint updates exposed two forwarding gaps. IAD SYN packets sent to the readmitted ORD service address stopped at iad-s1 when they selected it. Replies to the readmitted IAD client address stopped at ord-s1 when they selected it. Both spines learned the relevant routes in BGP, but their stopped forwarding processes did not install the routes. Established addresses and alternate paths provide working comparisons. When the forward gap was corrected, reply failures continued until ord-s1 installed the client route.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

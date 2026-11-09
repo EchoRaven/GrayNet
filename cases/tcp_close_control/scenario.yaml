@@ -1,0 +1,29 @@
+schema_version: 1
+id: tcp-close-control
+title: New connections to the API
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_close/incident.md
+environment: ../../environments/multisite_tcp_close/environment.md
+workload:
+  kind: tcp_close_fabric
+  client: iad-client2
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 0
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: The API meets its requirement and the source address can move between
+    the two client workers.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

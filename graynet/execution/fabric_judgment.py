@@ -11,10 +11,35 @@ import yaml
 from graynet.agents.fabric_codex import parse_fabric_answer
 from graynet.artifacts.records import path_component, validate_result_record, write_json
 from graynet.environments.fabric import expected_fabric_scope
+from graynet.environments.fabric_control import CONTROL_PROFILE
+from graynet.environments.fabric_dns import DNS_WORKLOAD, HIJACK, LEAK, OVERLAP
+from graynet.environments.fabric_dns_cache import FAULTS as DNS_CACHE_FAULTS
+from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
+from graynet.environments.fabric_dnssec_cache import FAULTS as DNSSEC_CACHE_FAULTS
+from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
+from graynet.environments.fabric_health import PROFILE as HEALTH_PROFILE
+from graynet.environments.fabric_health_queue import PROFILE as HEALTH_QUEUE_PROFILE
+from graynet.environments.fabric_http_body import WORKLOAD as HTTP_BODY_WORKLOAD
+from graynet.environments.fabric_multisite import (
+    APPLICATION_FAULT,
+    COMBINED_FAULT,
+    NETWORK_FAULT,
+    PLACEMENTS,
+)
+from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_operations import FAULTS as OPERATIONS_FAULTS
+from graynet.environments.fabric_pool import POOL_PROFILE
+from graynet.environments.fabric_programming import FAULTS as PROGRAMMING_FAULTS
+from graynet.environments.fabric_programming import PROFILE as PROGRAMMING_PROFILE
+from graynet.environments.fabric_replication import STALE_READ_CASES
+from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
+from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
+from graynet.environments.fabric_tcp_nat import WORKLOAD as TCP_NAT_WORKLOAD
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
+from graynet.scenarios.definitions import FABRIC_WORKLOADS, OPERATIONS_WORKLOAD
 
 
 def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
@@ -33,13 +58,113 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if hashlib.sha256(content.encode()).hexdigest() != archive[0]["sha256"]:
         raise ValueError("archived fabric scenario hash does not match")
     scenario = yaml.safe_load(content)
-    if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] != "http_fabric":
+    if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
+    kind = scenario["fault"]["kind"]
+    if scenario["workload"]["kind"] == OPERATIONS_WORKLOAD:
+        gap, body = OPERATIONS_FAULTS[kind]
+        causes = (["response"] if body else []) + (
+            ["checker"] if gap and scenario["workload"]["checker_workers"] == 2 else []
+        )
+        return {**truth, "service_violation": impact, "operations_faults": causes}
+    if scenario["workload"].get("profile") == HEALTH_QUEUE_PROFILE:
+        return {**truth, "service_violation": impact, "health_queue": True}
+    if scenario["workload"].get("profile") == HEALTH_PROFILE:
+        return {**truth, "service_violation": impact, "health_feedback": True}
+    if scenario["workload"]["kind"] == HTTP_BODY_WORKLOAD:
+        return {**truth, "service_violation": impact, "http_body": True}
+    if scenario["workload"]["kind"] == TCP_NAT_WORKLOAD:
+        return {
+            **truth,
+            "service_violation": impact,
+            "tcp_nat_modes": {
+                "none": [],
+                "untranslated_tcp_reply": ["untranslated"],
+                "discarded_tcp_reply": ["discarded"],
+                "mixed_tcp_replies": ["untranslated", "discarded"],
+            }[kind],
+        }
+    if scenario["workload"]["kind"] == TCP_CLOSE_WORKLOAD:
+        return {**truth, "service_violation": impact, "tcp_close": True}
+    if scenario["workload"]["kind"] == DNSSEC_CACHE_WORKLOAD:
+        return {
+            **truth,
+            "service_violation": impact,
+            "dnssec_cache_faults": DNSSEC_CACHE_FAULTS[kind],
+        }
+    if scenario["workload"]["kind"] == DNS_CACHE_WORKLOAD:
+        return {
+            **truth,
+            "service_violation": impact,
+            "dns_cache_faults": DNS_CACHE_FAULTS[kind],
+        }
+    if scenario["workload"].get("profile") == PROGRAMMING_PROFILE:
+        return {
+            **truth,
+            "service_violation": impact,
+            "programming_gaps": PROGRAMMING_FAULTS[kind],
+        }
+    if scenario["workload"]["kind"] == REPLICA_WORKLOAD:
+        original, promoted = PLACEMENTS[scenario["workload"]["placement"]]
+        return {
+            **truth,
+            "service_violation": impact,
+            "replication": True,
+            "former_writer": f"{original}-api",
+            "current_writer": f"{promoted if truth['anomaly'] else original}-api",
+            "stale_read": kind in STALE_READ_CASES,
+        }
+    if scenario["workload"].get("profile") == CONTROL_PROFILE:
+        return {
+            **truth,
+            "service_violation": impact,
+            "control_plane": True,
+            "long_backup": bool(scenario["workload"].get("backup_delay_ms")),
+        }
+    if scenario["workload"]["kind"] == DNS_WORKLOAD:
+        return {
+            **truth,
+            "service_violation": impact,
+            "dns_faults": {
+                "none": [],
+                LEAK: ["leak"],
+                HIJACK: ["hijack"],
+                OVERLAP: ["leak", "hijack", "interaction"],
+            }[kind],
+        }
+    if scenario["workload"].get("profile") == POOL_PROFILE:
+        workload = scenario["workload"]
+        return {
+            **truth,
+            "service_violation": impact,
+            "pool": True,
+            "affected_traffic": (workload["client"], workload["server"])
+            if truth["anomaly"]
+            else None,
+        }
+    if scenario.get("network") == MULTISITE_NETWORK:
+        clients, services = PLACEMENTS[scenario["workload"]["placement"]]
+        faults = []
+        if kind in (NETWORK_FAULT, COMBINED_FAULT):
+            faults.append("network")
+        if kind in (APPLICATION_FAULT, COMBINED_FAULT):
+            faults.append("application")
+        return {
+            **truth,
+            "service_violation": impact,
+            "multisite_faults": faults,
+            "network_scope": {"client_site": clients, "service_site": services}
+            if "network" in faults
+            else None,
+            "application_scope": {"replica": f"{services}-api"}
+            if "application" in faults
+            else None,
+        }
     return {
         **truth,
         "affected_traffic": expected_fabric_scope(scenario["fault"]),
         "service_violation": impact,
-        **({"causal_chain": True} if scenario["fault"]["kind"] in EDGE_KINDS else {}),
+        **({"causal_chain": True} if kind in EDGE_KINDS else {}),
     }
 
 

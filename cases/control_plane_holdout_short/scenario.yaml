@@ -1,0 +1,32 @@
+schema_version: 1
+id: control-plane-holdout-short
+title: Backbone maintenance short
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_control_plane/incident.md
+environment: ../../environments/multisite_control_plane/environment.md
+workload:
+  kind: http_fabric
+  profile: control_plane
+  client: ord-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 3
+  backup_delay_ms: 60
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: The maintenance system suspended the two jobs briefly and resumed them before the peers
+    expired. Forwarding stayed on the primary paths and all measured client and service groups stayed
+    within the deadline.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

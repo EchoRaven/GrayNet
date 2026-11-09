@@ -19,8 +19,21 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.fabric_codex import FabricCodex, parse_fabric_answer
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
-from graynet.environments.fabric import FabricBackend
+from graynet.environments.containerlab import create_backend
+from graynet.environments.fabric_control import is_control_case
+from graynet.environments.fabric_dns import DNS_WORKLOAD
+from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
+from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
+from graynet.environments.fabric_health import is_health_case
+from graynet.environments.fabric_health_queue import is_health_queue_case
+from graynet.environments.fabric_http_body import WORKLOAD as HTTP_BODY_WORKLOAD
+from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_pool import is_pool_case
+from graynet.environments.fabric_programming import is_programming_case
+from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
+from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
+from graynet.environments.fabric_tcp_nat import WORKLOAD as TCP_NAT_WORKLOAD
 from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
 from graynet.evaluation.judge import EvaluationResult, identity_digest
@@ -30,9 +43,10 @@ from graynet.execution.fabric_walkthrough import fabric_score
 from graynet.execution.runner import run_case
 from graynet.paths import REPOSITORY_ROOT
 from graynet.runtime.commands import run_process
-from graynet.scenarios.definitions import CaseDefinition, load_case
+from graynet.scenarios.definitions import OPERATIONS_WORKLOAD, CaseDefinition, load_case
 from graynet.tools.broker import ToolBroker, start_mcp_socket
-from graynet.tools.fabric import FabricTools
+from graynet.tools.fabric import create_fabric_tools
+from graynet.tools.network import NetworkTools
 from graynet.tools.stdio import MAX_MESSAGE
 
 SSH_OPTIONS = (
@@ -98,7 +112,7 @@ def send_frame(pipe: BinaryIO, value: dict) -> None:
 class SSHInvestigator:
     """Give the controller public observations while the VM owns the case."""
 
-    def __init__(self, tools: FabricTools, timeout: int, max_calls: int) -> None:
+    def __init__(self, tools: NetworkTools, timeout: int, max_calls: int) -> None:
         self.tools = tools
         self.timeout = timeout
         self.max_calls = max_calls
@@ -140,7 +154,7 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
     if actual != hostname or head != revision or dirty:
         raise ValueError("the lab hostname or clean checkout does not match the controller")
     case = load_case(directory)
-    if case.workload.get("kind") != "http_fabric":
+    if not case.is_fabric:
         raise ValueError("the SSH worker requires a fabric case")
     artifacts = RunArtifacts.create(
         case.case_id,
@@ -148,9 +162,9 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
         root=REPOSITORY_ROOT.parent / "graynet-runs" / "live-fabric",
         requested={"lab_hostname": actual, "lab_revision": head},
     )
-    backend = FabricBackend(case)
+    backend = create_backend(case)
     backend.reserve_agent_window(timeout)
-    investigator = SSHInvestigator(FabricTools(backend), timeout, max_calls)
+    investigator = SSHInvestigator(create_fabric_tools(backend), timeout, max_calls)
     try:
         artifacts.stage("evaluation")
         result = run_case(case, backend, investigator)
@@ -350,7 +364,40 @@ def run_live_fabric(
     if (artifacts.agent / "logs" / "events.jsonl").is_file():
         save_trajectory(artifacts.agent, trace=trace, metadata=record["agent"])
     if score is None:
-        identity = fabric_judge_identity(judge, causal=case.fault["kind"] in EDGE_KINDS)
+        identity = fabric_judge_identity(
+            judge,
+            causal=case.fault["kind"] in EDGE_KINDS,
+            multisite=case.network == MULTISITE_NETWORK
+            and not is_pool_case(case)
+            and not is_control_case(case)
+            and not is_programming_case(case)
+            and not is_health_case(case)
+            and not is_health_queue_case(case)
+            and case.workload.get("kind")
+            not in (
+                DNS_WORKLOAD,
+                DNS_CACHE_WORKLOAD,
+                DNSSEC_CACHE_WORKLOAD,
+                REPLICA_WORKLOAD,
+                TCP_CLOSE_WORKLOAD,
+                TCP_NAT_WORKLOAD,
+                HTTP_BODY_WORKLOAD,
+                OPERATIONS_WORKLOAD,
+            ),
+            pool=is_pool_case(case),
+            dns=case.workload.get("kind") == DNS_WORKLOAD,
+            control=is_control_case(case),
+            replication=case.workload.get("kind") == REPLICA_WORKLOAD,
+            programming=is_programming_case(case),
+            dns_cache=case.workload.get("kind") == DNS_CACHE_WORKLOAD,
+            dnssec_cache=case.workload.get("kind") == DNSSEC_CACHE_WORKLOAD,
+            tcp_close=case.workload.get("kind") == TCP_CLOSE_WORKLOAD,
+            tcp_nat=case.workload.get("kind") == TCP_NAT_WORKLOAD,
+            http_body=case.workload.get("kind") == HTTP_BODY_WORKLOAD,
+            health=is_health_case(case),
+            health_queue=is_health_queue_case(case),
+            operations=case.workload.get("kind") == OPERATIONS_WORKLOAD,
+        )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:
         artifacts.stage("judgment")

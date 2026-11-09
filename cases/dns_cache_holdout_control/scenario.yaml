@@ -1,0 +1,30 @@
+schema_version: 1
+id: dns-cache-holdout-control
+title: Service discovery after a DNS update
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns_cache/incident.md
+environment: ../../environments/multisite_dns_cache/environment.md
+workload:
+  kind: dns_cache_fabric
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 5
+  layout: split
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: All four names remain available through every resolver. Both authorities
+    answer correctly.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

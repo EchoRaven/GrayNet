@@ -1,0 +1,30 @@
+schema_version: 1
+id: replica-partition-promotion
+title: Catalog failover after partition
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_replication/incident.md
+environment: ../../environments/multisite_replication/environment.md
+workload:
+  kind: replica_fabric
+  client: iad-client1
+  server: iad-api
+  server_ip: 10.83.13.2
+  placement: 1
+fault:
+  kind: replica_promotion
+ground_truth:
+  anomaly: true
+  component: sjc-api
+  component_aliases: [iad-api]
+  mechanism: routing
+  diagnosis: >-
+    A WAN partition isolated the IAD writer from ORD and SJC. The writer lease moved to SJC, which promoted its replica. Network connectivity recovered, but IAD clients still sent commits across the WAN to the new writer. IAD's regional reads went to the former writer, which held publication 2 on the old timeline. The current writer and ORD replica served publication 3. Only IAD commits and IAD regional reads violated the requirements.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

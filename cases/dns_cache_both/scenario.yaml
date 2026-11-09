@@ -1,0 +1,31 @@
+schema_version: 1
+id: dns-cache-both
+title: Service discovery after a DNS update
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns_cache/incident.md
+environment: ../../environments/multisite_dns_cache/environment.md
+workload:
+  kind: dns_cache_fabric
+  client: iad-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 0
+  layout: shared
+fault:
+  kind: paired_negative_answers
+ground_truth:
+  anomaly: true
+  component: iad-catalog
+  component_aliases: [sjc-api]
+  mechanism: dns
+  diagnosis: >-
+    IAD's resolver retained a negative reply for catalog.svc.graynet.test. from the brief record withdrawal. Both authorities restored that name, and no catalog query left the affected resolver. Independently, the SJC authority still lacked inventory.stock.graynet.test. Resolvers in IAD and SJC forwarded inventory queries to SJC and received fresh negative replies. Restoring the inventory record fixed those fresh replies while the IAD catalog cache still served NXDOMAIN.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

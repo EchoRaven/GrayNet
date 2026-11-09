@@ -23,6 +23,8 @@ from graynet.environments.fabric_edge import (
 from graynet.environments.fabric_edge import (
     NETWORK as EDGE_NETWORK,
 )
+from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_multisite import WORKERS, MultisiteIncident
 from graynet.evaluation.validation import ValidationReport
 from graynet.runtime.commands import CommandError, run_process
 from graynet.scenarios.definitions import CaseDefinition
@@ -34,6 +36,7 @@ SLO_FLOOR_MS = 30
 REQUEST_TIMEOUT = 0.45
 PROBE_LOG_GRACE_SECONDS = 0.3
 EDGE_REQUEST_SPACING = 0.044
+MULTISITE_REQUEST_SPACING = 0.055
 
 
 def percentile95(values: list[float]) -> float:
@@ -75,6 +78,8 @@ def expected_fabric_scope(fault: dict) -> tuple[str, ...] | None:
 class FabricBackend(ContainerlabBackend):
     """Deploy the fabric and verify HTTP impact independently of diagnosis."""
 
+    tcp_nodelay = False
+
     def __init__(self, case: CaseDefinition):
         self._initialize_lab(case)
         assert self.network.hosts is not None
@@ -104,7 +109,11 @@ class FabricBackend(ContainerlabBackend):
         self.kind = case.fault["kind"]
         self.target = case.fault.get("node")
         self.edge = None
-        if self.kind == "spine_loss":
+        self.multisite = None
+        if case.network == MULTISITE_NETWORK:
+            self.multisite = self._multisite_incident()
+            valid = True
+        elif self.kind == "spine_loss":
             valid = set(case.fault) == {"kind", "node"} and self.target in self.spines
         elif self.kind == "prefix_loss":
             if not isinstance(case.fault.get("prefix"), str):
@@ -150,6 +159,9 @@ class FabricBackend(ContainerlabBackend):
         self.sequence = 0
         self.active = False
 
+    def _multisite_incident(self) -> MultisiteIncident:
+        return MultisiteIncident(self)
+
     def deploy(self, case: CaseDefinition) -> None:
         if self.edge is None:
             self._deploy_lab(case)
@@ -166,11 +178,17 @@ class FabricBackend(ContainerlabBackend):
             self.namespaces[node] = pid
         for node, host in self.replicas.items():
             port = str(SERVICE_PORTS[host.role])
-            self._docker(node, "python3", HTTP, "serve", host.address, port, detached=True)
+            pool = ("--workers", str(WORKERS)) if self.multisite is not None else ()
+            transport = ("--tcp-nodelay",) if self.tcp_nodelay else ()
+            self._docker(
+                node, "python3", HTTP, "serve", host.address, port, *pool, *transport, detached=True
+            )
         for node, host in self.replicas.items():
             self._wait_http(node, host.address, SERVICE_PORTS[host.role])
         if self.edge is not None:
             self.edge.prepare()
+        if self.multisite is not None:
+            self.multisite.prepare()
         self.evidence["post_deploy"] = self._routing()
 
     def _wait_http(self, node: str, address: str, port: int) -> None:
@@ -197,7 +215,7 @@ class FabricBackend(ContainerlabBackend):
         for node, table in routes.items():
             learned = [row for row in table if row.get("protocol") == "bgp"]
             installed = {row["dst"] for row in learned}
-            if self.edge is None:
+            if self.edge is None and self.multisite is None:
                 installed = {
                     row["dst"]
                     for row in learned
@@ -247,7 +265,13 @@ class FabricBackend(ContainerlabBackend):
 
     def _request(self, node: str, batch: list[dict]) -> list[dict]:
         pacing = ()
-        if self.edge is not None:
+        if self.multisite is not None:
+            # Stagger clients across sites and keep identical pacing between phases.
+            offset = (
+                MULTISITE_REQUEST_SPACING * sorted(self.clients).index(node) / len(self.clients)
+            )
+            pacing = ("--spacing", str(MULTISITE_REQUEST_SPACING), "--offset", str(offset))
+        elif self.edge is not None:
             # Offset the second client at each site so the healthy workload
             # does not synchronize large responses on the same queue.
             offset = EDGE_REQUEST_SPACING / 2 if node in {"client2", "client4"} else 0
@@ -275,8 +299,10 @@ class FabricBackend(ContainerlabBackend):
         return rows
 
     def _window(self) -> dict:
+        count = 5 if self.multisite is not None else 8
         batches = {
-            node: self._batch(node, replicas=tuple(self.replicas), count=8) for node in self.clients
+            node: self._batch(node, replicas=tuple(self.replicas), count=count)
+            for node in self.clients
         }
         started = time.time()
         bulk_before = self.edge.bulk_counters() if self.edge is not None else {}
@@ -296,6 +322,11 @@ class FabricBackend(ContainerlabBackend):
             "requests": rows,
             "captures": captures,
             "routing": self._routing(),
+            **(
+                {"workers": self.multisite.worker_snapshot(), "duration_seconds": ended - started}
+                if self.multisite is not None
+                else {}
+            ),
             **(
                 {
                     "queue_samples": samples,
@@ -331,6 +362,10 @@ class FabricBackend(ContainerlabBackend):
         }
 
     def inject(self, case: CaseDefinition) -> None:
+        if self.multisite is not None:
+            self.active = True
+            self.multisite.inject()
+            return
         if self.kind == "none":
             return
         if self.kind in ("spine_loss", "prefix_loss"):
@@ -385,7 +420,9 @@ class FabricBackend(ContainerlabBackend):
     def recover(self, case: CaseDefinition) -> None:
         if not self.active:
             return
-        if self.kind in ("spine_loss", "prefix_loss"):
+        if self.multisite is not None:
+            self.multisite.recover(measure="incident" in self.evidence["phases"])
+        elif self.kind in ("spine_loss", "prefix_loss"):
             self._ns(self.target, "nft", "delete", "table", "inet", FAULT_TABLE)
         elif self.kind == "slow_replica":
             self._set_delay(0)
@@ -413,6 +450,11 @@ class FabricBackend(ContainerlabBackend):
             raise CommandError("cross traffic ended during diagnosis")
         if self.edge is not None and not self.edge.stream_running():
             raise CommandError("bulk traffic ended during diagnosis")
+        if self.multisite is not None:
+            if not self.multisite.stream_running():
+                raise CommandError("backbone transfer ended during diagnosis")
+            samples = self._measure_phase("agent_window")
+            return self.validate(baseline, samples, phase="agent_window")
 
     def reserve_agent_window(self, timeout_seconds: int) -> None:
         """Keep the congestion stream active through incident sampling and diagnosis."""
@@ -460,6 +502,9 @@ class FabricBackend(ContainerlabBackend):
         if self.edge is not None:
             evidence["selected_routes"] = self.edge.capture_routes()
             evidence["miss_fractions"] = fractions
+        if self.multisite is not None:
+            evidence["selected_routes"] = self.multisite.capture_routes()
+            evidence["miss_fractions"] = fractions
         return fractions
 
     def _read_replica_log(self, node: str) -> dict[str, float]:
@@ -476,6 +521,8 @@ class FabricBackend(ContainerlabBackend):
 
     def expected_scope(self) -> tuple[str, ...] | None:
         """Return the private traffic scope for diagnosis scoring."""
+        if self.multisite is not None:
+            return None
         return expected_fabric_scope(self.case.fault)
 
     def _affected(self, row: dict) -> bool:
@@ -499,6 +546,8 @@ class FabricBackend(ContainerlabBackend):
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
         """Check service impact and verify the predicted scope using captured traffic."""
+        if self.multisite is not None:
+            return self.multisite.validate(baseline, incident, recovery, phase=phase)
         reasons = []
         spec = self.case.validation
         base_rows = self.rows("baseline")

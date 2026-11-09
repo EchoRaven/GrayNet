@@ -1,0 +1,30 @@
+schema_version: 1
+id: dns-holdout-leak
+title: Resolver route leak
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns/incident.md
+environment: ../../environments/multisite_dns/environment.md
+workload:
+  kind: dns_fabric
+  client: ord-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 1
+fault:
+  kind: route_leak
+ground_truth:
+  anomaly: true
+  component: sjc-b1
+  mechanism: routing
+  diagnosis: sjc-b1 exported the 10.88.0.0/24 route learned from its peer iad-b1 to ord-b1. The
+    authorized origin iad-l2 stayed the same. Both resolver addresses from ord-client1 followed
+    the detour through SJC to IAD and replied slowly. ORD client2 and the other sites were healthy.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

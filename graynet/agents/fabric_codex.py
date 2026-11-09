@@ -55,7 +55,7 @@ def parse_fabric_answer(value: object) -> FabricDiagnosis:
         raise ValueError("traffic scope and evidence must be arrays")
     answer = FabricDiagnosis(
         value["detected"],
-        tuple(scope) if scope is not None else None,
+        tuple(scope) if scope else None,
         value["component"],
         value["mechanism"],
         value["explanation"],
@@ -113,7 +113,89 @@ class FabricCodex:
         write_json(schema, fabric_answer_schema(self.max_calls))
         time_context = ""
         mechanism = "Use packet_loss, delay, or congestion\nwhere supported."
-        if any(
+        tool_names = {tool["name"] for tool in public["tools"]}
+        multisite = "service_workers" in tool_names
+        pool = "connection_history" in tool_names
+        dns = "dns_probe" in tool_names
+        control = "control_history" in tool_names
+        replication = "database_status" in tool_names
+        programming = "forwarding_history" in tool_names
+        dns_cache = "resolver_upstream" in tool_names
+        investigation = (
+            "Inspect affected and healthy request traces and router state. Use at least one fresh "
+            "http_probe to test your interpretation. Choose the client and replica based on the evidence."
+        )
+        if "packet_headers" in tool_names:
+            investigation = (
+                "Compare failed and successful requests. Use the available observations to "
+                "explain the failure and its scope."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif dns_cache:
+            investigation = (
+                "Compare the DNS outcomes by name and resolver. Use the recorded responses and "
+                "upstream observations to explain what changed and which lookups it affected."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif programming:
+            investigation = (
+                "Compare the failed and successful TCP attempts. Use packet and route records "
+                "to explain what changed and which traffic it affected."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif replication:
+            investigation = (
+                "Compare operation results by frontend. Use the recorded database and network "
+                "observations to establish what changed and when."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif control:
+            investigation = (
+                "Use the recorded intervals to explain when the impact started and how it spread. "
+                "Use fresh HTTP probes where they help test your interpretation."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif dns:
+            investigation = (
+                "Compare DNS outcomes by client and resolver address. Inspect router state "
+                "and recorded queries. Send fresh DNS probes if they help test your interpretation."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif pool:
+            investigation = (
+                "Compare query measurements and use connection traces and router observations "
+                "to explain any change in service."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name the mechanism supported by the evidence."
+        elif multisite:
+            time_context = (
+                "\nExplain each supported cause and the traffic it affects. "
+                "Several faults can cause the same symptom. "
+                "The network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif any(
             "route_history" in tool["inputSchema"]["properties"].get("view", {}).get("enum", [])
             for tool in public["tools"]
         ):
@@ -124,18 +206,22 @@ class FabricCodex:
                 "The network inventory provides context and cannot be cited as evidence.\n"
             )
             mechanism = "Name the mechanism supported by the evidence."
+        scope = (
+            "Use affected_traffic to list the scope of each supported cause."
+            if multisite or pool or dns or control or replication or programming or dns_cache
+            else "Express affected_traffic with one or more predicates that apply together. Use\n"
+            "service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or\n"
+            "return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix."
+        )
         prompt = f"""{public["incident"].strip()}
 
 {public["environment"].strip()}
 
 You are investigating a live lab using the network MCP tools. Compare baseline and incident request
-metrics. Inspect affected and healthy request traces and router state. Use at least one fresh
-http_probe to test your interpretation. Choose the client and replica based on the evidence.
+metrics. {investigation}
 {time_context}
 Return a structured diagnosis. Set detected to whether the measured service requirement was
-violated. Express affected_traffic with one or more predicates that apply together. Use
-service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or
-return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix.
+violated. {scope}
 Use a router, replica, or router:interface for component. {mechanism} Use null for any conclusion that is uncertain or does not apply.
 
 Put your reasoning in explanation. The evidence array contains only distinct bare IDs

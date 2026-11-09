@@ -5,7 +5,21 @@ from dataclasses import asdict
 from typing import Any
 
 from graynet.environments.fabric import FabricBackend, missed, percentile95
+from graynet.environments.fabric_control import ControlPlaneBackend
+from graynet.environments.fabric_dns import DnsFabricBackend
+from graynet.environments.fabric_dns_cache import DnsCacheBackend
 from graynet.environments.fabric_edge import EDGE_LINKS
+from graynet.environments.fabric_http_body import HttpBodyBackend
+from graynet.environments.fabric_pool import PoolFabricBackend
+from graynet.environments.fabric_programming import ProgrammingBackend
+from graynet.environments.fabric_replication import ReplicaFabricBackend
+from graynet.environments.fabric_tcp_close import TcpCloseBackend
+from graynet.environments.fabric_tcp_nat import TcpNatBackend
+from graynet.tools.fabric_dns import DnsFabricTools
+from graynet.tools.fabric_dns_cache import DnsCacheTools
+from graynet.tools.fabric_pool import PoolFabricTools
+from graynet.tools.fabric_replication import ReplicaFabricTools
+from graynet.tools.fabric_transport import TransportTools
 from graynet.tools.network import NetworkTools
 
 GROUPS = ("service", "client_rack", "replica_rack", "replica")
@@ -29,6 +43,8 @@ class FabricTools(NetworkTools):
     def __init__(self, backend: FabricBackend):
         self.backend = backend
         self._probes = 0
+        self.phases = EDGE_PHASES if backend.edge is not None else PHASES
+        self.groups = (*GROUPS, "client_rack_replica") if backend.multisite else GROUPS
         super().__init__(
             backend.case.environment,
             lab_name=backend.LAB_NAME,
@@ -45,21 +61,22 @@ class FabricTools(NetworkTools):
             "show_interfaces",
             "queue_activity",
         ]
-        phases = list(PHASES)
+        phases = list(self.phases)
         if self.backend.edge is not None:
-            phases.insert(1, "earlier")
+            views.extend(("route_history", "queue_history"))
+        elif self.backend.multisite is not None:
             views.extend(("route_history", "queue_history"))
         specs = [
             ("network_inventory", "List devices, links, and services.", {}),
             (
                 "request_metrics",
                 "Compare HTTP latency, timeouts, and service requirements over measured windows.",
-                {"phase": {"enum": phases}, "group_by": {"enum": ["all", *GROUPS]}},
+                {"phase": {"enum": phases}, "group_by": {"enum": ["all", *self.groups]}},
             ),
             (
                 "trace_requests",
                 "Find TCP handshakes and server processing for request IDs from any measurement phase."
-                if self.backend.edge is not None
+                if self.backend.edge is not None or self.backend.multisite is not None
                 else "Find observed TCP handshakes and processing for request IDs from incident metrics.",
                 {
                     "request_ids": {
@@ -103,6 +120,17 @@ class FabricTools(NetworkTools):
                     },
                 )
             )
+        if self.backend.multisite is not None:
+            specs.append(
+                (
+                    "service_workers",
+                    "Read request stage and completion counters for one service replica.",
+                    {
+                        "replica": {"enum": sorted(self.backend.replicas)},
+                        "phase": {"enum": phases},
+                    },
+                )
+            )
         return [
             {
                 "name": name,
@@ -131,9 +159,7 @@ class FabricTools(NetworkTools):
             }
         if name == "request_metrics" and set(arguments) == {"phase", "group_by"}:
             phase, group = arguments["phase"], arguments["group_by"]
-            if (phase not in PHASES and not (phase == "earlier" and self.backend.edge)) or (
-                group not in ("all", *GROUPS)
-            ):
+            if phase not in self.phases or group not in ("all", *self.groups):
                 raise ValueError("unknown request phase or grouping")
             return self._metrics(phase, group)
         if name == "trace_requests" and set(arguments) == {"request_ids"}:
@@ -142,6 +168,12 @@ class FabricTools(NetworkTools):
             return self._probe(**arguments)
         if name == "device_observations" and set(arguments) == {"node", "view"}:
             return self._device(arguments["node"], arguments["view"])
+        if (
+            name == "service_workers"
+            and self.backend.multisite is not None
+            and set(arguments) == {"replica", "phase"}
+        ):
+            return self._workers(**arguments)
         if (
             name == "queue_timeline"
             and self.backend.edge is not None
@@ -157,7 +189,11 @@ class FabricTools(NetworkTools):
         for window in windows:
             buckets: dict[str, list[dict]] = {}
             for row in window["requests"]:
-                buckets.setdefault("all" if group == "all" else row[group], []).append(row)
+                if group == "client_rack_replica":
+                    key = f"{row['client_rack']}/{row['replica']}"
+                else:
+                    key = "all" if group == "all" else row[group]
+                buckets.setdefault(key, []).append(row)
             for key, rows in sorted(buckets.items()):
                 failures = [row for row in rows if missed(row, limit)]
                 successful = [row for row in rows if row["status"] == "ok"]
@@ -185,7 +221,7 @@ class FabricTools(NetworkTools):
                         len(windows) * self.backend.case.validation.min_affected_fraction
                     )
                 }
-                if self.backend.edge is not None
+                if self.backend.edge is not None or self.backend.multisite is not None
                 else {}
             ),
             "groups": groups,
@@ -199,7 +235,7 @@ class FabricTools(NetworkTools):
             or len(set(request_ids)) != len(request_ids)
         ):
             raise ValueError("provide distinct request IDs within the trace limit")
-        if self.backend.edge is not None:
+        if self.backend.edge is not None or self.backend.multisite is not None:
             return self._trace_history(request_ids)
         data = self.backend.evidence["phases"]["incident"]
         rows = {row["id"]: row for row in self.backend.rows("incident")}
@@ -219,7 +255,7 @@ class FabricTools(NetworkTools):
     def _trace_history(self, request_ids: list[str]) -> dict:
         wanted = set(request_ids)
         requests = {}
-        for name in EDGE_PHASES:
+        for name in self.phases:
             phase = self.backend.evidence["phases"][name]
             for index, window in enumerate(phase["windows"], 1):
                 for row in window["requests"]:
@@ -291,14 +327,42 @@ class FabricTools(NetworkTools):
                     for window in self.backend.evidence["phases"]["incident"]["windows"]
                 ],
             }
-        elif view == "route_history" and self.backend.edge is not None:
+        elif view == "route_history" and (self.backend.edge or self.backend.multisite):
             if node not in self.policy.routers:
                 raise ValueError("route history requires a router")
             return {
                 "node": node,
                 "phases": {
                     phase: self.backend.evidence["phases"][phase]["selected_routes"][node]
-                    for phase in EDGE_PHASES
+                    for phase in self.phases
+                },
+            }
+        elif view == "queue_history" and self.backend.multisite is not None:
+            ports = {
+                link: rate
+                for link, rate in self.backend.multisite.ports.items()
+                if link.startswith(node + ":")
+            }
+            return {
+                "node": node,
+                "phases": {
+                    phase: [
+                        {
+                            link: {
+                                **window["queues"][link],
+                                "capacity_mbps": rate,
+                                "transmitted_mbps": round(
+                                    8e-6
+                                    * window["queues"][link]["bytes"]
+                                    / window["duration_seconds"],
+                                    2,
+                                ),
+                            }
+                            for link, rate in ports.items()
+                        }
+                        for window in self.backend.evidence["phases"][phase]["windows"]
+                    ]
+                    for phase in self.phases
                 },
             }
         elif view == "queue_history" and self.backend.edge is not None:
@@ -342,6 +406,20 @@ class FabricTools(NetworkTools):
             raise ValueError("unknown device view")
         return super().call("run_command", {"node": node, "argv": argv})
 
+    def _workers(self, replica: str, phase: str) -> dict:
+        if not isinstance(replica, str) or replica not in self.backend.replicas:
+            raise ValueError("choose a managed service replica")
+        if phase not in self.phases:
+            raise ValueError("choose a public measurement phase")
+        return {
+            "replica": replica,
+            "phase": phase,
+            "windows": [
+                window["workers"][replica]
+                for window in self.backend.evidence["phases"][phase]["windows"]
+            ],
+        }
+
     def _queue_timeline(self, node: str, phase: str, window: int) -> dict:
         if (
             not isinstance(node, str)
@@ -364,3 +442,49 @@ class FabricTools(NetworkTools):
                 if link.startswith(f"{node}:")
             },
         }
+
+
+def create_fabric_tools(
+    backend: FabricBackend
+    | PoolFabricBackend
+    | DnsFabricBackend
+    | DnsCacheBackend
+    | ReplicaFabricBackend
+    | TcpCloseBackend
+    | TcpNatBackend
+    | HttpBodyBackend,
+) -> NetworkTools:
+    """Select the public observation contract for the active fabric."""
+    if isinstance(backend, PoolFabricBackend):
+        return PoolFabricTools(backend)
+    if isinstance(backend, DnsFabricBackend):
+        return DnsFabricTools(backend)
+    if isinstance(backend, DnsCacheBackend):
+        return DnsCacheTools(backend)
+    if isinstance(backend, ReplicaFabricBackend):
+        return ReplicaFabricTools(backend)
+    if isinstance(backend, (TcpCloseBackend, TcpNatBackend, HttpBodyBackend)):
+        return TransportTools(backend)
+    if isinstance(backend, ControlPlaneBackend):
+        from graynet.tools.fabric_control import ControlPlaneTools
+
+        return ControlPlaneTools(backend)
+    if isinstance(backend, ProgrammingBackend):
+        from graynet.environments.fabric_health import HealthFeedbackBackend
+        from graynet.environments.fabric_health_queue import HealthQueueBackend
+        from graynet.environments.fabric_operations import OperationsBackend
+        from graynet.tools.fabric_health import HealthFeedbackTools
+        from graynet.tools.fabric_health_queue import HealthQueueTools
+        from graynet.tools.fabric_operations import OperationsTools
+        from graynet.tools.fabric_programming import ProgrammingTools
+
+        if isinstance(backend, OperationsBackend):
+            return OperationsTools(backend)
+        if isinstance(backend, HealthQueueBackend):
+            return HealthQueueTools(backend)
+        if isinstance(backend, HealthFeedbackBackend):
+            return HealthFeedbackTools(backend)
+        return ProgrammingTools(backend)
+    if isinstance(backend, FabricBackend):
+        return FabricTools(backend)
+    raise TypeError("expected a fabric backend")

@@ -1,0 +1,31 @@
+schema_version: 1
+id: tcp-nat-paired-permissive
+title: API uploads through two translators
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_nat/incident.md
+environment: ../../environments/multisite_tcp_nat/environment.md
+workload:
+  kind: tcp_nat_fabric
+  client: iad-client1
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 0
+  handoffs: 2
+fault:
+  kind: none
+  comparison: permissive
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: Both uploads change forward translators, but iad-api still restores the
+    virtual source addresses in the replies. The service meets its requirement.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

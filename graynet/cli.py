@@ -125,7 +125,7 @@ def main() -> int:
     audit.add_argument("--output", type=Path)
     for command, help_text in (
         ("validate-case", "validate a live Containerlab scenario on Linux"),
-        ("walk-fabric-case", "run a model-free HTTP fabric investigation"),
+        ("walk-fabric-case", "run a model-free fabric investigation"),
         ("run-case", "evaluate an agent on a live network case"),
     ):
         live = commands.add_parser(command, help=help_text)
@@ -314,9 +314,9 @@ def main() -> int:
         case = load_case(args.directory)
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
-    fabric = case.workload.get("kind") == "http_fabric"
+    fabric = case.is_fabric
     if args.command == "walk-fabric-case" and not fabric:
-        parser.error("walk-fabric-case requires an HTTP fabric case")
+        parser.error("walk-fabric-case requires a fabric case")
     if args.command == "run-case" and case.partial_path is not None:
         parser.error("partial path cases use run-probe-experiment for the flow answer contract")
     if args.command == "run-case":

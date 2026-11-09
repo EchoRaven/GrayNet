@@ -1,0 +1,33 @@
+schema_version: 1
+id: http-body-repeat-truncated
+title: API response completeness
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_http_body/incident.md
+environment: ../../environments/multisite_http_body/environment.md
+workload:
+  kind: http_body_fabric
+  client: iad-client1
+  server: sjc-api
+  server_ip: 10.83.33.2
+  target_site: sjc
+  large_bytes: 1048576
+fault:
+  kind: premature_http_shutdown
+ground_truth:
+  anomaly: true
+  component: sjc-api
+  mechanism: application
+  diagnosis: The SJC replica returned HTTP 200 and the declared length, but shut down
+    its socket before flushing the large POST response. Socket writes before shutdown
+    account for exactly the bytes received by the clients. The missing bytes were
+    never accepted by the socket. Large GET responses, small POST responses, and other
+    replicas worked.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

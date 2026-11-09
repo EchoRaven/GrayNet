@@ -1,0 +1,32 @@
+schema_version: 1
+id: dnssec-cache-proof
+title: DNS replies after signed record republication
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dnssec_cache/incident.md
+environment: ../../environments/multisite_dnssec_cache/environment.md
+workload:
+  kind: dnssec_cache_fabric
+  client: iad-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 0
+  layout: shared
+  interval: interior
+fault:
+  kind: retained_signed_interval
+ground_truth:
+  anomaly: true
+  component: iad-catalog
+  component_aliases: []
+  mechanism: dns
+  diagnosis: >-
+    The IAD resolver learned a signed NSEC proof when it queried delta.secure.graynet.test. during withdrawal. It reused the interval from alfa to ns to synthesize NXDOMAIN for echo.secure.graynet.test. after the authority restored that name. No exact negative reply for echo was observed during withdrawal. Tango is outside the retained interval and resolved.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

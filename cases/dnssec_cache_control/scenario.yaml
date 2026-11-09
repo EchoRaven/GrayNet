@@ -1,0 +1,31 @@
+schema_version: 1
+id: dnssec-cache-control
+title: DNS replies after signed record republication
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dnssec_cache/incident.md
+environment: ../../environments/multisite_dnssec_cache/environment.md
+workload:
+  kind: dnssec_cache_fabric
+  client: iad-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 0
+  layout: shared
+  interval: interior
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: >-
+    The authorities restored the signed service names. The resolvers asked for the newly published names and returned their authenticated addresses. Catalog also resolved.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

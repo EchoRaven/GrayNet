@@ -1,0 +1,466 @@
+name: graynet-multisite
+topology:
+  nodes:
+    iad-l1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-l1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.1.1/30 dev eth1
+        - ip addr add 172.31.2.1/30 dev eth2
+        - ip addr add 10.83.11.1/28 dev eth3
+        - ip route replace blackhole 10.83.11.0/24
+        - ip addr add 10.83.13.1/28 dev eth4
+        - ip route replace blackhole 10.83.13.0/24
+    iad-l2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-l2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.3.1/30 dev eth1
+        - ip addr add 172.31.4.1/30 dev eth2
+        - ip addr add 10.83.12.1/28 dev eth3
+        - ip route replace blackhole 10.83.12.0/24
+        - ip addr add 10.83.14.1/28 dev eth4
+        - ip route replace blackhole 10.83.14.0/24
+    iad-s1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-s1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.1.2/30 dev eth1
+        - ip addr add 172.31.3.2/30 dev eth2
+        - ip addr add 172.31.5.1/30 dev eth3
+        - ip addr add 172.31.6.1/30 dev eth4
+    iad-s2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-s2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.2.2/30 dev eth1
+        - ip addr add 172.31.4.2/30 dev eth2
+        - ip addr add 172.31.7.1/30 dev eth3
+        - ip addr add 172.31.8.1/30 dev eth4
+    iad-b1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-b1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.5.2/30 dev eth1
+        - ip addr add 172.31.7.2/30 dev eth2
+        - ip addr add 172.31.25.1/30 dev eth3
+        - ip addr add 172.31.27.1/30 dev eth4
+    iad-b2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/iad-b2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.6.2/30 dev eth1
+        - ip addr add 172.31.8.2/30 dev eth2
+        - ip addr add 172.31.26.1/30 dev eth3
+        - ip addr add 172.31.28.1/30 dev eth4
+    ord-l1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-l1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.9.1/30 dev eth1
+        - ip addr add 172.31.10.1/30 dev eth2
+        - ip addr add 10.83.21.1/28 dev eth3
+        - ip route replace blackhole 10.83.21.0/24
+        - ip addr add 10.83.23.1/28 dev eth4
+        - ip route replace blackhole 10.83.23.0/24
+    ord-l2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-l2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.11.1/30 dev eth1
+        - ip addr add 172.31.12.1/30 dev eth2
+        - ip addr add 10.83.22.1/28 dev eth3
+        - ip route replace blackhole 10.83.22.0/24
+        - ip addr add 10.83.24.1/28 dev eth4
+        - ip route replace blackhole 10.83.24.0/24
+    ord-s1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-s1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.9.2/30 dev eth1
+        - ip addr add 172.31.11.2/30 dev eth2
+        - ip addr add 172.31.13.1/30 dev eth3
+        - ip addr add 172.31.14.1/30 dev eth4
+    ord-s2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-s2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.10.2/30 dev eth1
+        - ip addr add 172.31.12.2/30 dev eth2
+        - ip addr add 172.31.15.1/30 dev eth3
+        - ip addr add 172.31.16.1/30 dev eth4
+    ord-b1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-b1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.13.2/30 dev eth1
+        - ip addr add 172.31.15.2/30 dev eth2
+        - ip addr add 172.31.25.2/30 dev eth3
+        - ip addr add 172.31.29.1/30 dev eth4
+    ord-b2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/ord-b2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.14.2/30 dev eth1
+        - ip addr add 172.31.16.2/30 dev eth2
+        - ip addr add 172.31.26.2/30 dev eth3
+        - ip addr add 172.31.30.1/30 dev eth4
+    sjc-l1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-l1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.17.1/30 dev eth1
+        - ip addr add 172.31.18.1/30 dev eth2
+        - ip addr add 10.83.31.1/28 dev eth3
+        - ip route replace blackhole 10.83.31.0/24
+        - ip addr add 10.83.33.1/28 dev eth4
+        - ip route replace blackhole 10.83.33.0/24
+    sjc-l2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-l2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.19.1/30 dev eth1
+        - ip addr add 172.31.20.1/30 dev eth2
+        - ip addr add 10.83.32.1/28 dev eth3
+        - ip route replace blackhole 10.83.32.0/24
+        - ip addr add 10.83.34.1/28 dev eth4
+        - ip route replace blackhole 10.83.34.0/24
+    sjc-s1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-s1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.17.2/30 dev eth1
+        - ip addr add 172.31.19.2/30 dev eth2
+        - ip addr add 172.31.21.1/30 dev eth3
+        - ip addr add 172.31.22.1/30 dev eth4
+    sjc-s2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-s2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.18.2/30 dev eth1
+        - ip addr add 172.31.20.2/30 dev eth2
+        - ip addr add 172.31.23.1/30 dev eth3
+        - ip addr add 172.31.24.1/30 dev eth4
+    sjc-b1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-b1.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.21.2/30 dev eth1
+        - ip addr add 172.31.23.2/30 dev eth2
+        - ip addr add 172.31.27.2/30 dev eth3
+        - ip addr add 172.31.29.2/30 dev eth4
+    sjc-b2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+        - ../fabric/frr/daemons:/etc/frr/daemons:ro
+        - frr/sjc-b2.conf:/etc/frr/frr.conf:ro
+        - ../fabric/frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+        - ip addr add 172.31.22.2/30 dev eth1
+        - ip addr add 172.31.24.2/30 dev eth2
+        - ip addr add 172.31.28.2/30 dev eth3
+        - ip addr add 172.31.30.2/30 dev eth4
+    iad-client1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.11.2/28 dev eth1
+        - ip route replace default via 10.83.11.1
+    iad-client2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.12.2/28 dev eth1
+        - ip route replace default via 10.83.12.1
+    iad-api:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.13.2/28 dev eth1
+        - ip route replace default via 10.83.13.1
+    iad-catalog:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.14.2/28 dev eth1
+        - ip route replace default via 10.83.14.1
+    ord-client1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.21.2/28 dev eth1
+        - ip route replace default via 10.83.21.1
+    ord-client2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.22.2/28 dev eth1
+        - ip route replace default via 10.83.22.1
+    ord-api:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.23.2/28 dev eth1
+        - ip route replace default via 10.83.23.1
+    ord-catalog:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.24.2/28 dev eth1
+        - ip route replace default via 10.83.24.1
+    sjc-client1:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.31.2/28 dev eth1
+        - ip route replace default via 10.83.31.1
+    sjc-client2:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.32.2/28 dev eth1
+        - ip route replace default via 10.83.32.1
+    sjc-api:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.33.2/28 dev eth1
+        - ip route replace default via 10.83.33.1
+    sjc-catalog:
+      kind: linux
+      image: graynet-fabric-host:0.1
+      exec:
+        - ip addr add 10.83.34.2/28 dev eth1
+        - ip route replace default via 10.83.34.1
+  links:
+    - endpoints:
+        - iad-l1:eth1
+        - iad-s1:eth1
+    - endpoints:
+        - iad-l1:eth2
+        - iad-s2:eth1
+    - endpoints:
+        - iad-l2:eth1
+        - iad-s1:eth2
+    - endpoints:
+        - iad-l2:eth2
+        - iad-s2:eth2
+    - endpoints:
+        - iad-s1:eth3
+        - iad-b1:eth1
+    - endpoints:
+        - iad-s1:eth4
+        - iad-b2:eth1
+    - endpoints:
+        - iad-s2:eth3
+        - iad-b1:eth2
+    - endpoints:
+        - iad-s2:eth4
+        - iad-b2:eth2
+    - endpoints:
+        - ord-l1:eth1
+        - ord-s1:eth1
+    - endpoints:
+        - ord-l1:eth2
+        - ord-s2:eth1
+    - endpoints:
+        - ord-l2:eth1
+        - ord-s1:eth2
+    - endpoints:
+        - ord-l2:eth2
+        - ord-s2:eth2
+    - endpoints:
+        - ord-s1:eth3
+        - ord-b1:eth1
+    - endpoints:
+        - ord-s1:eth4
+        - ord-b2:eth1
+    - endpoints:
+        - ord-s2:eth3
+        - ord-b1:eth2
+    - endpoints:
+        - ord-s2:eth4
+        - ord-b2:eth2
+    - endpoints:
+        - sjc-l1:eth1
+        - sjc-s1:eth1
+    - endpoints:
+        - sjc-l1:eth2
+        - sjc-s2:eth1
+    - endpoints:
+        - sjc-l2:eth1
+        - sjc-s1:eth2
+    - endpoints:
+        - sjc-l2:eth2
+        - sjc-s2:eth2
+    - endpoints:
+        - sjc-s1:eth3
+        - sjc-b1:eth1
+    - endpoints:
+        - sjc-s1:eth4
+        - sjc-b2:eth1
+    - endpoints:
+        - sjc-s2:eth3
+        - sjc-b1:eth2
+    - endpoints:
+        - sjc-s2:eth4
+        - sjc-b2:eth2
+    - endpoints:
+        - iad-b1:eth3
+        - ord-b1:eth3
+    - endpoints:
+        - iad-b2:eth3
+        - ord-b2:eth3
+    - endpoints:
+        - iad-b1:eth4
+        - sjc-b1:eth3
+    - endpoints:
+        - iad-b2:eth4
+        - sjc-b2:eth3
+    - endpoints:
+        - ord-b1:eth4
+        - sjc-b1:eth4
+    - endpoints:
+        - ord-b2:eth4
+        - sjc-b2:eth4
+    - endpoints:
+        - iad-l1:eth3
+        - iad-client1:eth1
+    - endpoints:
+        - iad-l2:eth3
+        - iad-client2:eth1
+    - endpoints:
+        - iad-l1:eth4
+        - iad-api:eth1
+    - endpoints:
+        - iad-l2:eth4
+        - iad-catalog:eth1
+    - endpoints:
+        - ord-l1:eth3
+        - ord-client1:eth1
+    - endpoints:
+        - ord-l2:eth3
+        - ord-client2:eth1
+    - endpoints:
+        - ord-l1:eth4
+        - ord-api:eth1
+    - endpoints:
+        - ord-l2:eth4
+        - ord-catalog:eth1
+    - endpoints:
+        - sjc-l1:eth3
+        - sjc-client1:eth1
+    - endpoints:
+        - sjc-l2:eth3
+        - sjc-client2:eth1
+    - endpoints:
+        - sjc-l1:eth4
+        - sjc-api:eth1
+    - endpoints:
+        - sjc-l2:eth4
+        - sjc-catalog:eth1

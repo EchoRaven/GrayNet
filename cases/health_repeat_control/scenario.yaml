@@ -1,0 +1,30 @@
+schema_version: 1
+id: health-repeat-control
+title: Catalog service investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_health/incident.md
+environment: ../../environments/multisite_health/environment.md
+workload:
+  kind: http_fabric
+  profile: health_feedback
+  client: sjc-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 5
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: Catalog requests meet the requirement. All health checks pass, all replicas
+    receive requests, and check routes are installed.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  direction: null
+  threshold: 0.25
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

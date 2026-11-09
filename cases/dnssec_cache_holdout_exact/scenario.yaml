@@ -1,0 +1,33 @@
+schema_version: 1
+id: dnssec-cache-holdout-exact
+title: DNS replies after signed record republication
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dnssec_cache/incident.md
+environment: ../../environments/multisite_dnssec_cache/environment.md
+workload:
+  kind: dnssec_cache_fabric
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 5
+  layout: split
+  interval: wrap
+fault:
+  kind: retained_negative_answer
+ground_truth:
+  anomaly: true
+  component: sjc-catalog
+  component_aliases: []
+  mechanism: dns
+  diagnosis: sjc-catalog retained an exact NXDOMAIN reply for catalog.svc.graynet.test.
+    from the withdrawal. Both authorities now return the address. The resolver made
+    no new upstream queries for that name during the incident. The signed names resolved.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

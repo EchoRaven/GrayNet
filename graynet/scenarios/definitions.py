@@ -9,6 +9,21 @@ import yaml
 
 from graynet.paths import REPOSITORY_ROOT
 
+OPERATIONS_WORKLOAD = "operations_fabric"
+FABRIC_WORKLOADS = frozenset(
+    {
+        "http_fabric",
+        "dns_fabric",
+        "dns_cache_fabric",
+        "dnssec_cache_fabric",
+        "replica_fabric",
+        "tcp_close_fabric",
+        "tcp_nat_fabric",
+        "http_body_fabric",
+        OPERATIONS_WORKLOAD,
+    }
+)
+
 
 class CaseFormatError(ValueError):
     """A case definition is incomplete or internally inconsistent."""
@@ -65,6 +80,11 @@ class CaseDefinition:
     network: str | None = None
     environment_path: Path | None = None
     partial_path: PartialPathSpec | None = None
+
+    @property
+    def is_fabric(self) -> bool:
+        """Return whether the case uses the live fabric runner."""
+        return self.workload.get("kind") in FABRIC_WORKLOADS
 
 
 def _object(value: Any, field: str) -> dict[str, Any]:
@@ -243,10 +263,14 @@ def load_case(directory: Path | str) -> CaseDefinition:
     elif (
         component is not None
         or mechanism is not None
-        or (fault_kind != "none" and partial_path is None)
+        or (
+            fault_kind != "none"
+            and partial_path is None
+            and workload["kind"] != OPERATIONS_WORKLOAD
+        )
     ):
         raise CaseFormatError(
-            "a healthy control needs fault.kind: none and no component or mechanism"
+            "a healthy control needs null component and mechanism; incidental faults require a supported workload"
         )
     aliases = {}
     for field in ("component_aliases", "mechanism_aliases"):

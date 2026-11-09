@@ -73,7 +73,7 @@ def run_case(
             case.validation, baseline, incident, recovery
         ),
     )
-    fabric = case.workload.get("kind") == "http_fabric"
+    fabric = case.is_fabric
     if (case.partial_path is not None or fabric) and evaluator is not None:
         raise ValueError("this case requires its own diagnosis evaluator")
 

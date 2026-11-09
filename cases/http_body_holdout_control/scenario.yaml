@@ -1,0 +1,29 @@
+schema_version: 1
+id: http-body-holdout-control
+title: API response completeness
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_http_body/incident.md
+environment: ../../environments/multisite_http_body/environment.md
+workload:
+  kind: http_body_fabric
+  client: iad-client1
+  server: ord-api
+  server_ip: 10.83.23.2
+  target_site: ord
+  large_bytes: 262144
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: All clients received complete responses within the deadline for both
+    methods and sizes.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

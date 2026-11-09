@@ -77,6 +77,7 @@ def audit_case(case: CaseDefinition, network: NetworkSpec) -> dict[str, Any]:
             label.casefold() in components for label in (truth.component, *truth.component_aliases)
         ),
         "reference_mechanism_is_submittable": not truth.anomaly
+        or case.is_fabric
         or any(
             label.casefold() in mechanisms for label in (truth.mechanism, *truth.mechanism_aliases)
         ),

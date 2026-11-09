@@ -1,0 +1,32 @@
+schema_version: 1
+id: pool-steady
+title: Query pool steady
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_pool/incident.md
+environment: ../../environments/multisite_pool/environment.md
+workload:
+  kind: http_fabric
+  profile: connection_pool
+  client: iad-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  site: iad
+  spine: 1
+  seed: 0
+  trial: steady
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: The query groups meet their deadlines in the incident interval. Any warmup slowdown
+    is transient. The paths carry traffic after warmup without a sustained service violation.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

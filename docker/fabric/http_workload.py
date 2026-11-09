@@ -3,12 +3,15 @@
 import argparse
 import http.client
 import json
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 DELAY_FILE = Path("/tmp/graynet-http-delay-ms")
+RULE_FILE = Path("/tmp/graynet-http-classification")
+WORKER_LOG = Path("/tmp/graynet-http-workers.jsonl")
 PAYLOAD = b"x" * (64 * 1024)
 
 
@@ -54,6 +57,55 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 64
 
 
+class PooledService(Service):
+    """Track requests as they pass through the edge classification stage."""
+
+    def do_GET(self):
+        if self.path == "/health":
+            super().do_GET()
+            return
+        request_id = self.headers.get("X-Request-ID", "")
+        self._event(request_id, "classification_started")
+        if self.headers.get("User-Agent", "").endswith(" / mobile"):
+            # The affected rule fails to advance this request through classification.
+            # It holds a real worker slot until the rule is withdrawn.
+            while RULE_FILE.exists():
+                time.sleep(0.05)
+        self._event(request_id, "classification_finished")
+        try:
+            super().do_GET()
+        finally:
+            self._event(request_id, "response_finished")
+
+    @staticmethod
+    def _event(request_id: str, stage: str) -> None:
+        with WORKER_LOG.open("a") as log:
+            log.write(json.dumps({"id": request_id, "stage": stage}) + "\n")
+
+
+class PooledServer(Server):
+    """Serve requests with a fixed number of worker slots."""
+
+    def __init__(self, address, workers: int, *, tcp_nodelay: bool = False):
+        self.pool = ThreadPoolExecutor(max_workers=workers)
+        self.tcp_nodelay = tcp_nodelay
+        super().__init__(address, PooledService)
+
+    def get_request(self):
+        """Accept a connection using the configured TCP send policy."""
+        connection, address = super().get_request()
+        if self.tcp_nodelay:
+            connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        return connection, address
+
+    def process_request(self, request, client_address):
+        self.pool.submit(self.process_request_thread, request, client_address)
+
+    def server_close(self):
+        super().server_close()
+        self.pool.shutdown(wait=False, cancel_futures=True)
+
+
 def request(row, timeout, release=None):
     """Make one measured request on a new, identifiable TCP connection."""
     connection = http.client.HTTPConnection(
@@ -69,7 +121,10 @@ def request(row, timeout, release=None):
     received = 0
     status = "ok"
     try:
-        connection.request("GET", "/data", headers={"X-Request-ID": row["id"]})
+        headers = {"X-Request-ID": row["id"]}
+        if user_agent := row.get("user_agent"):
+            headers["User-Agent"] = user_agent
+        connection.request("GET", "/data", headers=headers)
         response = connection.getresponse()
         received = len(response.read())
         if response.status != 200 or received != len(PAYLOAD):
@@ -94,6 +149,8 @@ def main():
     serve = commands.add_parser("serve")
     serve.add_argument("address")
     serve.add_argument("port", type=int)
+    serve.add_argument("--workers", type=int)
+    serve.add_argument("--tcp-nodelay", action="store_true")
     batch = commands.add_parser("batch")
     batch.add_argument("requests")
     batch.add_argument("timeout", type=float)
@@ -101,7 +158,15 @@ def main():
     batch.add_argument("--offset", type=float, default=0.0)
     args = parser.parse_args()
     if args.command == "serve":
-        with Server((args.address, args.port), Service) as server:
+        address = (args.address, args.port)
+        if args.tcp_nodelay and not args.workers:
+            parser.error("--tcp-nodelay requires --workers")
+        service = (
+            PooledServer(address, args.workers, tcp_nodelay=args.tcp_nodelay)
+            if args.workers
+            else Server(address, Service)
+        )
+        with service as server:
             server.serve_forever()
     else:
         requests = json.loads(args.requests)

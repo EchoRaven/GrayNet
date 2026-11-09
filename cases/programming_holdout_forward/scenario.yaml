@@ -1,0 +1,36 @@
+schema_version: 1
+id: programming-holdout-forward
+title: Catalog endpoint update forward
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: ord-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 3
+  spines:
+  - 2
+  - 1
+fault:
+  kind: endpoint_forwarding_gap
+ground_truth:
+  anomaly: true
+  component: ord-s2
+  component_aliases: []
+  mechanism: routing
+  diagnosis: After the SJC service address was readmitted, ord-s2 learned the route
+    in BGP but its stopped forwarding process did not install it in the kernel. Connections
+    from ORD to the readmitted SJC service address timed out if their SYN used ord-s2.
+    Other ORD paths and the IAD client worked.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

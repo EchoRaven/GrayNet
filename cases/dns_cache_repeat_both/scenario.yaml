@@ -1,0 +1,38 @@
+schema_version: 1
+id: dns-cache-repeat-both
+title: Service discovery after a DNS update
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns_cache/incident.md
+environment: ../../environments/multisite_dns_cache/environment.md
+workload:
+  kind: dns_cache_fabric
+  client: ord-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 2
+  layout: shared
+fault:
+  kind: paired_negative_answers
+ground_truth:
+  anomaly: true
+  component: ord-catalog
+  component_aliases:
+  - sjc-api
+  mechanism: dns
+  diagnosis: ord-catalog retained NXDOMAIN for catalog.svc.graynet.test. after both
+    authorities restored the record. The resolver learned the negative reply while
+    the record was absent, and the incident capture shows no new upstream query for
+    that name. sjc-api still lacked inventory.stock.graynet.test., while iad-api returned
+    its address. sjc-catalog and ord-catalog queried sjc-api and received fresh NXDOMAIN
+    replies. Resolvers using the authority with the record returned the address. Fixing
+    inventory upstream left the negative catalog reply in the resolver until the cache
+    entry was cleared.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

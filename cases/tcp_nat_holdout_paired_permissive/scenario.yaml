@@ -1,0 +1,32 @@
+schema_version: 1
+id: tcp-nat-holdout-paired-permissive
+title: API uploads through two translators
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_nat/incident.md
+environment: ../../environments/multisite_tcp_nat/environment.md
+workload:
+  kind: tcp_nat_fabric
+  client: ord-client1
+  server: sjc-api
+  server_ip: 10.83.33.2
+  placement: 3
+  handoffs: 2
+  drop_index: 0
+fault:
+  kind: none
+  comparison: permissive
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: Both uploads change forward translators, but ord-api still restores the
+    virtual source addresses in the replies. The service meets its requirement.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

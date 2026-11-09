@@ -1,0 +1,38 @@
+schema_version: 1
+id: dnssec-cache-repeat-both
+title: DNS replies after signed record republication
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dnssec_cache/incident.md
+environment: ../../environments/multisite_dnssec_cache/environment.md
+workload:
+  kind: dnssec_cache_fabric
+  client: ord-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 2
+  layout: shared
+  interval: wrap
+fault:
+  kind: paired_cached_denials
+ground_truth:
+  anomaly: true
+  component: ord-catalog
+  component_aliases: []
+  mechanism: dns
+  diagnosis: ord-catalog retained an exact NXDOMAIN reply for catalog.svc.graynet.test.
+    from the withdrawal. Both authorities now return the address. The resolver made
+    no new upstream queries for that name during the incident. ord-catalog learned
+    a signed NSEC interval while querying victor.secure.graynet.test. during withdrawal.
+    It reused the interval to synthesize NXDOMAIN for zulu.secure.graynet.test. after
+    ord-api restored the record. The resolver did not query zulu.secure.graynet.test.
+    during withdrawal. bravo.secure.graynet.test. lies outside the retained interval
+    and resolved. Clearing the exact catalog reply left the signed denial in place.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
