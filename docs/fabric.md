@@ -445,3 +445,26 @@ Google observed a similar failure after port reuse through a managed
 network proxy. The lab uses an address handoff and packet filtering to
 reproduce the TCP behavior described in the report.
 [Google Cloud incident report](https://cloud.google.com/blog/products/networking/the-three-layer-gke-network-mystery)
+
+## Replies after a change of translator
+
+The worker opens an HTTP connection through one destination translator.
+After the server accepts an upload, the worker sends the body through
+another translator. Replies still pass through the first translator.
+Linux connection tracking checks each acknowledgment against the bytes
+that translator observed.
+
+The cases compare successful uploads with resets and timeouts. A reply
+that fails tracking can leave with the backend's address. The client
+then resets the unexpected connection. If the translator discards the
+reply, the upload times out. The combined case produces both outcomes
+for different virtual service addresses. GETs and direct uploads provide
+working comparisons.
+
+The evaluator checks the addresses and sequence numbers on both sides
+of the translators. It also checks recovery after enabling permissive
+tracking while the forward path still changes. The lab reproduces the
+translation and reset behavior reported in the Kubernetes investigation.
+It uses a controlled path change to give the first translator an
+incomplete view of the upload.
+[Kubernetes investigation](https://v1-32.docs.kubernetes.io/blog/2019/03/29/kube-proxy-subtleties-debugging-an-intermittent-connection-reset/)

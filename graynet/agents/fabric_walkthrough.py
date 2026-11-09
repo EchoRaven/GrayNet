@@ -11,6 +11,7 @@ from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.agents.programming_walkthrough import diagnose_programming
 from graynet.agents.replication_walkthrough import diagnose_replication
 from graynet.agents.tcp_close_walkthrough import diagnose_tcp_close
+from graynet.agents.tcp_nat_walkthrough import diagnose_tcp_nat
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
 from graynet.tools.fabric import MAX_TRACES
@@ -65,6 +66,8 @@ class FabricWalkthrough:
             return replace(diagnose_control(call, inventory), evidence=self._references())
         if "forwarding_history" in tools:
             return replace(diagnose_programming(call, inventory), evidence=self._references())
+        if "translation_counters" in tools:
+            return replace(diagnose_tcp_nat(call, inventory), evidence=self._references())
         if "packet_headers" in tools:
             return replace(diagnose_tcp_close(call, inventory), evidence=self._references())
         if "resolver_upstream" in tools:
