@@ -26,15 +26,18 @@ STREAM = "/opt/graynet/edge_traffic.py"
 STREAM_PID = "/tmp/graynet-edge-traffic.pid"
 BULK_PORT = "5201"
 BIN_SECONDS = 0.006
-BURST_MEAN_MBPS = 24
+BURST_BIN_SECONDS = 0.010
+BURST_MEAN_MBPS = 26
 BURST_FIXTURE = "burst_profile.json"
 
 
-def byte_schedule(samples: list[int], mean_mbps: int) -> list[int]:
+def byte_schedule(
+    samples: list[int], mean_mbps: int, *, interval: float = BIN_SECONDS
+) -> list[int]:
     """Scale a measured sequence while preserving its relative byte volumes."""
     if not samples or any(type(n) is not int or n < 0 for n in samples) or sum(samples) == 0:
         raise ValueError("the traffic schedule needs nonnegative byte counts and a nonzero volume")
-    target = mean_mbps * 1_000_000 * BIN_SECONDS * len(samples) / 8
+    target = mean_mbps * 1_000_000 * interval * len(samples) / 8
     scale = target / sum(samples)
     return [round(value * scale) for value in samples]
 
@@ -120,12 +123,14 @@ class FabricEdgeIncident:
         if self.kind == "burst_congestion":
             fixture = self.backend.case.topology.parent / BURST_FIXTURE
             profile = json.loads(fixture.read_text(encoding="utf-8"))
-            self.profile = byte_schedule(profile["ingress_bytes"], BURST_MEAN_MBPS)
+            self.profile = byte_schedule(
+                profile["ingress_bytes"], BURST_MEAN_MBPS, interval=BURST_BIN_SECONDS
+            )
             self.backend.evidence["traffic_profile"] = profile | {
-                "lab_interval_ms": BIN_SECONDS * 1000,
+                "lab_interval_ms": BURST_BIN_SECONDS * 1000,
                 "lab_bin_bytes": self.profile,
             }
-            self._start_stream(self._smooth())
+            self._start_stream(self._smooth(), interval=BURST_BIN_SECONDS)
         else:
             mean = 91 if self.kind == "backup_congestion" else 50
             self._start_stream(byte_schedule([1], mean))
@@ -133,7 +138,7 @@ class FabricEdgeIncident:
         self.backend._measure_phase("earlier")
         if self.kind == "burst_congestion":
             self._stop_stream()
-            self._start_stream(self.profile)
+            self._start_stream(self.profile, interval=BURST_BIN_SECONDS)
         else:
             self.policy_changed = True
             self._change_policy(active=True)
@@ -148,7 +153,7 @@ class FabricEdgeIncident:
         if self.kind != "route_leak_congestion":
             self._stop_stream()
         if self.kind == "burst_congestion" and self.profile:
-            self._start_stream(self._smooth())
+            self._start_stream(self._smooth(), interval=BURST_BIN_SECONDS)
 
     def _smooth(self) -> list[int]:
         total, count = sum(self.profile), len(self.profile)
@@ -190,7 +195,7 @@ class FabricEdgeIncident:
             time.sleep(0.2)
         raise CommandError(f"the expected route to the client site did not converge on {node}")
 
-    def _start_stream(self, profile: list[int]) -> None:
+    def _start_stream(self, profile: list[int], *, interval: float = BIN_SECONDS) -> None:
         self.sending = True
         self.backend._docker(
             self.sender,
@@ -199,7 +204,7 @@ class FabricEdgeIncident:
             "send",
             self.source,
             self.destination,
-            str(BIN_SECONDS),
+            str(interval),
             json.dumps(profile),
             detached=True,
         )

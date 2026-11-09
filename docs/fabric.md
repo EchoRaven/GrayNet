@@ -170,7 +170,7 @@ its own traffic. [Backup path incident](https://blog.cloudflare.com/cloudflare-i
 The burst case uses 64 consecutive ingress byte counts from the public
 Millisampler data. The fixture gives the source file, checksum, field, and
 starting index. The sender scales the byte counts to fit the lab and uses
-six milliseconds per sample. The smooth comparison sends the same planned
+ten milliseconds per sample. The smooth comparison sends the same planned
 volume over the same period. [Millisampler data](https://github.com/facebookresearch/Millisampler-data) ·
 [Replay fixture](../environments/fabric_edge/burst_profile.json)
 

@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from graynet.environments.containerlab import create_backend
-from graynet.environments.fabric_edge import BIN_SECONDS, BURST_MEAN_MBPS, bgp_routes, byte_schedule
+from graynet.environments.fabric_edge import (
+    BURST_BIN_SECONDS,
+    BURST_MEAN_MBPS,
+    bgp_routes,
+    byte_schedule,
+)
 from graynet.evaluation.fabric_diagnosis import service_impact
 from graynet.evaluation.fabric_judge import active_questions
 from graynet.scenarios.definitions import load_case
@@ -30,11 +35,11 @@ def test_burst_replay_scales_mean_and_retains_quiet_and_peak_bins():
     fixture = ROOT / "environments" / "fabric_edge" / "burst_profile.json"
     source = json.loads(fixture.read_text())
     samples = source["ingress_bytes"]
-    schedule = byte_schedule(samples, BURST_MEAN_MBPS)
+    schedule = byte_schedule(samples, BURST_MEAN_MBPS, interval=BURST_BIN_SECONDS)
     assert len(schedule) == len(samples) == 64
     assert max(schedule) > 8 * sum(schedule) / len(schedule)
     assert 0 in schedule
-    assert 8e-6 * sum(schedule) / (len(schedule) * BIN_SECONDS) == pytest.approx(
+    assert 8e-6 * sum(schedule) / (len(schedule) * BURST_BIN_SECONDS) == pytest.approx(
         BURST_MEAN_MBPS, abs=0.001
     )
 
