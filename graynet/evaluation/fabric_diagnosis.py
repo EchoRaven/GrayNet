@@ -209,12 +209,11 @@ def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
         (
             entry["result"]["deadline_ms"]
             for entry in trace
-            if entry["tool"] in ("request_metrics", "http_probe")
+            if entry["tool"] in ("request_metrics", "trace_requests", "http_probe")
+            and entry["result"].get("deadline_ms") is not None
         ),
         None,
     )
-    if deadline is None:
-        return []
     requests = {
         row["id"]: row
         for entry in trace
@@ -222,14 +221,18 @@ def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
         for row in entry["result"]["requests"]
     }
     failed = [
-        row for row in requests.values() if row["status"] != "ok" or row["latency_ms"] > deadline
+        row
+        for row in requests.values()
+        if row["status"] != "ok" or (deadline is not None and row["latency_ms"] > deadline)
     ]
     healthy = [
-        row for row in requests.values() if row["status"] == "ok" and row["latency_ms"] <= deadline
+        row
+        for row in requests.values()
+        if row["status"] == "ok" and (deadline is None or row["latency_ms"] <= deadline)
     ]
     return [
         *_forwarding_findings(trace, failed, healthy),
-        *_processing_findings(failed, healthy, deadline),
+        *(_processing_findings(failed, healthy, deadline) if deadline is not None else []),
         *_congestion_findings(trace, failed, healthy),
     ]
 

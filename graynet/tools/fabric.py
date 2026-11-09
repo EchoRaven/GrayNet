@@ -160,13 +160,14 @@ class FabricTools(NetworkTools):
         if not set(request_ids) <= rows.keys():
             raise ValueError("one or more request IDs were not observed during the incident")
         return {
+            "deadline_ms": self.backend.limit_ms,
             "requests": [
                 {
                     **self._public_request(rows[key]),
                     "processing_ms": data["replica_logs"][rows[key]["replica"]].get(key),
                 }
                 for key in request_ids
-            ]
+            ],
         }
 
     def _probe(self, client: str, replica: str, count: int) -> dict:

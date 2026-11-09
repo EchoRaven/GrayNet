@@ -121,7 +121,7 @@ class FabricCodex:
         account = Path.home() / ".codex-eval"
         auth = account / "auth.json"
         try:
-            if auth.is_symlink():
+            if account.is_symlink() or auth.is_symlink():
                 raise ValueError("the authentication file is a symlink")
             record = json.loads(auth.read_text(encoding="utf-8"))
             if (
@@ -220,6 +220,8 @@ You have {self.timeout} seconds and {self.max_calls} network tool calls.
             ],
             "mcp_servers.network.required": True,
             "mcp_servers.network.tool_timeout_sec": 35,
+            "mcp_servers.network.default_tools_approval_mode": "auto",
+            "mcp_servers.network.enabled_tools": [tool["name"] for tool in public["tools"]],
         }
         if self.effort is not None:
             config["model_reasoning_effort"] = self.effort
@@ -302,7 +304,11 @@ You have {self.timeout} seconds and {self.max_calls} network tool calls.
             for event in events
         ):
             raise CodexRuntimeError("the agent used an operation outside the fabric interface")
-        if process.returncode or not calls or not usage.get("output_tokens"):
+        if (
+            process.returncode
+            or not any(call.get("status") == "completed" for call in calls)
+            or not usage.get("output_tokens")
+        ):
             raise CodexRuntimeError("Codex did not complete a live MCP investigation")
         answer = parse_fabric_answer(
             json.loads((self.artifacts / "diagnosis.json").read_text(encoding="utf-8"))

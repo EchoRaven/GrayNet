@@ -180,6 +180,26 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
         )
         assert score.service_impact == score.fault_location == score.mechanism == "correct"
         assert score.affected_traffic == scope_grade
+    if tool == "trace_requests":
+        # Older recordings have TCP outcomes but no deadline field on a trace.
+        del packets["result"]["deadline_ms"]
+        answer = FabricDiagnosis(
+            None,
+            None,
+            "leaf3",
+            "packet_loss",
+            "Both services lose packets on the destination rack.",
+            ("obs-0003",),
+        )
+        score = score_fabric_diagnosis(
+            answer,
+            trace,
+            expected_impact=True,
+            expected_scope=("destination-prefix:10.70.3.0/24",),
+            expected_component="leaf3",
+            expected_mechanism="packet_loss",
+        )
+        assert score.fault_location == score.mechanism == "correct"
 
 
 def test_http_probe_limits_targets_count_and_session_budget(monkeypatch):
