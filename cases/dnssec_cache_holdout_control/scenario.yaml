@@ -1,0 +1,31 @@
+schema_version: 1
+id: dnssec-cache-holdout-control
+title: DNS replies after signed record republication
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dnssec_cache/incident.md
+environment: ../../environments/multisite_dnssec_cache/environment.md
+workload:
+  kind: dnssec_cache_fabric
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 5
+  layout: split
+  interval: wrap
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: The authorities restored the records and all resolver and name pairs
+    resolved.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
