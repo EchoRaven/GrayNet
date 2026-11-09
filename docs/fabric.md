@@ -191,3 +191,41 @@ packets when the sender switches back to smooth traffic.
 
 Use the live command above with an edge case directory. Rebuild the workload
 image on the VM first. The image includes the traffic sender.
+
+## Three-site incidents
+
+The `multisite` fabric has 18 FRR routers. Each site has two access routers,
+two spines, and two border routers. Two backbone paths connect each pair
+of sites. Each site has two client groups and two service replicas. The
+HTTP workload runs across all sites while a background transfer shares the
+backbone.
+
+| Case directory | Change |
+| --- | --- |
+| `multisite_control` | Routing and workers stay healthy. |
+| `multisite_detour` | A border router withdraws client prefixes from its local spines. The same traffic moves onto a smaller backbone link. |
+| `multisite_worker_stall` | A request pattern holds the HTTP worker slots in the classification stage. |
+| `multisite_overlap` | Both changes occur. Some requests share both causes. |
+
+The four cases use the same alert, workload, service requirement, and
+tools. The evaluator measures groups affected by routing only, workers
+only, both, or neither. It checks the return path, queue counters, and
+worker state. Degraded runs must exceed 5% HTTP deadline misses in all
+three incident windows. An affected group must miss at least half of its
+requests. A group that should stay healthy must miss no more than 3.5%.
+For the combined case, the evaluator removes each fault separately,
+measures the remaining impact, then restores both components.
+
+The lab follows the June 2024 report's two independent causes. It uses an
+FRR export policy change to model the shift in backbone traffic. A small
+HTTP service models the request classification stall with a fixed worker
+pool. The lab uses its own topology, rule, and timing. It does not use
+Cloudflare's traffic or reproduce its internal implementation.
+[Cloudflare incident report](https://blog.cloudflare.com/cloudflare-incident-on-june-20-2024)
+
+The operator can compare client and replica pairs in `request_metrics`,
+trace requests from both phases, inspect the selected routes and queues,
+and query application stage counters with `service_workers`. The
+checklist scores each cause separately and requires evidence for its
+location, mechanism, and scope. Use the same live run command with one of
+the case directories above. Rebuild the workload image on the VM first.

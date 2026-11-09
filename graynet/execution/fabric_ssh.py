@@ -21,6 +21,7 @@ from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.fabric import FabricBackend
 from graynet.environments.fabric_edge import EDGE_KINDS
+from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
 from graynet.evaluation.judge import EvaluationResult, identity_digest
@@ -350,7 +351,11 @@ def run_live_fabric(
     if (artifacts.agent / "logs" / "events.jsonl").is_file():
         save_trajectory(artifacts.agent, trace=trace, metadata=record["agent"])
     if score is None:
-        identity = fabric_judge_identity(judge, causal=case.fault["kind"] in EDGE_KINDS)
+        identity = fabric_judge_identity(
+            judge,
+            causal=case.fault["kind"] in EDGE_KINDS,
+            multisite=case.network == MULTISITE_NETWORK,
+        )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:
         artifacts.stage("judgment")

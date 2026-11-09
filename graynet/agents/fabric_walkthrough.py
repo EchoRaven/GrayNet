@@ -3,6 +3,7 @@
 import json
 
 from graynet.agents.base import FabricDiagnosis
+from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
 from graynet.tools.fabric import MAX_TRACES, FabricTools
@@ -47,6 +48,12 @@ class FabricWalkthrough:
                 else "The measured windows do not establish a repeatable service violation."
             )
             return FabricDiagnosis(state, None, None, None, explanation, self._references())
+
+        if any(tool["name"] == "service_workers" for tool in self.tools.definitions()):
+            scope, location, cause, explanation = diagnose_multisite(
+                call, inventory, active["allowed_miss_fraction"]
+            )
+            return FabricDiagnosis(True, scope, location, cause, explanation, self._references())
 
         for group in ("service", "client_rack", "replica"):
             call("request_metrics", phase="incident", group_by=group)

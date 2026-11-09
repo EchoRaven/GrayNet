@@ -12,6 +12,13 @@ from graynet.agents.fabric_codex import parse_fabric_answer
 from graynet.artifacts.records import path_component, validate_result_record, write_json
 from graynet.environments.fabric import expected_fabric_scope
 from graynet.environments.fabric_edge import EDGE_KINDS
+from graynet.environments.fabric_multisite import (
+    APPLICATION_FAULT,
+    COMBINED_FAULT,
+    NETWORK_FAULT,
+    PLACEMENTS,
+)
+from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
@@ -35,11 +42,30 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     scenario = yaml.safe_load(content)
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] != "http_fabric":
         raise ValueError("archived scenario does not match the fabric run")
+    kind = scenario["fault"]["kind"]
+    if scenario.get("network") == MULTISITE_NETWORK:
+        clients, services = PLACEMENTS[scenario["workload"]["placement"]]
+        faults = []
+        if kind in (NETWORK_FAULT, COMBINED_FAULT):
+            faults.append("network")
+        if kind in (APPLICATION_FAULT, COMBINED_FAULT):
+            faults.append("application")
+        return {
+            **truth,
+            "service_violation": impact,
+            "multisite_faults": faults,
+            "network_scope": {"client_site": clients, "service_site": services}
+            if "network" in faults
+            else None,
+            "application_scope": {"replica": f"{services}-api"}
+            if "application" in faults
+            else None,
+        }
     return {
         **truth,
         "affected_traffic": expected_fabric_scope(scenario["fault"]),
         "service_violation": impact,
-        **({"causal_chain": True} if scenario["fault"]["kind"] in EDGE_KINDS else {}),
+        **({"causal_chain": True} if kind in EDGE_KINDS else {}),
     }
 
 

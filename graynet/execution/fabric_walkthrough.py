@@ -7,8 +7,8 @@ from graynet.agents.fabric_walkthrough import MAX_CALLS, TIMEOUT_SECONDS, Fabric
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.fabric import FabricBackend
-from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis
-from graynet.evaluation.integrity import audit_observations
+from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis, service_impact
+from graynet.evaluation.integrity import audit_evidence, audit_observations
 from graynet.execution.runner import CaseRun, run_case
 from graynet.scenarios.definitions import CaseDefinition
 from graynet.tools.fabric import FabricTools
@@ -69,12 +69,20 @@ def fabric_score(
         return None
     answer = result.agent_answer
     assert isinstance(answer, FabricDiagnosis)
+    expected_impact = backend.evidence["phases"]["incident"]["impact"]["service_violation"]
+    if backend.multisite is not None:
+        cited = [entry for entry in trace if entry.get("observation_id") in answer.evidence]
+        return {
+            "service_impact_correct": answer.detected == expected_impact,
+            "cited_service_impact": service_impact(cited),
+            "evidence_audit": audit_evidence(answer, trace),
+        }
     truth = case.ground_truth
     return asdict(
         score_fabric_diagnosis(
             answer,
             trace,
-            expected_impact=backend.evidence["phases"]["incident"]["impact"]["service_violation"],
+            expected_impact=expected_impact,
             expected_scope=backend.expected_scope(),
             expected_component=truth.component,
             expected_mechanism=truth.mechanism,

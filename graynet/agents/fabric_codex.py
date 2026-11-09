@@ -113,7 +113,15 @@ class FabricCodex:
         write_json(schema, fabric_answer_schema(self.max_calls))
         time_context = ""
         mechanism = "Use packet_loss, delay, or congestion\nwhere supported."
-        if any(
+        multisite = any(tool["name"] == "service_workers" for tool in public["tools"])
+        if multisite:
+            time_context = (
+                "\nExplain each supported cause and the traffic it affects. "
+                "Several faults can cause the same symptom. "
+                "The network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif any(
             "route_history" in tool["inputSchema"]["properties"].get("view", {}).get("enum", [])
             for tool in public["tools"]
         ):
@@ -124,6 +132,13 @@ class FabricCodex:
                 "The network inventory provides context and cannot be cited as evidence.\n"
             )
             mechanism = "Name the mechanism supported by the evidence."
+        scope = (
+            "Use affected_traffic to list the scope of each supported cause."
+            if multisite
+            else "Express affected_traffic with one or more predicates that apply together. Use\n"
+            "service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or\n"
+            "return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix."
+        )
         prompt = f"""{public["incident"].strip()}
 
 {public["environment"].strip()}
@@ -133,9 +148,7 @@ metrics. Inspect affected and healthy request traces and router state. Use at le
 http_probe to test your interpretation. Choose the client and replica based on the evidence.
 {time_context}
 Return a structured diagnosis. Set detected to whether the measured service requirement was
-violated. Express affected_traffic with one or more predicates that apply together. Use
-service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or
-return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix.
+violated. {scope}
 Use a router, replica, or router:interface for component. {mechanism} Use null for any conclusion that is uncertain or does not apply.
 
 Put your reasoning in explanation. The evidence array contains only distinct bare IDs
