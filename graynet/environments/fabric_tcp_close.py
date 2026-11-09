@@ -161,6 +161,8 @@ class TcpCloseBackend(ContainerlabBackend):
             self.namespaces[self.current],
         )
         self._ns(self.previous, "sysctl", "-qw", "net.ipv4.ip_forward=1")
+        # Look up the current route for the alias instead of reusing the earlier socket route.
+        self._ns(self.previous, "sysctl", "-qw", "net.ipv4.tcp_early_demux=0")
         for node, interface, address in (
             (self.previous, GATEWAY_LINK, GATEWAY_IP),
             (self.current, WORKER_LINK, WORKER_IP),
@@ -312,7 +314,8 @@ class TcpCloseBackend(ContainerlabBackend):
             batches[row["client"]].append(row)
 
         def send(node, batch):
-            return json.loads(self._program(node, "requests", json.dumps(batch)))
+            mode = "previous" if node == self.previous else "requests"
+            return json.loads(self._program(node, mode, json.dumps(batch)))
 
         with ThreadPoolExecutor(max_workers=len(batches)) as pool:
             jobs = [pool.submit(send, node, batch) for node, batch in batches.items()]

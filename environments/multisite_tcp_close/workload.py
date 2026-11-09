@@ -10,6 +10,7 @@ from threading import Thread
 REQUEST = b"GET /health HTTP/1.1\r\nHost: api.graynet.test\r\nConnection: close\r\n\r\n"
 RESPONSE = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
 DEADLINE_SECONDS = 2.7
+CLOSE_ACK_WAIT_SECONDS = 0.25
 
 
 def serve_connection(connection):
@@ -35,7 +36,7 @@ def serve(address, port):
             Thread(target=serve_connection, args=(connection,), daemon=True).start()
 
 
-def request(row):
+def request(row, *, wait_for_close_ack=False):
     """Record the connect and response outcomes for one request."""
     started = time.time()
     status = "ok"
@@ -48,9 +49,13 @@ def request(row):
             client.connect((row["destination"], row["port"]))
             stage = "response"
             client.sendall(REQUEST)
+            client.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)
             with client.makefile("rb") as response:
                 if response.read() != RESPONSE:
                     status = "http_error"
+            if wait_for_close_ack:
+                # Give Linux time to ACK the server FIN before sending our own FIN.
+                time.sleep(CLOSE_ACK_WAIT_SECONDS)
     except TimeoutError:
         status = "timeout"
     except OSError as error:
@@ -70,7 +75,16 @@ def request(row):
 if __name__ == "__main__":
     if sys.argv[1] == "serve":
         serve(sys.argv[2], int(sys.argv[3]))
-    elif sys.argv[1] == "requests":
+    elif sys.argv[1] in ("requests", "previous"):
         rows = json.loads(sys.argv[2])
         with ThreadPoolExecutor(max_workers=len(rows)) as pool:
-            print(json.dumps(list(pool.map(request, rows))))
+            print(
+                json.dumps(
+                    list(
+                        pool.map(
+                            lambda row: request(row, wait_for_close_ack=sys.argv[1] == "previous"),
+                            rows,
+                        )
+                    )
+                )
+            )
