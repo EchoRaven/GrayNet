@@ -40,7 +40,7 @@ def service_impact(trace: list[dict]) -> bool | None:
         for entry in trace
         if entry["tool"] == "request_metrics"
     }
-    if reports.keys() != {"baseline", "incident"}:
+    if not {"baseline", "incident"} <= reports.keys():
         return None
     allowed = reports["baseline"]["allowed_miss_fraction"]
     # The tool groups partition the same workload. Combine request counts
@@ -55,6 +55,8 @@ def service_impact(trace: list[dict]) -> bool | None:
     if min(len(base), len(active)) < 3 or any(value >= allowed for value in base):
         return None
     votes = [value >= allowed for value in active]
+    if required := reports["incident"].get("windows_to_violate"):
+        return sum(votes) >= required
     if all(votes):
         return True
     if not any(votes):

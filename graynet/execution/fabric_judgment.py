@@ -11,6 +11,7 @@ import yaml
 from graynet.agents.fabric_codex import parse_fabric_answer
 from graynet.artifacts.records import path_component, validate_result_record, write_json
 from graynet.environments.fabric import expected_fabric_scope
+from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
@@ -38,6 +39,7 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
         **truth,
         "affected_traffic": expected_fabric_scope(scenario["fault"]),
         "service_violation": impact,
+        **({"causal_chain": True} if scenario["fault"]["kind"] in EDGE_KINDS else {}),
     }
 
 

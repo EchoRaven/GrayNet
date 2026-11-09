@@ -112,6 +112,7 @@ class FabricCodex:
         schema = inputs / "diagnosis.schema.json"
         write_json(schema, fabric_answer_schema(self.max_calls))
         time_context = ""
+        mechanism = "Use packet_loss, delay, or congestion\nwhere supported."
         if any(
             "route_history" in tool["inputSchema"]["properties"].get("view", {}).get("enum", [])
             for tool in public["tools"]
@@ -121,6 +122,7 @@ class FabricCodex:
                 "Scope can include client-rack:<router> and replica-rack:<router>. "
                 "Use the device histories when explaining what changed and when.\n"
             )
+            mechanism = "Name the mechanism supported by the evidence."
         prompt = f"""{public["incident"].strip()}
 
 {public["environment"].strip()}
@@ -133,8 +135,7 @@ Return a structured diagnosis. Set detected to whether the measured service requ
 violated. Express affected_traffic with one or more predicates that apply together. Use
 service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or
 return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix.
-Use a router, replica, or router:interface for component. Name the mechanism supported by the
-evidence. Use null for any conclusion that is uncertain or does not apply.
+Use a router, replica, or router:interface for component. {mechanism} Use null for any conclusion that is uncertain or does not apply.
 
 Put your reasoning in explanation. The evidence array contains only distinct bare IDs
 such as ["obs-0002", "obs-0003"]. Cite successful observations that support your claims.

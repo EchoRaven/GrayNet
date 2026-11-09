@@ -15,6 +15,7 @@ from graynet.environments.containerlab import ContainerlabBackend
 from graynet.environments.fabric_capture import HTTP_HANDSHAKES, attach_paths, capture_packets
 from graynet.environments.fabric_congestion import Congestion, queue_counters
 from graynet.environments.fabric_edge import (
+    BURST_FIXTURE,
     EDGE_KINDS,
     EDGE_SCOPE,
     FabricEdgeIncident,
@@ -149,7 +150,10 @@ class FabricBackend(ContainerlabBackend):
         self.active = False
 
     def deploy(self, case: CaseDefinition) -> None:
-        self._deploy_lab(case)
+        if self.edge is None:
+            self._deploy_lab(case)
+        else:
+            self._deploy_lab(case, extra_sources=(case.topology.parent / BURST_FIXTURE,))
         self._wait_for_routing()
         for node in sorted(self.network.policy.routers):
             pid = run_process(
@@ -268,6 +272,7 @@ class FabricBackend(ContainerlabBackend):
         batches = {
             node: self._batch(node, replicas=tuple(self.replicas), count=8) for node in self.clients
         }
+        started = time.time()
         queues_before = self._queues()
         monitor = self.edge.sample_queues() if self.edge is not None else nullcontext({})
         with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures, monitor as samples:
@@ -278,11 +283,16 @@ class FabricBackend(ContainerlabBackend):
                 rows = [row for future in futures for row in future.result()]
         attach_paths(rows, captures)
         queues_after = self._queues()
+        ended = time.time()
         return {
             "requests": rows,
             "captures": captures,
             "routing": self._routing(),
-            **({"queue_samples": samples} if self.edge is not None else {}),
+            **(
+                {"queue_samples": samples, "start_time": started, "end_time": ended}
+                if self.edge is not None
+                else {}
+            ),
             "queues": {
                 link: {
                     field: value - queues_before[link][field]
@@ -512,7 +522,9 @@ class FabricBackend(ContainerlabBackend):
             ):
                 reasons.append(f"{phase}:insufficient_target_impact")
         if self.edge is not None:
-            reasons.extend(self.edge.validate(self.evidence["phases"][phase]))
+            reasons.extend(
+                self.edge.validate(self.evidence["phases"][phase], recovered=recovery is not None)
+            )
         if self.kind in ("spine_loss", "prefix_loss"):
             if len({(row["client_rack"], row["replica_rack"]) for row in affected}) < 2 or any(
                 {

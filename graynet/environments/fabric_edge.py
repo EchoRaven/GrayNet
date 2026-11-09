@@ -1,6 +1,7 @@
 """Timed route and traffic changes for the shared HTTP edge lab."""
 
 import json
+import statistics
 import time
 from contextlib import contextmanager
 from threading import Event, Thread
@@ -23,7 +24,7 @@ SITE_PREFIX = "10.70.1.0/24"
 STREAM = "/opt/graynet/edge_traffic.py"
 STREAM_PID = "/tmp/graynet-edge-traffic.pid"
 BIN_SECONDS = 0.004
-BURST_MEAN_MBPS = 24
+BURST_MEAN_MBPS = 26
 BURST_FIXTURE = "burst_profile.json"
 
 
@@ -36,8 +37,8 @@ def byte_schedule(samples: list[int], mean_mbps: int) -> list[int]:
     return [round(value * scale) for value in samples]
 
 
-def best_routes(table: dict) -> dict[str, list[dict]]:
-    """Keep installed route candidates and their AS paths from FRR JSON."""
+def bgp_routes(table: dict) -> dict[str, list[dict]]:
+    """Keep candidate AS paths and mark the paths BGP chose."""
     return {
         prefix: [
             {
@@ -45,9 +46,11 @@ def best_routes(table: dict) -> dict[str, list[dict]]:
                 "next_hops": [hop["ip"] for hop in route.get("nexthops", []) if "ip" in hop],
                 "peer": route.get("peerId"),
                 "local_preference": route.get("localPref", 100),
+                "selected": bool(route.get("bestpath") or route.get("multipath")),
             }
-            for route in routes
-            if route.get("bestpath") or route.get("multipath")
+            for route in sorted(
+                routes, key=lambda route: (route.get("peerId", ""), route.get("path", ""))
+            )
         ]
         for prefix, routes in table["routes"].items()
     }
@@ -101,7 +104,7 @@ class FabricEdgeIncident:
             }
             self._start_stream(self._smooth())
         else:
-            mean = 91 if self.kind == "backup_congestion" else 64
+            mean = 91 if self.kind == "backup_congestion" else 50
             self._start_stream(byte_schedule([1], mean))
 
         self.backend._measure_phase("earlier")
@@ -211,7 +214,7 @@ class FabricEdgeIncident:
     def capture_routes(self) -> dict[str, dict[str, list[dict]]]:
         """Capture live selected BGP paths without exposing private policy commands."""
         return {
-            node: best_routes(
+            node: bgp_routes(
                 json.loads(self.backend._docker(node, "vtysh", "-c", "show bgp ipv4 unicast json"))
             )
             for node in sorted(self.backend.namespaces)
@@ -260,7 +263,7 @@ class FabricEdgeIncident:
         if errors:
             raise CommandError(f"queue telemetry failed: {errors[0]}")
 
-    def validate(self, phase: dict) -> list[str]:
+    def validate(self, phase: dict, *, recovered: bool) -> list[str]:
         """Require the observed path change and queue impact for each incident."""
         earlier = self.backend.evidence["phases"]["earlier"]
         old = earlier["selected_routes"]
@@ -282,6 +285,10 @@ class FabricEdgeIncident:
                 window["queues"]["spine2:eth1"]["drops"] > 0 for window in earlier["windows"]
             ):
                 reasons.append("earlier:surge_did_not_fill_primary")
+            if statistics.median(phase["miss_fractions"]) <= statistics.median(
+                earlier["miss_fractions"]
+            ):
+                reasons.append("incident:failover_did_not_worsen_service")
         elif self.kind == "route_leak_congestion":
             if (
                 self._paths(old, "spine2") != {"65101"}
@@ -294,10 +301,7 @@ class FabricEdgeIncident:
                 reasons.append("incident:routes_changed_during_bursts")
             if (
                 sum(
-                    any(sample["backlog_bytes"] > 0 for sample in window["queue_samples"][queue])
-                    and any(
-                        sample["backlog_bytes"] == 0 for sample in window["queue_samples"][queue]
-                    )
+                    _queue_filled_and_drained(window["queue_samples"][queue])
                     for window in phase["windows"]
                 )
                 < 2
@@ -308,8 +312,17 @@ class FabricEdgeIncident:
             for value in earlier["miss_fractions"]
         ):
             reasons.append("earlier:comparison_workload_degraded")
+        if recovered and self.backend.evidence["phases"]["recovery"]["selected_routes"] != old:
+            reasons.append("recovery:earlier_paths_not_restored")
         return reasons
 
     @staticmethod
     def _paths(snapshot: dict, node: str) -> set[str]:
-        return {route["as_path"] for route in snapshot[node].get(SITE_PREFIX, [])}
+        return {
+            route["as_path"] for route in snapshot[node].get(SITE_PREFIX, []) if route["selected"]
+        }
+
+
+def _queue_filled_and_drained(samples: list[dict]) -> bool:
+    levels = [sample["backlog_bytes"] for sample in samples]
+    return any(before > 0 and after == 0 for before, after in zip(levels, levels[1:], strict=False))
