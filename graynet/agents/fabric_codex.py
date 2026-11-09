@@ -2,7 +2,6 @@
 
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -11,6 +10,7 @@ from pathlib import Path
 from graynet.agents.base import FabricDiagnosis, validate_fabric_submission
 from graynet.artifacts.records import write_json
 from graynet.runtime.codex import CodexRuntimeError, parse_events
+from graynet.runtime.local_codex import LocalCodexRuntime, prepare_local_codex
 from graynet.tools import stdio
 
 ANSWER_FIELDS = (
@@ -20,22 +20,6 @@ ANSWER_FIELDS = (
     "mechanism",
     "explanation",
     "evidence",
-)
-DISABLED_FEATURES = (
-    "shell_tool",
-    "shell_snapshot",
-    "view_image",
-    "apps",
-    "plugins",
-    "hooks",
-    "browser_use",
-    "computer_use",
-    "multi_agent",
-    "multi_agent_v2",
-    "memories",
-    "js_repl",
-    "image_generation",
-    "daemon_auto_start",
 )
 
 
@@ -111,74 +95,16 @@ class FabricCodex:
             "max_tool_calls": max_calls,
             "status": "not_run",
         }
-        self.executable = shutil.which("codex")
-        self.env: dict[str, str] = {}
+        self.runtime: LocalCodexRuntime | None = None
 
     def preflight(self) -> None:
-        """Fail closed before deploying a lab if the evaluation login is unavailable."""
-        if self.executable is None:
-            raise CodexRuntimeError("the local Codex CLI is unavailable")
-        account = Path.home() / ".codex-eval"
-        auth = account / "auth.json"
-        try:
-            if account.is_symlink() or auth.is_symlink():
-                raise ValueError("the authentication file is a symlink")
-            record = json.loads(auth.read_text(encoding="utf-8"))
-            if (
-                not isinstance(record, dict)
-                or record.get("auth_mode") != "chatgpt"
-                or record.get("OPENAI_API_KEY")
-                or not isinstance(record.get("tokens"), dict)
-                or not record["tokens"].get("access_token")
-            ):
-                raise ValueError("expected an OAuth login")
-        except (OSError, ValueError) as exc:
-            raise CodexRuntimeError("the local Codex evaluation login is unavailable") from exc
-
-        binary_dir = self.work / "bin"
-        binary_dir.mkdir()
-        if host := shutil.which("codex-code-mode-host"):
-            (binary_dir / "codex-code-mode-host").symlink_to(Path(host).resolve(strict=True))
-        self.env = {
-            "HOME": str(self.work),
-            "CODEX_HOME": str(account),
-            "PATH": f"{binary_dir}:/usr/bin:/bin:/usr/sbin:/sbin",
-            "LANG": "en_US.UTF-8",
-            "TMPDIR": str(self.work),
-        }
-        status = subprocess.run(
-            [
-                self.executable,
-                "-c",
-                'forced_login_method="chatgpt"',
-                "-c",
-                'cli_auth_credentials_store="file"',
-                "login",
-                "status",
-            ],
-            cwd=self.work,
-            env=self.env,
-            text=True,
-            capture_output=True,
-            timeout=15,
-            check=False,
-        )
-        if status.returncode != 0 or "Logged in using ChatGPT" not in status.stdout + status.stderr:
-            raise CodexRuntimeError("the local Codex evaluation login is unavailable")
-        version = subprocess.run(
-            [self.executable, "--version"],
-            cwd=self.work,
-            env=self.env,
-            text=True,
-            capture_output=True,
-            timeout=15,
-            check=True,
-        )
-        self.metadata["codex_version"] = version.stdout.strip()
+        """Check the local evaluation login before the lab deploys."""
+        self.runtime = prepare_local_codex(self.work)
+        self.metadata["codex_version"] = self.runtime.cli_version
 
     def diagnose(self, public: dict, endpoint: Path) -> FabricDiagnosis:
         """Investigate a running fabric and capture the actual Codex tool events."""
-        assert self.executable is not None and self.env
+        assert self.runtime is not None
         inputs, logs = self.artifacts / "input", self.artifacts / "logs"
         inputs.mkdir(parents=True)
         logs.mkdir()
@@ -205,51 +131,23 @@ such as ["obs-0002", "obs-0003"]. Cite successful observations that support your
 You have {self.timeout} seconds and {self.max_calls} network tool calls.
 """
         (inputs / "prompt.txt").write_text(prompt, encoding="utf-8")
-        config = {
-            "forced_login_method": "chatgpt",
-            "cli_auth_credentials_store": "file",
-            "web_search": "disabled",
-            "project_doc_max_bytes": 0,
-            "mcp_servers.network.command": "/usr/bin/env",
-            "mcp_servers.network.args": [
+        mcp = {
+            "command": "/usr/bin/env",
+            "args": [
                 "-i",
                 sys.executable,
                 "-I",
                 str(Path(stdio.__file__).resolve()),
                 str(endpoint),
             ],
-            "mcp_servers.network.required": True,
-            "mcp_servers.network.tool_timeout_sec": 35,
-            "mcp_servers.network.default_tools_approval_mode": "approve",
-            "mcp_servers.network.enabled_tools": [tool["name"] for tool in public["tools"]],
+            "required": True,
+            "tool_timeout_sec": 35,
+            "default_tools_approval_mode": "approve",
+            "enabled_tools": [tool["name"] for tool in public["tools"]],
         }
-        if self.effort is not None:
-            config["model_reasoning_effort"] = self.effort
-        command = [
-            self.executable,
-            "--ask-for-approval",
-            "never",
-            "exec",
-            "--json",
-            "--ephemeral",
-            "--ignore-user-config",
-            "--ignore-rules",
-            "--skip-git-repo-check",
-            "--sandbox",
-            "read-only",
-            "--color",
-            "never",
-            "--output-schema",
-            str(schema),
-            "--output-last-message",
-            str(self.artifacts / "diagnosis.json"),
-        ]
-        if self.model is not None:
-            command.extend(["--model", self.model])
-        for key, value in config.items():
-            command.extend(["-c", f"{key}={json.dumps(value)}"])
-        for flag in DISABLED_FEATURES:
-            command.extend(["--disable", flag])
+        command = self.runtime.command(
+            schema, self.artifacts / "diagnosis.json", model=self.model, effort=self.effort, mcp=mcp
+        )
         self.metadata["tool_definitions"] = [
             {
                 "type": "function",
@@ -269,9 +167,9 @@ You have {self.timeout} seconds and {self.max_calls} network tool calls.
                 (logs / "codex-stderr.txt").open("w") as stderr,
             ):
                 process = subprocess.run(
-                    [*command, "-"],
+                    command,
                     cwd=self.work,
-                    env=self.env,
+                    env=self.runtime.env,
                     input=prompt,
                     text=True,
                     stdout=events,

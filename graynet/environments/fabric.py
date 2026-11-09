@@ -43,6 +43,22 @@ def ingress_spines(row: dict, spines: set[str], leg: str = "forward") -> set[str
     }
 
 
+def expected_fabric_scope(fault: dict) -> tuple[str, ...] | None:
+    """Return the traffic scope specified by a validated fabric fault."""
+    kind, node = fault["kind"], fault.get("node")
+    if kind == "spine_loss":
+        return ("service:api", f"forward-via:{node}")
+    if kind == "slow_replica":
+        return (f"replica:{node}",)
+    if kind == "prefix_loss":
+        return (f"destination-prefix:{IPv4Network(fault['prefix'])}",)
+    if kind == "shared_congestion":
+        return (f"return-via:{node}:{fault['interface']}",)
+    if kind != "none":
+        raise ValueError(f"unknown fabric fault: {kind}")
+    return None
+
+
 class FabricBackend(ContainerlabBackend):
     """Deploy the fabric and verify HTTP impact independently of diagnosis."""
 
@@ -394,15 +410,7 @@ class FabricBackend(ContainerlabBackend):
 
     def expected_scope(self) -> tuple[str, ...] | None:
         """Return the private traffic scope for diagnosis scoring."""
-        if self.kind == "spine_loss":
-            return ("service:api", f"forward-via:{self.target}")
-        if self.kind == "slow_replica":
-            return (f"replica:{self.target}",)
-        if self.kind == "prefix_loss":
-            return (f"destination-prefix:{self.prefix}",)
-        if self.congestion is not None:
-            return (f"return-via:{self.target}:{self.congestion.interface}",)
-        return None
+        return expected_fabric_scope(self.case.fault)
 
     def _affected(self, row: dict) -> bool:
         if self.kind == "spine_loss":

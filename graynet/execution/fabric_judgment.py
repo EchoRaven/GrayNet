@@ -1,0 +1,114 @@
+"""Score completed fabric runs with the semantic checklist."""
+
+import hashlib
+import json
+from collections.abc import Iterable
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+
+from graynet.agents.fabric_codex import parse_fabric_answer
+from graynet.artifacts.records import path_component, validate_result_record, write_json
+from graynet.environments.fabric import expected_fabric_scope
+from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
+from graynet.evaluation.judge import EvaluationResult
+from graynet.evaluation.models import JudgmentModel
+
+
+def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
+    """Read the private scope and service outcome captured with this attempt."""
+    impact = evidence["phases"]["incident"]["impact"]["service_violation"]
+    if type(impact) is not bool or type(truth.get("anomaly")) is not bool:
+        raise ValueError("fabric judgment needs the recorded fault and service states")
+    archive = [
+        entry
+        for name, entry in evidence["source_snapshot"].items()
+        if name.endswith("/scenario.yaml")
+    ]
+    if len(archive) != 1:
+        raise ValueError("fabric judgment needs exactly one archived scenario")
+    content = archive[0]["content"]
+    if hashlib.sha256(content.encode()).hexdigest() != archive[0]["sha256"]:
+        raise ValueError("archived fabric scenario hash does not match")
+    scenario = yaml.safe_load(content)
+    if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] != "http_fabric":
+        raise ValueError("archived scenario does not match the fabric run")
+    return {
+        **truth,
+        "affected_traffic": expected_fabric_scope(scenario["fault"]),
+        "service_violation": impact,
+    }
+
+
+def judge_fabric_record(
+    model: JudgmentModel, directory: Path, record: dict, context: dict, trace: list[dict]
+) -> EvaluationResult[FabricJudgment]:
+    """Grade a completed diagnosis after independent case admission."""
+    run = record["run"]
+    if (
+        "fabric_evaluation" not in run
+        or run["status"] != "valid"
+        or run["agent_status"] != "completed"
+    ):
+        raise ValueError("expected a valid fabric run with a completed diagnosis")
+    reference = recorded_reference(run, record["ground_truth"], record["evidence"])
+    return judge_fabric(
+        model,
+        directory,
+        reference,
+        parse_fabric_answer(run["agent_answer"]),
+        trace,
+        incident=context["incident"],
+        environment=context["environment"],
+    )
+
+
+def rescore_fabric_runs(
+    directories: Iterable[Path], output: Path, model: JudgmentModel
+) -> list[dict]:
+    """Grade saved attempts into a new directory, with their inputs verified."""
+    sources = [path.resolve() for path in directories]
+    output = output.resolve()
+    if any(output.is_relative_to(source) for source in sources):
+        raise ValueError("put the judge output outside the original run directories")
+    output.mkdir(parents=True, exist_ok=False)
+    reports = []
+    for index, directory in enumerate(sources, 1):
+        manifest = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+        if manifest["status"] != "finished":
+            raise ValueError(f"fabric run is unfinished: {directory}")
+        loaded = {}
+        for relative in (
+            "result.json",
+            "evaluator/evidence.json",
+            "agent/input/context.json",
+            "agent/tools.json",
+        ):
+            raw = (directory / relative).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != manifest["artifacts"][relative]["sha256"]:
+                raise ValueError(f"saved artifact hash does not match: {directory / relative}")
+            loaded[relative] = json.loads(raw)
+        record = validate_result_record(loaded["result.json"], directory / "result.json")
+        record["evidence"] = loaded["evaluator/evidence.json"]
+        case_id = record["run"]["case_id"]
+        destination = output / f"{index:02d}-{path_component(case_id)}"
+        result = judge_fabric_record(
+            model,
+            destination,
+            record,
+            loaded["agent/input/context.json"],
+            loaded["agent/tools.json"],
+        )
+        reports.append(
+            {
+                "case_id": case_id,
+                "source_run": str(directory),
+                "source_result_sha256": manifest["artifacts"]["result.json"]["sha256"],
+                "evaluation": asdict(result),
+            }
+        )
+        write_json(output / "summary.json", reports)
+        if "evaluation login is unavailable" in (result.error or ""):
+            break
+    return reports

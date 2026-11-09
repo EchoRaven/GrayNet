@@ -61,20 +61,30 @@ which at least 95% of requests finish. A case has a service violation when
 at least 10% of requests miss the deadline in each of its three incident
 windows. The results retain the measured latency and miss fraction separately.
 
-The score reports service impact, affected traffic, location, and mechanism
-separately. A supported claim needs cited observations. A correct guess
-without supporting observations receives an unsupported result. The
-investigator can report uncertainty for each part. In a prefix loss case,
-packet observations can support location and packet loss. The exact prefix
-also needs a route citation.
+The live run uses a checklist judge. It grades service impact, affected
+traffic, location, cause, and use of evidence. The judge reads the diagnosis,
+the observations it cites, and a private reference answer. It answers each
+applicable question with yes or no and gives its reason. A correct guess
+without supporting observations loses credit on the evidence questions. In a
+prefix loss case, packet traces can support location and cause. The exact
+prefix also needs a route citation.
+
+GrayNet gives each applicable category equal weight and calculates a mark out
+of 100. A fault case passes with at least 70 points and a correct,
+evidence-backed account of the service impact, location, and cause. A healthy
+case uses the impact and evidence questions. To pass, the agent must show that
+service met the requirement and avoid claiming a fault without evidence.
+The scripted walkthrough uses the rule-based checks.
 
 ## Run Codex against a live lab
 
 Use the same clean source revision on the controller and the Linux lab.
 Build the workload image on the lab as described below. Codex runs on the
 controller with its evaluation login in `~/.codex-eval`. The lab handles
-deployment, tools, scoring, and cleanup. The MCP bridge sends tool requests
-over a strict SSH connection with forwarding disabled.
+deployment, tool calls, case validation, and cleanup. The MCP bridge sends
+tool requests over a strict SSH connection with forwarding disabled. After
+cleanup, the controller runs the checklist judge without tools. By default it
+uses `gpt-6-astra` with medium reasoning effort.
 
 ```sh
 .venv/bin/python -m graynet run-case cases/fabric_prefix1 \
@@ -88,6 +98,20 @@ Run the command on the controller. The local output contains the score,
 observations, and ATIF trajectory. The lab also saves a run record under
 `graynet-runs/live-fabric` beside its checkout. Fresh probe results stay
 separate from the measurements used to admit a case.
+
+## Grade saved runs
+
+Run `judge-fabric` on the controller with the same evaluation login. Pass the
+original run directories and a new output directory. The command uses saved
+diagnoses and observations, so it does not start a lab or rerun agents.
+
+```sh
+.venv/bin/python -m graynet judge-fabric /path/to/run-one /path/to/run-two \
+  --output /path/to/grades
+```
+
+The original runs stay intact. The new directory contains `summary.json` and
+a folder with the checklist answers and reasons for each run.
 
 ## Run the scripted walkthrough
 
@@ -116,6 +140,7 @@ finally check the device observations before recording a conclusion.
 
 The full run also contains the agent's ATIF trajectory in
 `agent/trajectory.json` and a rendered view in `agent/trajectory.md`.
-The private score is in `evaluator/fabric-score.json`. The evidence used to
-admit the case is in `evaluator/evidence.json`. The general `summarize` command
-counts fabric walkthroughs separately from other agent evaluations.
+For live runs, the checklist mark and verdict are in `result.json` under
+`run.evaluation`. The full judgment is in `evaluator/judge/`. The rule-based
+checks are in `evaluator/fabric-score.json`. The evidence used to admit the
+case is in `evaluator/evidence.json`.

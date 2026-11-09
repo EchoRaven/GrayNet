@@ -16,6 +16,30 @@ from graynet.artifacts.records import (
 from graynet.scenarios.definitions import CaseFormatError, load_case
 
 
+def _local_fabric_judge(args):
+    from graynet.evaluation.codex_model import (
+        DEFAULT_FABRIC_JUDGE_EFFORT,
+        DEFAULT_FABRIC_JUDGE_MODEL,
+        LocalCodexJudgmentModel,
+    )
+
+    model = LocalCodexJudgmentModel(
+        model=args.judge_model or DEFAULT_FABRIC_JUDGE_MODEL,
+        effort=args.judge_reasoning_effort or DEFAULT_FABRIC_JUDGE_EFFORT,
+        timeout_seconds=args.judge_timeout,
+    )
+    model.preflight()
+    return model
+
+
+def _print_fabric_judgment(case_id: str, evaluation: dict) -> None:
+    if judgment := evaluation["judgment"]:
+        verdict = "PASS" if judgment["passed"] else "FAIL"
+        print(f"{case_id}: {judgment['score']:g}/100 {verdict}")
+    elif evaluation["status"] == "error":
+        print(f"{case_id}: judge error: {evaluation['error']}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="graynet")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -66,6 +90,14 @@ def main() -> int:
         help="aggregate result files or run directories without dropping valid agent failures",
     )
     summary.add_argument("runs", type=Path, nargs="+")
+    rejudge = commands.add_parser(
+        "judge-fabric", help="grade saved fabric diagnoses without changing the original runs"
+    )
+    rejudge.add_argument("runs", type=Path, nargs="+")
+    rejudge.add_argument("--output", type=Path, required=True)
+    rejudge.add_argument("--judge-model")
+    rejudge.add_argument("--judge-reasoning-effort")
+    rejudge.add_argument("--judge-timeout", type=int, default=120)
     imports = commands.add_parser(
         "import-results",
         help="copy legacy JSON runs into structured directories, leaving originals unchanged",
@@ -131,7 +163,7 @@ def main() -> int:
                 "--judge-model",
                 help="explicit evaluator model ID, required for semantic evaluation",
             )
-            live.add_argument("--judge-reasoning-effort", default="low")
+            live.add_argument("--judge-reasoning-effort")
             live.add_argument("--judge-timeout", type=int, default=120)
             live.add_argument(
                 "--auth-file",
@@ -260,6 +292,23 @@ def main() -> int:
             parser.exit(1, f"cannot load results: {exc}\n")
         print(json.dumps(summarize(records), indent=2))
         return 0
+    if args.command == "judge-fabric":
+        from graynet.execution.fabric_judgment import rescore_fabric_runs
+
+        try:
+            reports = rescore_fabric_runs(args.runs, args.output, _local_fabric_judge(args))
+        except (ValueError, OSError, RuntimeError, KeyboardInterrupt) as exc:
+            parser.exit(
+                130 if isinstance(exc, KeyboardInterrupt) else 1,
+                f"fabric judgment failed: {exc}\n",
+            )
+        for report in reports:
+            _print_fabric_judgment(report["case_id"], report["evaluation"])
+        print(f"judgments: {args.output.resolve() / 'summary.json'}")
+        return int(
+            len(reports) != len(args.runs)
+            or any(report["evaluation"]["status"] != "completed" for report in reports)
+        )
 
     try:
         case = load_case(args.directory)
@@ -275,12 +324,13 @@ def main() -> int:
         if fabric:
             if not all(lab):
                 parser.error("fabric runs require --lab-ssh, --lab-checkout, and --lab-hostname")
-            if args.evaluation is not None or args.judge_model or args.auth_file is not None:
-                parser.error("fabric runs use the fabric scorer and local Codex evaluation login")
+            if args.evaluation == "classification" or args.auth_file is not None:
+                parser.error("fabric runs use the semantic rubric and local Codex evaluation login")
         else:
             if any(lab):
                 parser.error("SSH lab options apply only to fabric cases")
             args.evaluation = args.evaluation or "semantic"
+            args.judge_reasoning_effort = args.judge_reasoning_effort or "low"
             args.auth_file = args.auth_file or (
                 Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
             )
@@ -339,9 +389,12 @@ def main() -> int:
         from graynet.execution.fabric_ssh import run_live_fabric
 
         try:
+            artifacts.stage("preflight")
+            judge = _local_fabric_judge(args)
             live_result = run_live_fabric(
                 case,
                 artifacts,
+                judge=judge,
                 host=args.lab_ssh,
                 checkout=args.lab_checkout,
                 hostname=args.lab_hostname,
@@ -365,12 +418,13 @@ def main() -> int:
         ):
             if error:
                 print(error)
-        if live_result["fabric_evaluation"] is not None:
-            print(json.dumps(live_result["fabric_evaluation"]))
+        _print_fabric_judgment(case.case_id, live_result["evaluation"])
         print(f"result: {artifacts.directory / 'result.json'}")
         return (
             0
-            if live_result["status"] == "valid" and live_result["agent_status"] == "completed"
+            if live_result["status"] == "valid"
+            and live_result["agent_status"] == "completed"
+            and live_result["evaluation"]["status"] == "completed"
             else 1
         )
     trace = []
