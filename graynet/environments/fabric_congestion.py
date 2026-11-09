@@ -3,7 +3,7 @@
 import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from graynet.environments.fabric_capture import capture_packets
@@ -13,37 +13,30 @@ if TYPE_CHECKING:
     from graynet.environments.fabric import FabricBackend
 
 UDP_PORT = 5201
-PROBE_PORTS = range(16000, 16032)
+SOURCE_PORTS = range(16000, 16016)
 LINK_RATE = "45mbit"
 LOAD_RATE = "54M"
 QUEUE_LIMIT = "160kb"
 LOAD_SECONDS = 90
-PROBE_SENDER = """
-import socket
-import sys
-
-source, destination, target_port, first, stop = sys.argv[1:]
-for port in range(int(first), int(stop)):
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind((source, port))
-        probe.sendto(bytes(1200), (destination, int(target_port)))
-"""
+MIN_EGRESS_PACKETS = 8
 
 
-def probe_egresses(lines: list[str], source: str, destination: str) -> dict[int, str]:
-    """Map probe source ports to egress interfaces observed in the capture."""
+def udp_egress_packets(
+    lines: list[str], source: str, destination: str, port: int
+) -> dict[str, list[str]]:
+    """Group packets from the exact UDP data stream by observed egress."""
     pattern = re.compile(
         rf"^\d+\.\d+\s+(eth\d+)\s+Out\s+IP\s+"
-        rf"{re.escape(source)}\.(\d+) > {re.escape(destination)}\.{UDP_PORT}: UDP"
+        rf"{re.escape(source)}\.{port} > {re.escape(destination)}\.{UDP_PORT}: UDP"
     )
-    return {
-        int(match[2]): match[1]
-        for line in lines
-        if (match := pattern.match(line)) and int(match[2]) in PROBE_PORTS
-    }
+    observed: dict[str, list[str]] = {}
+    for line in lines:
+        if match := pattern.match(line):
+            observed.setdefault(match[1], []).append(line)
+    return observed
 
 
-@dataclass(frozen=True)
+@dataclass
 class Congestion:
     """One egress shared by HTTP responses and a separate UDP flow."""
 
@@ -51,12 +44,16 @@ class Congestion:
     interface: str
     sender: str
     receiver: str
+    queue_installed: bool = field(default=False, init=False)
 
     @classmethod
     def from_case(cls, backend: "FabricBackend") -> "Congestion":
         """Resolve the uplink and traffic endpoints against the topology."""
         fault = backend.case.fault
-        if set(fault) != {"kind", "node", "interface", "sender", "receiver"}:
+        fields = {"node", "interface", "sender", "receiver"}
+        if set(fault) != {"kind", *fields} or any(
+            not isinstance(fault[key], str) for key in fields
+        ):
             raise ValueError("congestion requires one uplink and two cross traffic endpoints")
         target = cls(fault["node"], fault["interface"], fault["sender"], fault["receiver"])
         sender = backend.hosts.get(target.sender)
@@ -76,54 +73,74 @@ class Congestion:
             raise ValueError("cross traffic must travel from a service rack over a spine uplink")
         return target
 
-    def start(self, backend: "FabricBackend") -> None:
-        """Start an independent UDP stream verified to select the target egress."""
-        source = backend.hosts[self.sender]
-        destination = backend.hosts[self.receiver]
-        expression = (
-            f"ip and udp and src host {source.address} and dst host {destination.address} "
-            f"and dst port {UDP_PORT}"
-        )
-        with capture_packets({self.node: backend.namespaces[self.node]}, expression) as probes:
-            backend._docker(
-                self.sender,
-                "python3",
-                "-c",
-                PROBE_SENDER,
-                source.address,
-                destination.address,
-                str(UDP_PORT),
-                str(PROBE_PORTS.start),
-                str(PROBE_PORTS.stop),
-            )
-        egresses = probe_egresses(probes[self.node], source.address, destination.address)
-        evidence = backend.evidence["cross_traffic"] = {
-            "probe_egresses": egresses,
-            "sender": self.sender,
-            "receiver": self.receiver,
-            "destination_port": UDP_PORT,
-            "offered_rate": LOAD_RATE,
-            "link_rate": LINK_RATE,
-        }
-        port = next(
-            (port for port, interface in sorted(egresses.items()) if interface == self.interface),
-            None,
-        )
-        if port is None:
-            raise CommandError("no cross traffic flow selected the target uplink")
-        evidence["source_port"] = port
-
+    def _start_stream(
+        self, backend: "FabricBackend", source: str, destination: str, port: int
+    ) -> None:
         backend._docker(
             self.receiver,
             "iperf3",
             "-s",
             "-1",
             "-B",
-            destination.address,
+            destination,
             "-p",
             str(UDP_PORT),
             detached=True,
         )
+        time.sleep(0.15)
+        backend._docker(
+            self.sender,
+            "iperf3",
+            "-c",
+            destination,
+            "-B",
+            source,
+            "-u",
+            "-b",
+            LOAD_RATE,
+            "-l",
+            "1200",
+            "--cport",
+            str(port),
+            "-p",
+            str(UDP_PORT),
+            "-t",
+            str(LOAD_SECONDS),
+            detached=True,
+        )
+
+    def start(self, backend: "FabricBackend") -> None:
+        """Select and keep a running stream observed on the shared egress."""
+        source = backend.hosts[self.sender].address
+        destination = backend.hosts[self.receiver].address
+        namespace = {self.node: backend.namespaces[self.node]}
+        expression = (
+            f"ip and udp and src host {source} and dst host {destination} and dst port {UDP_PORT}"
+        )
+        attempts = []
+        evidence = backend.evidence["cross_traffic"] = {
+            "attempts": attempts,
+            "sender": self.sender,
+            "receiver": self.receiver,
+            "destination_port": UDP_PORT,
+            "offered_rate": LOAD_RATE,
+            "link_rate": LINK_RATE,
+        }
+        backend.active = True
+        for port in SOURCE_PORTS:
+            with capture_packets(namespace, expression) as capture:
+                self._start_stream(backend, source, destination, port)
+                time.sleep(0.35)
+            egresses = udp_egress_packets(capture[self.node], source, destination, port)
+            counts = {interface: len(rows) for interface, rows in egresses.items()}
+            attempts.append({"source_port": port, "observed_packets_by_egress": counts})
+            if counts.get(self.interface, 0) >= MIN_EGRESS_PACKETS and self.running(backend):
+                break
+            self._stop_stream(backend)
+        else:
+            raise CommandError("no running cross traffic stream selected the target uplink")
+        evidence["source_port"] = port
+
         backend._ns(
             self.node,
             "tc",
@@ -140,75 +157,32 @@ class Congestion:
             "limit",
             QUEUE_LIMIT,
         )
-        backend.active = True
-        time.sleep(0.2)
-        backend._docker(
-            self.sender,
-            "iperf3",
-            "-c",
-            destination.address,
-            "-B",
-            source.address,
-            "-u",
-            "-b",
-            LOAD_RATE,
-            "-l",
-            "1200",
-            "--cport",
-            str(port),
-            "-p",
-            str(UDP_PORT),
-            "-t",
-            str(LOAD_SECONDS),
-            detached=True,
+        self.queue_installed = True
+        with capture_packets(namespace, expression) as capture:
+            time.sleep(0.2)
+        packets = udp_egress_packets(capture[self.node], source, destination, port).get(
+            self.interface, []
         )
-        time.sleep(0.4)
-        if not self.running(backend):
-            raise CommandError("UDP cross traffic did not start")
-        packets = backend._ns(
-            self.node,
-            "tcpdump",
-            "-p",
-            "-ni",
-            self.interface,
-            "-Q",
-            "out",
-            "-c",
-            "8",
-            "udp",
-            "and",
-            "src",
-            "host",
-            source.address,
-            "and",
-            "src",
-            "port",
-            str(port),
-            "and",
-            "dst",
-            "host",
-            destination.address,
-            "and",
-            "dst",
-            "port",
-            str(UDP_PORT),
-        ).splitlines()
-        if len(packets) != 8:
-            raise CommandError("cross traffic was not observed leaving the target uplink")
-        evidence["packets_observed_on_egress"] = packets
+        evidence["packets_observed_on_egress"] = packets[:MIN_EGRESS_PACKETS]
+        if len(packets) < MIN_EGRESS_PACKETS:
+            raise CommandError("cross traffic was not observed on the shaped uplink")
 
     def running(self, backend: "FabricBackend") -> bool:
         """Check whether the owned cross traffic process still runs."""
-        return backend._docker(self.sender, "sh", "-c", "pidof iperf3 || true").strip() != ""
+        return bool(backend._docker(self.sender, "sh", "-c", "pidof iperf3 || true").strip())
 
-    def stop(self, backend: "FabricBackend") -> None:
-        """Stop the added workload and remove the owned root queue."""
-        backend._ns(self.node, "tc", "qdisc", "del", "dev", self.interface, "root")
-        # Each participant belongs to this run. The workload may have exited on its own.
+    def _stop_stream(self, backend: "FabricBackend") -> None:
         for node in (self.sender, self.receiver):
             backend._docker(
                 node, "sh", "-c", 'pids=$(pidof iperf3); if [ -n "$pids" ]; then kill $pids; fi'
             )
+
+    def stop(self, backend: "FabricBackend") -> None:
+        """Stop the owned stream and remove its queue."""
+        self._stop_stream(backend)
+        if self.queue_installed:
+            backend._ns(self.node, "tc", "qdisc", "del", "dev", self.interface, "root")
+            self.queue_installed = False
 
 
 def queue_counters(raw: str, interfaces: tuple[str, ...]) -> dict[str, dict[str, int]]:
