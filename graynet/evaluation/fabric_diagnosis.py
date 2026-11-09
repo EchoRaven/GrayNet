@@ -38,13 +38,18 @@ def service_impact(trace: list[dict]) -> bool | None:
     reports = {
         entry["result"]["phase"]: entry["result"]
         for entry in trace
-        if entry["tool"] == "request_metrics" and entry["result"]["group_by"] == "all"
+        if entry["tool"] == "request_metrics"
     }
     if reports.keys() != {"baseline", "incident"}:
         return None
     allowed = reports["baseline"]["allowed_miss_fraction"]
+    # The tool groups partition the same workload. Combine request counts
+    # within each window so differently sized groups retain their weight.
     base, active = [
-        [row["misses"] / row["requests"] for row in reports[name]["groups"]["all"]]
+        [
+            sum(row["misses"] for row in window) / sum(row["requests"] for row in window)
+            for window in zip(*reports[name]["groups"].values(), strict=True)
+        ]
         for name in ("baseline", "incident")
     ]
     if min(len(base), len(active)) < 3 or any(value >= allowed for value in base):
