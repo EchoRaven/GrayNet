@@ -1,0 +1,33 @@
+schema_version: 1
+id: dns-cache-holdout-cached
+title: Service discovery after a DNS update
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns_cache/incident.md
+environment: ../../environments/multisite_dns_cache/environment.md
+workload:
+  kind: dns_cache_fabric
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 5
+  layout: split
+fault:
+  kind: retained_negative_answer
+ground_truth:
+  anomaly: true
+  component: sjc-catalog
+  component_aliases: []
+  mechanism: dns
+  diagnosis: sjc-catalog retained NXDOMAIN for catalog.svc.graynet.test. after both
+    authorities restored the record. The resolver learned the negative reply while
+    the record was absent, and the incident capture shows no new upstream query for
+    that name. Other resolver and name pairs worked.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
