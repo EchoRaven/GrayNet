@@ -34,6 +34,9 @@ def is_control_case(case: CaseDefinition) -> bool:
 class ControlPlaneBackend(FabricBackend):
     """Validate delayed routing changes and backup congestion on the shared fabric."""
 
+    # Keep HTTP send batching from competing with the short network deadline.
+    tcp_nodelay = True
+
     def __init__(self, case: CaseDefinition) -> None:
         if case.network != NETWORK:
             raise ValueError("control plane cases use the multisite fabric")

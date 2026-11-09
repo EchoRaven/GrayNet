@@ -78,6 +78,8 @@ def expected_fabric_scope(fault: dict) -> tuple[str, ...] | None:
 class FabricBackend(ContainerlabBackend):
     """Deploy the fabric and verify HTTP impact independently of diagnosis."""
 
+    tcp_nodelay = False
+
     def __init__(self, case: CaseDefinition):
         self._initialize_lab(case)
         assert self.network.hosts is not None
@@ -177,7 +179,10 @@ class FabricBackend(ContainerlabBackend):
         for node, host in self.replicas.items():
             port = str(SERVICE_PORTS[host.role])
             pool = ("--workers", str(WORKERS)) if self.multisite is not None else ()
-            self._docker(node, "python3", HTTP, "serve", host.address, port, *pool, detached=True)
+            transport = ("--tcp-nodelay",) if self.tcp_nodelay else ()
+            self._docker(
+                node, "python3", HTTP, "serve", host.address, port, *pool, *transport, detached=True
+            )
         for node, host in self.replicas.items():
             self._wait_http(node, host.address, SERVICE_PORTS[host.role])
         if self.edge is not None:

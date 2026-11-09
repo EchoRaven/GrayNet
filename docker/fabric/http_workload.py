@@ -3,6 +3,7 @@
 import argparse
 import http.client
 import json
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,9 +86,17 @@ class PooledService(Service):
 class PooledServer(Server):
     """Serve requests with a fixed number of worker slots."""
 
-    def __init__(self, address, workers: int):
+    def __init__(self, address, workers: int, *, tcp_nodelay: bool = False):
         self.pool = ThreadPoolExecutor(max_workers=workers)
+        self.tcp_nodelay = tcp_nodelay
         super().__init__(address, PooledService)
+
+    def get_request(self):
+        """Accept a connection using the configured TCP send policy."""
+        connection, address = super().get_request()
+        if self.tcp_nodelay:
+            connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        return connection, address
 
     def process_request(self, request, client_address):
         self.pool.submit(self.process_request_thread, request, client_address)
@@ -141,6 +150,7 @@ def main():
     serve.add_argument("address")
     serve.add_argument("port", type=int)
     serve.add_argument("--workers", type=int)
+    serve.add_argument("--tcp-nodelay", action="store_true")
     batch = commands.add_parser("batch")
     batch.add_argument("requests")
     batch.add_argument("timeout", type=float)
@@ -149,7 +159,13 @@ def main():
     args = parser.parse_args()
     if args.command == "serve":
         address = (args.address, args.port)
-        service = PooledServer(address, args.workers) if args.workers else Server(address, Service)
+        if args.tcp_nodelay and not args.workers:
+            parser.error("--tcp-nodelay requires --workers")
+        service = (
+            PooledServer(address, args.workers, tcp_nodelay=args.tcp_nodelay)
+            if args.workers
+            else Server(address, Service)
+        )
         with service as server:
             server.serve_forever()
     else:
