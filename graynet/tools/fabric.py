@@ -9,8 +9,10 @@ from graynet.environments.fabric_control import ControlPlaneBackend
 from graynet.environments.fabric_dns import DnsFabricBackend
 from graynet.environments.fabric_edge import EDGE_LINKS
 from graynet.environments.fabric_pool import PoolFabricBackend
+from graynet.environments.fabric_replication import ReplicaFabricBackend
 from graynet.tools.fabric_dns import DnsFabricTools
 from graynet.tools.fabric_pool import PoolFabricTools
+from graynet.tools.fabric_replication import ReplicaFabricTools
 from graynet.tools.network import NetworkTools
 
 GROUPS = ("service", "client_rack", "replica_rack", "replica")
@@ -436,13 +438,15 @@ class FabricTools(NetworkTools):
 
 
 def create_fabric_tools(
-    backend: FabricBackend | PoolFabricBackend | DnsFabricBackend,
+    backend: FabricBackend | PoolFabricBackend | DnsFabricBackend | ReplicaFabricBackend,
 ) -> NetworkTools:
     """Select the public observation contract for the active fabric."""
     if isinstance(backend, PoolFabricBackend):
         return PoolFabricTools(backend)
     if isinstance(backend, DnsFabricBackend):
         return DnsFabricTools(backend)
+    if isinstance(backend, ReplicaFabricBackend):
+        return ReplicaFabricTools(backend)
     if isinstance(backend, ControlPlaneBackend):
         from graynet.tools.fabric_control import ControlPlaneTools
 

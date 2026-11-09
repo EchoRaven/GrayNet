@@ -7,6 +7,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.control_walkthrough import diagnose_control
 from graynet.agents.dns_walkthrough import diagnose_dns
 from graynet.agents.multisite_walkthrough import diagnose_multisite
+from graynet.agents.replication_walkthrough import diagnose_replication
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
 from graynet.tools.fabric import MAX_TRACES
@@ -45,6 +46,10 @@ class FabricWalkthrough:
         call("request_metrics", phase="baseline", group_by="all")
         active = call("request_metrics", phase="incident", group_by="all")
         state = service_impact(self.trace)
+        tools = {tool["name"] for tool in self.tools.definitions()}
+        if state is not None and "database_status" in tools:
+            answer = diagnose_replication(call, inventory, state)
+            return replace(answer, evidence=self._references())
         if state is not True:
             explanation = (
                 "Requests stayed within the service requirement in each measured window."
@@ -53,7 +58,6 @@ class FabricWalkthrough:
             )
             return FabricDiagnosis(state, None, None, None, explanation, self._references())
 
-        tools = {tool["name"] for tool in self.tools.definitions()}
         if "control_history" in tools:
             return replace(diagnose_control(call, inventory), evidence=self._references())
         if "trace_dns" in tools:

@@ -166,9 +166,7 @@ class ReplicaFabricBackend(ContainerlabBackend):
         last_commit = self.cluster.snapshot(primary)["commit_lsn"]
         for site in (self.backup, self.witness):
             wait_for(
-                lambda site=site: (
-                    self.cluster.snapshot(self.databases[site])["commit_lsn"] == last_commit
-                ),
+                lambda site=site: self.cluster.replayed(self.databases[site], last_commit),
                 f"{site} did not replay the baseline writes",
             )
         for endpoint in self.wan:
@@ -191,12 +189,16 @@ class ReplicaFabricBackend(ContainerlabBackend):
             self.writer = self.backup
             self._event("writer_lease", database=backup, observed_by=list(voters))
             self._publish(self.backup, 3)
+            # Redirect the surviving replica before it can replay from the old writer again.
+            self.cluster.redirect_replica(self.databases[self.witness], self.writer_node)
+            wait_for(
+                lambda: self._streaming(self.witness, self.writer),
+                f"{self.witness} did not catch up to the promoted writer",
+            )
         self._restore_links()
         self._event("link_state_change", site=self.home, state="up")
         self._wait_for_routing()
         self._observe_network("incident", wait_for(self._probe_all, "data paths did not recover"))
-        if self.kind != "none":
-            self.cluster.redirect_replica(self.databases[self.witness], self.writer_node)
         for site in (self.backup, self.witness):
             if site != self.writer:
                 wait_for(
@@ -292,9 +294,12 @@ class ReplicaFabricBackend(ContainerlabBackend):
         """Verify the same database and service behavior after diagnosis."""
         return self.validate(baseline, self._measure("agent_window"), phase="agent_window")
 
-    def _replace(self, site: str, leader: str) -> None:
+    def _remove_database(self, site: str) -> None:
         node = self.databases[site]
         self.evidence["database_logs"].setdefault(node, []).append(self.cluster.remove(node))
+
+    def _start_follower(self, site: str, leader: str) -> None:
+        node = self.databases[site]
         self.cluster.start_database(node, leader=self.databases[leader])
         wait_for(
             lambda: self._streaming(site, leader), f"{site} did not rejoin the active timeline"
@@ -306,17 +311,20 @@ class ReplicaFabricBackend(ContainerlabBackend):
         if self.writer == self.home:
             return
         old_writer = self.writer
-        self._replace(self.home, old_writer)
+        self._remove_database(self.home)
+        self._start_follower(self.home, old_writer)
         # There are no concurrent application writers between measurement phases.
         old = self.cluster.snapshot(self.writer_node)["commit_lsn"]
-        wait_for(
-            lambda: self.cluster.snapshot(self.databases[self.home])["commit_lsn"] == old,
-            "original site did not replay the complete write history",
-        )
+        for site in (self.home, self.witness):
+            wait_for(
+                lambda site=site: self.cluster.replayed(self.databases[site], old),
+                f"{site} did not replay the complete write history",
+            )
+        self._remove_database(old_writer)
         self.cluster.promote(self.databases[self.home])
         self.writer = self.home
-        self._replace(old_writer, self.home)
         self.cluster.redirect_replica(self.databases[self.witness], self.writer_node)
+        self._start_follower(old_writer, self.home)
         wait_for(
             lambda: self._streaming(self.witness, self.home), "observer replica did not catch up"
         )

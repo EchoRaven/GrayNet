@@ -22,6 +22,8 @@ from graynet.environments.fabric_multisite import (
 )
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.environments.fabric_pool import POOL_PROFILE
+from graynet.environments.fabric_replication import PROMOTION
+from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
@@ -47,6 +49,16 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"]["kind"] == REPLICA_WORKLOAD:
+        original, promoted = PLACEMENTS[scenario["workload"]["placement"]]
+        return {
+            **truth,
+            "service_violation": impact,
+            "replication": True,
+            "former_writer": f"{original}-api",
+            "current_writer": f"{promoted if truth['anomaly'] else original}-api",
+            "stale_read": kind == PROMOTION,
+        }
     if scenario["workload"].get("profile") == CONTROL_PROFILE:
         return {
             **truth,

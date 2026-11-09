@@ -9,14 +9,14 @@ from typing import TypeVar
 from graynet.runtime.commands import CommandError, run_process
 
 IMAGE = "postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994"
-PORT = 5432
 LAB_PASSWORD = "graynet-disposable-lab"
+WAL_KEEP = "wal_keep_size=128MB"
 FOLLOW = """
 set -eu
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
 gosu postgres pg_basebackup -h "$LEADER" -U postgres -D "$PGDATA" -R -X stream -c fast -w
-exec gosu postgres postgres -c "listen_addresses=$BIND_ADDRESS" -c wal_log_hints=on
+exec gosu postgres postgres -c "listen_addresses=$BIND_ADDRESS" -c wal_log_hints=on -c "$WAL_KEEP"
 """
 TIMING = re.compile(r"Time: ([\d.]+) ms(?: \(.*\))?")
 T = TypeVar("T")
@@ -75,7 +75,15 @@ class ReplicaCluster:
             self._start(
                 node,
                 ["-e", f"POSTGRES_PASSWORD={LAB_PASSWORD}"],
-                ["postgres", "-c", f"listen_addresses={address}", "-c", "wal_log_hints=on"],
+                [
+                    "postgres",
+                    "-c",
+                    f"listen_addresses={address}",
+                    "-c",
+                    "wal_log_hints=on",
+                    "-c",
+                    WAL_KEEP,
+                ],
             )
         else:
             self._start(
@@ -85,6 +93,8 @@ class ReplicaCluster:
                     f"LEADER={self.addresses[leader]}",
                     "-e",
                     f"BIND_ADDRESS={address}",
+                    "-e",
+                    f"WAL_KEEP={WAL_KEEP}",
                     "--entrypoint",
                     "bash",
                 ],
@@ -205,6 +215,12 @@ class ReplicaCluster:
             node,
             f"ALTER SYSTEM SET primary_conninfo = 'host={address} user=postgres password={LAB_PASSWORD}'",
             "SELECT pg_reload_conf()",
+        )
+
+    def replayed(self, node: str, position: str) -> bool:
+        """Check whether a replica has replayed at least the given WAL position."""
+        return (
+            self.sql(node, node, f"SELECT pg_last_wal_replay_lsn() >= '{position}'::pg_lsn") == "t"
         )
 
     def promote(self, node: str) -> None:
