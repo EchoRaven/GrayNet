@@ -1,0 +1,30 @@
+schema_version: 1
+id: multisite-overlap
+title: Independent backbone and worker faults
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+workload:
+  kind: http_fabric
+  client: iad-client1
+  server: sjc-api
+  server_ip: 10.83.33.2
+  placement: 1
+fault:
+  kind: detour_and_stall
+ground_truth:
+  anomaly: true
+  component: sjc-b2:eth3
+  mechanism: multiple
+  diagnosis: sjc-b1 stopped advertising the iad client routes to the local spines. Responses from
+    sjc to iad moved to sjc-b2:eth3, where background transfer traffic and HTTP filled the lower-capacity
+    link. This affects both services on that path. Independently, the classification stage on sjc-api
+    stopped completing requests and occupied all HTTP workers. Requests to that replica missed their
+    deadline even on paths that did not cross the backbone bottleneck.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.035
+  min_affected_fraction: 1.0
