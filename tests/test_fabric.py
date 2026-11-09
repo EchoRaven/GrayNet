@@ -116,3 +116,88 @@ def test_fabric_score_stays_out_of_legacy_classification_rates():
     )
     assert report["excluded"]["fabric_walkthrough"] == 1
     assert report["agents"] == []
+
+
+def test_prefix_route_only_controls_credit_for_the_exact_scope():
+    def request(identifier, service, source, destination, rack, status):
+        return {
+            "id": identifier,
+            "service": service,
+            "client_rack": source,
+            "replica": identifier,
+            "replica_rack": rack,
+            "destination": destination,
+            "latency_ms": 10 if status == "ok" else 450,
+            "status": status,
+            "processing_ms": None,
+            "path_observations": [{"device": rack, "leg": "forward", "direction": "In"}],
+        }
+
+    baseline = _metrics("baseline", [0, 0, 0], "obs-0001")
+    incident = _metrics("incident", [64, 64, 64], "obs-0002")
+    packets = {
+        "tool": "trace_requests",
+        "status": "completed",
+        "observation_id": "obs-0003",
+        "result": {
+            "requests": [
+                request("api1", "api", "leaf1", "10.70.3.2", "leaf3", "timeout"),
+                request("aux1", "catalog", "leaf2", "10.70.3.18", "leaf3", "timeout"),
+                request("api2", "api", "leaf1", "10.70.4.2", "leaf4", "ok"),
+                request("aux2", "catalog", "leaf2", "10.70.4.18", "leaf4", "ok"),
+            ]
+        },
+    }
+    routes = {
+        "tool": "device_observations",
+        "status": "completed",
+        "observation_id": "obs-0004",
+        "arguments": {"node": "leaf1", "view": "show_routes"},
+        "result": {"exit_code": 0, "stdout": '{"10.70.3.0/24": [{}]}'},
+    }
+    trace = [baseline, incident, packets, routes]
+    for cited, scope_grade in (
+        (("obs-0001", "obs-0002", "obs-0003"), "unsupported"),
+        (("obs-0001", "obs-0002", "obs-0003", "obs-0004"), "correct"),
+    ):
+        answer = FabricDiagnosis(
+            True,
+            ("destination-prefix:10.70.3.0/24",),
+            "leaf3",
+            "packet_loss",
+            "Both services lose packets on the destination rack.",
+            cited,
+        )
+        score = score_fabric_diagnosis(
+            answer,
+            trace,
+            expected_impact=True,
+            expected_scope=answer.affected_traffic,
+            expected_component="leaf3",
+            expected_mechanism="packet_loss",
+        )
+        assert score.service_impact == score.fault_location == score.mechanism == "correct"
+        assert score.affected_traffic == scope_grade
+
+
+def test_http_probe_limits_targets_count_and_session_budget(monkeypatch):
+    backend = create_backend(load_case(ROOT / "cases" / "fabric_control"))
+    tools = FabricTools(backend)
+    calls = []
+
+    def probe(client, replica, count):
+        calls.append((client, replica, count))
+        return {"requests": [{"path_observations": [{"time": 123, "device": "spine1"}]}]}
+
+    monkeypatch.setattr(backend, "probe_http", probe)
+    arguments = {"client": "client1", "replica": "api1", "count": 6}
+    for invalid in ({"client": "spine1"}, {"replica": "192.0.2.1"}, {"count": 7}, {"count": True}):
+        with pytest.raises(ValueError, match="managed client"):
+            tools.call("http_probe", arguments | invalid)
+    for _ in range(8):
+        assert tools.call("http_probe", arguments)["requests"] == [
+            {"path_observations": [{"device": "spine1"}]}
+        ]
+    with pytest.raises(ValueError, match="budget exhausted"):
+        tools.call("http_probe", arguments)
+    assert calls == [("client1", "api1", 6)] * 8

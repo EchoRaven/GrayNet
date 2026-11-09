@@ -45,6 +45,7 @@ class Congestion:
     sender: str
     receiver: str
     queue_installed: bool = field(default=False, init=False)
+    duration_seconds: int = field(default=LOAD_SECONDS, init=False)
 
     @classmethod
     def from_case(cls, backend: "FabricBackend") -> "Congestion":
@@ -105,7 +106,7 @@ class Congestion:
             "-p",
             str(UDP_PORT),
             "-t",
-            str(LOAD_SECONDS),
+            str(self.duration_seconds),
             detached=True,
         )
 

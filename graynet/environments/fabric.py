@@ -22,6 +22,7 @@ FAULT_TABLE = "graynet_fault"
 SERVICE_PORTS = {"api": 8080, "aux": 8081}
 SLO_FLOOR_MS = 30
 REQUEST_TIMEOUT = 0.45
+PROBE_LOG_GRACE_SECONDS = 0.3
 
 
 def percentile95(values: list[float]) -> float:
@@ -178,11 +179,12 @@ class FabricBackend(ContainerlabBackend):
             ["nsenter", "-t", self.namespaces[node], "-n", *command], timeout=10
         ).stdout
 
-    def _batch(self, client: str) -> list[dict]:
+    def _batch(self, client: str, *, replicas: tuple[str, ...], count: int) -> list[dict]:
         source = self.clients[client]
         requests = []
-        for _ in range(8):
-            for replica, destination in self.replicas.items():
+        for _ in range(count):
+            for replica in replicas:
+                destination = self.replicas[replica]
                 self.sequence += 1
                 if self.sequence > 45000:
                     raise CommandError("HTTP request port range exhausted")
@@ -219,7 +221,9 @@ class FabricBackend(ContainerlabBackend):
         return rows
 
     def _window(self) -> dict:
-        batches = {node: self._batch(node) for node in self.clients}
+        batches = {
+            node: self._batch(node, replicas=tuple(self.replicas), count=8) for node in self.clients
+        }
         queues_before = self._queues()
         with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures:
             with ThreadPoolExecutor(max_workers=len(batches)) as pool:
@@ -324,13 +328,38 @@ class FabricBackend(ContainerlabBackend):
 
     def start_agent_window(self, case: CaseDefinition) -> None:
         """Record routing when the operator starts inspecting the incident samples."""
-        self.evidence["investigation"] = {"routing_before": self._routing()}
+        self.evidence["investigation"] = {"routing_before": self._routing(), "probes": []}
 
     def finish_agent_window(self, case: CaseDefinition, baseline: tuple[float, ...]) -> None:
         """Check that routing and the active workload persist during diagnosis."""
         self.evidence["investigation"]["routing_after"] = self._routing()
         if self.congestion is not None and not self.congestion.running(self):
             raise CommandError("cross traffic ended during diagnosis")
+
+    def reserve_agent_window(self, timeout_seconds: int) -> None:
+        """Keep the congestion stream active through incident sampling and diagnosis."""
+        if self.congestion is not None:
+            self.congestion.duration_seconds += timeout_seconds
+
+    def probe_http(self, client: str, replica: str, count: int) -> dict:
+        """Measure fresh connections separately from the case admission samples."""
+        investigation = self.evidence.get("investigation")
+        if self.limit_ms is None or investigation is None or "routing_after" in investigation:
+            raise ValueError("HTTP probes are available during diagnosis")
+        batch = self._batch(client, replicas=(replica,), count=count)
+        with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures:
+            rows = self._request(client, batch)
+        attach_paths(rows, captures)
+        if any(row["status"] == "timeout" for row in rows):
+            time.sleep(PROBE_LOG_GRACE_SECONDS)
+        logs = self._read_replica_log(replica)
+        investigation["probes"].append({"requests": rows, "captures": captures})
+        return {
+            "client": client,
+            "replica": replica,
+            "deadline_ms": self.limit_ms,
+            "requests": [{**row, "processing_ms": logs.get(row["id"])} for row in rows],
+        }
 
     def _measure_phase(self, phase: str) -> list[float]:
         evidence = self.evidence["phases"][phase] = {"windows": []}

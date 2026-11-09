@@ -16,7 +16,7 @@ Outcome = Literal["correct", "incorrect", "unsupported", "uncertain", "not_appli
 class FabricFinding:
     """Describe a traffic scope supported by the sampled requests."""
 
-    traffic: tuple[str, ...]
+    traffic: tuple[str, ...] | None
     component: str
     mechanism: str
     explanation: str
@@ -114,14 +114,15 @@ def _forwarding_findings(
         ):
             continue
         if {row["replica_rack"] for row in rows} == {node}:
-            prefix = _observed_prefix(trace, rows, healthy)
-            if prefix is not None and len({row["service"] for row in rows}) >= 2:
+            if len({row["service"] for row in rows}) >= 2:
+                prefix = _observed_prefix(trace, rows, healthy)
+                destination = f"prefix {prefix}" if prefix else f"rack {node}"
                 findings.append(
                     FabricFinding(
-                        (f"destination-prefix:{prefix}",),
+                        (f"destination-prefix:{prefix}",) if prefix else None,
                         node,
                         "packet_loss",
-                        f"Requests to {prefix} across both services reached {node}, "
+                        f"Requests to {destination} across both services reached {node}, "
                         "but their SYN packets were not observed leaving it.",
                     )
                 )
@@ -205,7 +206,11 @@ def _congestion_findings(
 def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
     """Find causal signatures in repeated observations of affected and healthy traffic."""
     deadline = next(
-        (entry["result"]["deadline_ms"] for entry in trace if entry["tool"] == "request_metrics"),
+        (
+            entry["result"]["deadline_ms"]
+            for entry in trace
+            if entry["tool"] in ("request_metrics", "http_probe")
+        ),
         None,
     )
     if deadline is None:
@@ -213,7 +218,7 @@ def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
     requests = {
         row["id"]: row
         for entry in trace
-        if entry["tool"] == "trace_requests"
+        if entry["tool"] in ("trace_requests", "http_probe")
         for row in entry["result"]["requests"]
     }
     failed = [
@@ -258,7 +263,9 @@ def score_fabric_diagnosis(
         else answer.detected == service_impact(cited),
         "affected_traffic": None
         if scope is None
-        else any(scope == frozenset(item.traffic) for item in findings),
+        else any(
+            item.traffic is not None and scope == frozenset(item.traffic) for item in findings
+        ),
         "fault_location": None
         if answer.component is None
         else any(answer.component == item.component for item in findings),

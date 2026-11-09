@@ -9,6 +9,8 @@ from graynet.tools.network import NetworkTools
 GROUPS = ("service", "client_rack", "replica_rack", "replica")
 PHASES = ("baseline", "incident")
 MAX_TRACES = 12
+MAX_PROBE_REQUESTS = 6
+MAX_HTTP_PROBES = 8
 SAMPLE_REQUESTS = 6
 
 
@@ -22,6 +24,7 @@ class FabricTools(NetworkTools):
 
     def __init__(self, backend: FabricBackend):
         self.backend = backend
+        self._probes = 0
         super().__init__(
             backend.case.environment,
             lab_name=backend.LAB_NAME,
@@ -56,6 +59,16 @@ class FabricTools(NetworkTools):
                         "maxItems": MAX_TRACES,
                         "uniqueItems": True,
                     }
+                },
+            ),
+            (
+                "http_probe",
+                "Send fresh HTTP requests between a managed client and replica. Returns "
+                "latency, TCP path observations, and available server processing time.",
+                {
+                    "client": {"type": "string", "enum": sorted(self.backend.clients)},
+                    "replica": {"type": "string", "enum": sorted(self.backend.replicas)},
+                    "count": {"type": "integer", "minimum": 1, "maximum": MAX_PROBE_REQUESTS},
                 },
             ),
             (
@@ -96,6 +109,8 @@ class FabricTools(NetworkTools):
             return self._metrics(phase, group)
         if name == "trace_requests" and set(arguments) == {"request_ids"}:
             return self._traces(arguments["request_ids"])
+        if name == "http_probe" and set(arguments) == {"client", "replica", "count"}:
+            return self._probe(**arguments)
         if name == "device_observations" and set(arguments) == {"node", "view"}:
             return self._device(arguments["node"], arguments["view"])
         raise ValueError("unknown tool or unexpected arguments")
@@ -147,15 +162,37 @@ class FabricTools(NetworkTools):
         return {
             "requests": [
                 {
-                    **rows[key],
-                    "path_observations": [
-                        {field: value for field, value in observation.items() if field != "time"}
-                        for observation in rows[key]["path_observations"]
-                    ],
+                    **self._public_request(rows[key]),
                     "processing_ms": data["replica_logs"][rows[key]["replica"]].get(key),
                 }
                 for key in request_ids
             ]
+        }
+
+    def _probe(self, client: str, replica: str, count: int) -> dict:
+        if (
+            not isinstance(client, str)
+            or client not in self.backend.clients
+            or not isinstance(replica, str)
+            or replica not in self.backend.replicas
+            or type(count) is not int
+            or not 1 <= count <= MAX_PROBE_REQUESTS
+        ):
+            raise ValueError("choose a managed client, replica, and one to six requests")
+        if self._probes >= MAX_HTTP_PROBES:
+            raise ValueError("HTTP probe budget exhausted")
+        self._probes += 1
+        result = self.backend.probe_http(client, replica, count)
+        return {**result, "requests": [self._public_request(row) for row in result["requests"]]}
+
+    @staticmethod
+    def _public_request(row: dict) -> dict:
+        return {
+            **row,
+            "path_observations": [
+                {field: value for field, value in observation.items() if field != "time"}
+                for observation in row["path_observations"]
+            ],
         }
 
     def _device(self, node: str, view: str) -> dict:
