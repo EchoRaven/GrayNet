@@ -145,7 +145,10 @@ def summarize(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             excluded["paired_probe"] = excluded.get("paired_probe", 0) + 1
             continue
         if "fabric_evaluation" in run:
-            excluded["fabric_walkthrough"] = excluded.get("fabric_walkthrough", 0) + 1
+            category = (
+                "fabric_live" if record.get("agent", {}).get("uses_model") else "fabric_walkthrough"
+            )
+            excluded[category] = excluded.get(category, 0) + 1
             continue
         if run["status"] != "valid":
             excluded[run["status"]] += 1

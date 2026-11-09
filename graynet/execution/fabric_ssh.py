@@ -161,6 +161,8 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
             },
             "ground_truth": asdict(case.ground_truth),
             "agent": {
+                "driver": "codex",
+                "uses_model": True,
                 **investigator.metadata,
                 "status": result.agent_status,
                 "lab_hostname": actual,

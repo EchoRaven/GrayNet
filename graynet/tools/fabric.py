@@ -63,7 +63,7 @@ class FabricTools(NetworkTools):
             ),
             (
                 "http_probe",
-                "Send fresh HTTP requests between a managed client and replica. Returns "
+                "Send one to six fresh HTTP requests between a managed client and replica. Returns "
                 "latency, TCP path observations, and available server processing time.",
                 {
                     "client": {"type": "string", "enum": sorted(self.backend.clients)},

@@ -126,10 +126,10 @@ def test_service_metrics_grouped_by_service_support_overall_impact(misses, expec
 
 
 def test_fabric_score_stays_out_of_legacy_classification_rates():
-    report = summarize(
-        [{"run": {"status": "valid", "agent_status": "completed", "fabric_evaluation": {}}}]
-    )
+    run = {"status": "valid", "agent_status": "completed", "fabric_evaluation": {}}
+    report = summarize([{"run": run}, {"run": run, "agent": {"uses_model": True}}])
     assert report["excluded"]["fabric_walkthrough"] == 1
+    assert report["excluded"]["fabric_live"] == 1
     assert report["agents"] == []
 
 
