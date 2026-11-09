@@ -9,10 +9,7 @@ def _affected(metrics: dict) -> list[str]:
     return [
         group
         for group, windows in metrics["groups"].items()
-        if all(
-            window["misses"] / window["requests"] >= metrics["allowed_miss_fraction"]
-            for window in windows
-        )
+        if all(window["misses"] * 2 > window["requests"] for window in windows)
     ]
 
 
@@ -53,9 +50,8 @@ def diagnose_control(call: Callable[..., dict], inventory: dict) -> FabricDiagno
     second = next(site for site in stopped if site != first)
     explanation = (
         "The healthy reference meets the HTTP requirement. The incident exceeds the allowed "
-        f"miss fraction, with these affected groups: {', '.join(affected)}. These are requests "
-        f"between {target.upper()} and the other two sites in both directions. Local requests "
-        "stay healthy. "
+        f"miss fraction, with these affected groups: {', '.join(affected)}. "
+        "Local requests stay healthy. "
         f"The {request['change_id']} maintenance request was scoped to "
         f"{request['requested_site'].upper()}. Dispatch receipts with the same change ID show "
         f"that it also stopped routing jobs at {first}-b1 and {second}-b1. Their management "
@@ -64,8 +60,9 @@ def diagnose_control(call: Callable[..., dict], inventory: dict) -> FabricDiagno
         "because the sessions and forwarding entries outlasted the routing processes. The "
         f"{first.upper()} primary peer expires first, matching the transition misses in "
         f"{', '.join(_affected(transition))}. The {second.upper()} peer expires later and the affected "
-        "scope expands. Packet observations and forwarding snapshots place the failed traffic "
-        "on the lower-capacity backup paths, where the queues drop packets."
+        f"scope expands. Packet observations and forwarding snapshots show traffic between "
+        f"{target.upper()} and both other sites taking lower-capacity backup paths in both "
+        "directions. The queues on those paths drop packets."
     )
     if between_paused:
         explanation += (

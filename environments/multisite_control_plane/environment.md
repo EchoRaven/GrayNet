@@ -7,5 +7,5 @@ accepts requests for a single site.
 The monitoring system keeps a healthy reference and successive
 measurement intervals. The regular collectors poll across the same
 backbone as the application. Operators also have process, peer, and
-forwarding snapshots from a separate management network. Change records,
+forwarding snapshots through a separate management channel. Change records,
 captured requests, and fresh HTTP probes are available.

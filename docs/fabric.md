@@ -298,11 +298,14 @@ moves onto the backups in sequence.
 | --- | --- |
 | `control_plane_short` | Both jobs resume before the hold timers expire. The service stays healthy. |
 | `control_plane_expired` | The jobs remain suspended through both expirations. Background transfers congest the backup paths. |
+| `control_plane_long_backup` | One more site pair uses a longer backup path. The requests between those sites complete after the deadline. |
 
 The evaluator compares a healthy reference, the interval after the jobs
 stop, the transition after one site's peers expire, and the incident.
 It checks both directions of each affected site pair and the traffic
-that stays healthy. It then resumes the jobs and verifies recovery.
+that stays healthy. The service requirement allows 5% of requests to
+miss 40 ms. The evaluator checks three windows before the change and
+three during the incident, then resumes the jobs and verifies recovery.
 The tools expose maintenance requests and receipts, process and link
 state, peer histories, queue counters, and HTTP measurements.
 
@@ -315,3 +318,6 @@ The lab models the sequence of delayed route loss and reduced network
 capacity described in Google's 2019 incident. It uses BGP hold timers
 and a small shared job group to produce that sequence.
 [Google incident report](https://status.cloud.google.com/incident/cloud-networking/19009)
+
+Use the live run command above with one of the control plane case
+directories. Rebuild the workload image on the lab first.
