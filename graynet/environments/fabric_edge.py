@@ -3,6 +3,7 @@
 import json
 import statistics
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from threading import Event, Thread
 from typing import TYPE_CHECKING
@@ -266,7 +267,7 @@ class FabricEdgeIncident:
         )
 
     @contextmanager
-    def sample_queues(self):
+    def sample_queues(self) -> Iterator[dict[str, list[dict]]]:
         """Collect timestamped queue counters while HTTP requests are active."""
         samples = {f"{node}:eth1": [] for node in EDGE_LINKS}
         stop = Event()
@@ -357,12 +358,17 @@ class FabricEdgeIncident:
         if not _bulk_used(earlier, first_link) or not _bulk_used(phase, queue):
             reasons.append("incident:bulk_traffic_not_observed_on_expected_path")
         earlier_rate, incident_rate = map(_bulk_rate, (earlier, phase))
-        if not earlier_rate or abs(incident_rate - earlier_rate) > 0.20 * earlier_rate:
+        if not _same_rate(earlier_rate, incident_rate):
             reasons.append("incident:offered_bulk_rate_changed")
         if recovered:
-            restored = self.backend.evidence["phases"]["recovery"]["selected_routes"]
-            if _selected_paths(restored) != _selected_paths(old):
+            recovery = self.backend.evidence["phases"]["recovery"]
+            if _selected_paths(recovery["selected_routes"]) != _selected_paths(old):
                 reasons.append("recovery:earlier_paths_not_restored")
+            if self.kind != "backup_congestion" and (
+                not _bulk_used(recovery, first_link)
+                or not _same_rate(earlier_rate, _bulk_rate(recovery))
+            ):
+                reasons.append("recovery:comparison_bulk_traffic_not_restored")
         return reasons
 
     @staticmethod
@@ -377,7 +383,7 @@ def _queue_filled_and_drained(samples: list[dict]) -> bool:
     return any(before > 0 and after == 0 for before, after in zip(levels, levels[1:], strict=False))
 
 
-def _selected_paths(snapshot: dict) -> set[tuple]:
+def _selected_paths(snapshot: dict) -> set[tuple[str, str, str, tuple[str, ...]]]:
     return {
         (node, prefix, route["as_path"], tuple(sorted(route["next_hops"])))
         for node, table in snapshot.items()
@@ -399,3 +405,7 @@ def _bulk_rate(phase: dict) -> float:
     return sum(sum(window["bulk_bytes"].values()) for window in phase["windows"]) / sum(
         window["end_time"] - window["start_time"] for window in phase["windows"]
     )
+
+
+def _same_rate(reference: float, measured: float) -> bool:
+    return reference > 0 and abs(measured - reference) <= 0.20 * reference
