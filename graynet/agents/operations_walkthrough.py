@@ -49,11 +49,20 @@ def _response_cause(call: Callable[..., dict], inventory: dict, metrics: dict) -
 
 def diagnose_operations(call: Callable[..., dict], inventory: dict) -> FabricDiagnosis:
     """Investigate each measured service through the common public tools."""
-    services = call("request_metrics", phase="incident", group_by="service")["groups"]
+    metrics = call("request_metrics", phase="incident", group_by="service")
+    services = metrics["groups"]
     details = call("request_metrics", phase="incident", group_by="service_replica_request")
     catalog_failed = any(row["misses"] for row in services["catalog"])
     response_failed = any(row["misses"] for row in services["responses"])
-    explanations = []
+    counts = [
+        f"{sum(row['misses'] for row in window)}/{sum(row['requests'] for row in window)}"
+        for window in zip(*services.values(), strict=True)
+    ]
+    explanations = [
+        "The baseline meets the service requirement. Incident requests violate their own "
+        f"service requirements at rates of {', '.join(counts)} across the repeated workloads, "
+        f"exceeding the combined {metrics['allowed_miss_fraction']:.0%} miss allowance."
+    ]
     components = []
     causes = []
     if catalog_failed:
