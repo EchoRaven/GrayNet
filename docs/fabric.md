@@ -480,7 +480,7 @@ and the other replicas provide comparisons.
 The evaluator compares the client's received bytes with actual server
 socket writes and connection termination packets. It also repeats the
 workload after restoring the fixed library. The handler leaves the
-incoming POST body unread and uses non-vectored writes. A small socket
+incoming POST body unread and writes through one buffer at a time. A small socket
 send buffer makes the flush condition reproducible in this lab.
 [Cloudflare investigation](https://blog.cloudflare.com/hyper-bug/),
 [upstream fix](https://github.com/hyperium/hyper/pull/4018)

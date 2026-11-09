@@ -59,9 +59,12 @@ class HttpBodyBackend(ContainerlabBackend):
     def __init__(self, case: CaseDefinition) -> None:
         self._initialize_lab(case)
         target = case.workload.get("target_site")
+        large_bytes = case.workload.get("large_bytes", LARGE)
         if (
             case.network != NETWORK
             or target not in SITES
+            or type(large_bytes) is not int
+            or not 128 * 1024 <= large_bytes <= 2 * 1024 * 1024
             or case.fault not in ({"kind": "none"}, {"kind": "premature_http_shutdown"})
             or case.validation.metric != "request_miss_fraction"
             or not 3 <= case.validation.min_samples <= 5
@@ -72,12 +75,13 @@ class HttpBodyBackend(ContainerlabBackend):
         self.clients = tuple(f"{site}-client1" for site in SITES)
         self.replicas = tuple(f"{site}-api" for site in SITES)
         self.target = f"{target}-api"
+        self.large_bytes = large_bytes
         self.affected = case.fault["kind"] != "none"
         self.broken = False
         self.collectors = (*self.clients, *self.replicas)
         self.namespaces: dict[str, str] = {}
         self.helpers: dict[str, str] = {}
-        self.next_port = 30000
+        self.next_port = 30000 + SITES.index(target) * 1000
         self.code = SOURCE.read_text(encoding="utf-8")
 
     def _helper(self, node: str, *args: str) -> str:
@@ -176,7 +180,7 @@ class HttpBodyBackend(ContainerlabBackend):
         rows = []
         for replica in self.replicas:
             for method in ("GET", "POST"):
-                for size in (SMALL, LARGE):
+                for size in (SMALL, self.large_bytes):
                     self.next_port += 1
                     rows.append(
                         {
@@ -270,7 +274,7 @@ class HttpBodyBackend(ContainerlabBackend):
                     fault
                     and row["replica"] == self.target
                     and row["method"] == "POST"
-                    and row["bytes"] == LARGE
+                    and row["bytes"] == self.large_bytes
                 )
                 if (
                     row["missed"] != affected
