@@ -1,0 +1,32 @@
+schema_version: 1
+id: programming-return
+title: Catalog endpoint update return
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: iad-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 0
+  spines: [1, 1]
+fault:
+  kind: client_forwarding_gap
+ground_truth:
+  anomaly: true
+  component: ord-s1
+  component_aliases: []
+  mechanism: routing
+  diagnosis: >-
+    After the IAD client address was readmitted, ord-s1 learned the route in BGP but its stopped forwarding process did not install it in the kernel. The server received requests from the readmitted client address but SYN-ACK replies that used ord-s1 did not reach it. Other reply paths and the established client addresses worked.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
