@@ -407,3 +407,23 @@ Build the resolver image on the lab VM after building the fabric image.
 ```sh
 sudo docker build -t graynet-fabric-cache:0.1 docker/fabric-cache
 ```
+
+## Signed DNS denial after an update
+
+BIND serves three versions of a signed zone. During the update, a
+query for a missing name gives Unbound a signed interval that describes
+which names are absent. After BIND publishes a name within the interval,
+Unbound can still use the earlier proof to answer NXDOMAIN for that
+name. A name published outside the interval still resolves.
+
+The cases compare healthy lookups, a retained reply for one exact name,
+reuse of a signed interval, and both failures together. The evaluator
+checks the signed proof and captures queries between the resolver and
+authority. In the combined case, clearing the reply for the exact name
+must leave the signed denial in place.
+
+Build the signed DNS image on the lab VM after building the resolver image.
+
+```sh
+sudo docker build -t graynet-fabric-dnssec:0.1 docker/fabric-dnssec
+```

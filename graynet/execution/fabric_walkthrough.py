@@ -10,6 +10,7 @@ from graynet.environments.fabric import FabricBackend
 from graynet.environments.fabric_dns import DNS_WORKLOAD, DnsFabricBackend
 from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
 from graynet.environments.fabric_dns_cache import DnsCacheBackend
+from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
 from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.environments.fabric_replication import ReplicaFabricBackend
@@ -91,7 +92,13 @@ def fabric_score(
     expected_impact = backend.evidence["phases"]["incident"]["impact"]["service_violation"]
     if (
         is_pool_case(case)
-        or case.workload.get("kind") in (DNS_WORKLOAD, DNS_CACHE_WORKLOAD, REPLICA_WORKLOAD)
+        or case.workload.get("kind")
+        in (
+            DNS_WORKLOAD,
+            DNS_CACHE_WORKLOAD,
+            DNSSEC_CACHE_WORKLOAD,
+            REPLICA_WORKLOAD,
+        )
         or backend.multisite is not None
     ):
         cited = [entry for entry in trace if entry.get("observation_id") in answer.evidence]

@@ -3,6 +3,46 @@
 from collections.abc import Callable
 
 from graynet.agents.base import FabricDiagnosis
+from graynet.environments.signed_dns import covering_intervals
+
+
+def _signed_finding(
+    call: Callable[..., dict], resolver: str, name: str, response: dict, metrics: dict
+) -> str:
+    zone = name.split(".", 1)[1]
+    earlier = call("resolver_upstream", phase="transition", resolver=resolver, name="all")
+    prior = next(
+        row
+        for window in earlier["windows"]
+        for row in window
+        if row["rcode"] == "NXDOMAIN"
+        and row["name"] != name
+        and row["name"].split(".", 1)[1] == zone
+    )
+    records = call("resolver_answers", phase="transition", resolver=resolver, name=prior["name"])
+    old_intervals = {
+        interval
+        for window in records["windows"]
+        for row in window
+        for interval in covering_intervals(row.get("nsec", []), name)
+    }
+    start, end = sorted(old_intervals & covering_intervals(response["nsec"], name))[0]
+    comparison = next(
+        key.split("/", 1)[1]
+        for key, windows in metrics["groups"].items()
+        if key.startswith(resolver + "/")
+        and key.split("/", 1)[1].split(".", 1)[1] == zone
+        and not any(window["misses"] for window in windows)
+    )
+    return (
+        f"{resolver} learned an authenticated NSEC interval from {start} to {end} while "
+        f"querying {prior['name']}. The transition capture shows no query for {name}. "
+        f"After {prior['authority_node']} published {name}, it returned the address directly. "
+        f"{resolver} still synthesized NXDOMAIN for {name} using that signed interval, "
+        "without an upstream query. "
+        f"{comparison} is outside the retained interval and resolved through the same resolver. "
+        "Other resolvers returned the address for the affected name."
+    )
 
 
 def diagnose_dns_cache(call: Callable[..., dict], inventory: dict) -> FabricDiagnosis:
@@ -21,12 +61,13 @@ def diagnose_dns_cache(call: Callable[..., dict], inventory: dict) -> FabricDiag
         answers = call("resolver_answers", phase="incident", resolver=resolver, name=name)
         exchanges = call("resolver_upstream", phase="incident", resolver=resolver, name=name)
         if name not in direct:
-            direct[name] = {
-                node: call("authority_answers", phase="incident", authority=node, name=name)[
+            direct[name] = {}
+            for node in inventory["authorities"]:
+                observed = call("authority_answers", phase="incident", authority=node, name=name)[
                     "answers"
-                ][0]
-                for node in inventory["authorities"]
-            }
+                ]
+                if observed:
+                    direct[name][node] = observed[0]
         upstream = [row for window in exchanges["windows"] for row in window]
         negative = next((row for row in upstream if row["rcode"] == "NXDOMAIN"), None)
         if negative:
@@ -38,11 +79,15 @@ def diagnose_dns_cache(call: Callable[..., dict], inventory: dict) -> FabricDiag
                 f"replies. Direct queries to {authority} also returned NXDOMAIN, while "
                 f"{healthy} returned an address. Resolvers using the healthy authority worked."
             )
-        elif not upstream and all(row["answers"] for row in direct[name].values()):
+        elif not upstream and direct[name] and all(row["answers"] for row in direct[name].values()):
             components.add(resolver)
+            response = answers["windows"][0][0]
+            if response.get("authenticated"):
+                findings.append(_signed_finding(call, resolver, name, response, metrics))
+                continue
             earlier = call("resolver_upstream", phase="transition", resolver=resolver, name=name)
             prior = next(row for window in earlier["windows"] for row in window)
-            ttl = answers["windows"][0][0]["soa_ttl"]
+            ttl = response["soa_ttl"]
             findings.append(
                 f"{resolver} received {prior['rcode']} for {name} from {prior['authority_node']} "
                 "while the record was withdrawn. Both authorities now return the address, "

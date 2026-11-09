@@ -1,21 +1,38 @@
 from pathlib import Path
 
+import pytest
+
 from graynet.environments.containerlab import create_backend
 from graynet.environments.dns_resolver import upstream_exchanges
+from graynet.environments.signed_dns import covering_intervals
 from graynet.scenarios.definitions import load_case
 from graynet.tools.fabric import create_fabric_tools
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_cache_variants_have_identical_public_tools():
-    variants = ("control", "cached", "authority", "both")
-    cases = [load_case(ROOT / "cases" / f"dns_cache_{name}") for name in variants]
+@pytest.mark.parametrize(
+    ("family", "variants"),
+    [
+        ("dns_cache", ("control", "cached", "authority", "both")),
+        ("dnssec_cache", ("control", "exact", "proof", "both")),
+    ],
+)
+def test_cache_variants_have_identical_public_tools(family, variants):
+    cases = [load_case(ROOT / "cases" / f"{family}_{name}") for name in variants]
     tools = [create_fabric_tools(create_backend(case)) for case in cases]
     for case, tool in zip(cases, tools, strict=True):
         assert (case.incident, case.environment) == (cases[0].incident, cases[0].environment)
         assert tool.definitions() == tools[0].definitions()
         assert tool.call("network_inventory", {}) == tools[0].call("network_inventory", {})
+
+
+def test_signed_interval_wraps_through_the_zone_apex():
+    owner, successor = "ultima.example.", "example."
+    records = [{"owner": owner, "next": successor}]
+    assert covering_intervals(records, "zulu.example.") == {(owner, successor)}
+    for name in ("bravo.example.", owner, successor):
+        assert covering_intervals(records, name) == set()
 
 
 def test_upstream_exchanges_join_reply_and_deduplicate_router_observations():

@@ -3,7 +3,7 @@
 from collections import Counter
 from statistics import median
 
-from graynet.environments.fabric_dns_cache import DEADLINE_MS, NAMES, DnsCacheBackend
+from graynet.environments.fabric_dns_cache import DEADLINE_MS, DnsCacheBackend
 from graynet.tools.network import NetworkTools
 
 PHASES = ("baseline", "incident")
@@ -17,6 +17,8 @@ class DnsCacheTools(NetworkTools):
     def __init__(self, backend: DnsCacheBackend) -> None:
         self.backend = backend
         self.resolvers = tuple(backend.resolvers.values())
+        self.names = backend.observed_names
+        self.upstream_names = ("all", *self.names) if backend.dnssec else self.names
         super().__init__(
             backend.case.environment,
             lab_name=backend.LAB_NAME,
@@ -36,17 +38,17 @@ class DnsCacheTools(NetworkTools):
             (
                 "resolver_answers",
                 "Read client responses for a name and resolver.",
-                {"phase": HISTORY_PHASES, "resolver": self.resolvers, "name": NAMES},
+                {"phase": HISTORY_PHASES, "resolver": self.resolvers, "name": self.names},
             ),
             (
                 "authority_answers",
                 "Read direct observations for one name at one authority.",
-                {"phase": PHASES, "authority": self.backend.authorities, "name": NAMES},
+                {"phase": PHASES, "authority": self.backend.authority_nodes, "name": self.names},
             ),
             (
                 "resolver_upstream",
                 "Read captured upstream exchanges for one resolver and name.",
-                {"phase": HISTORY_PHASES, "resolver": self.resolvers, "name": NAMES},
+                {"phase": HISTORY_PHASES, "resolver": self.resolvers, "name": self.upstream_names},
             ),
             ("zone_history", "Read records of observed publications and withdrawals.", {}),
         )
@@ -81,9 +83,9 @@ class DnsCacheTools(NetworkTools):
         if name == "network_inventory":
             return {
                 "clients": list(self.backend.clients.values()),
-                "authorities": {node: addresses[node] for node in self.backend.authorities},
+                "authorities": {node: addresses[node] for node in self.backend.authority_nodes},
                 "resolvers": {node: addresses[node] for node in self.resolvers},
-                "names": list(NAMES),
+                "names": list(self.backend.addresses),
                 "routers": sorted(self.policy.routers),
             }
         if name == "zone_history":
@@ -106,6 +108,8 @@ class DnsCacheTools(NetworkTools):
         if phase == "transition":
             transition = evidence["refresh"]
             windows = [{"requests": [transition["client"]], "upstream": transition["upstream"]}]
+            if proof := evidence.get("proof_refresh"):
+                windows.append({"requests": proof["clients"], "upstream": proof["upstream"]})
         else:
             windows = evidence["phases"][phase]["windows"]
         if name == "resolver_answers":
@@ -127,7 +131,8 @@ class DnsCacheTools(NetworkTools):
                 [
                     {**row, "authority_node": by_address[row["authority"]]}
                     for row in window["upstream"]
-                    if row["resolver"] == addresses[resolver] and row["name"] == query
+                    if row["resolver"] == addresses[resolver]
+                    and (query == "all" or row["name"] == query)
                 ]
                 for window in windows
             ],

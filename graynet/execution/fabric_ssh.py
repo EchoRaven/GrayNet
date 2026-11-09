@@ -23,6 +23,7 @@ from graynet.environments.containerlab import create_backend
 from graynet.environments.fabric_control import is_control_case
 from graynet.environments.fabric_dns import DNS_WORKLOAD
 from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
+from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.environments.fabric_pool import is_pool_case
@@ -366,13 +367,14 @@ def run_live_fabric(
             and not is_control_case(case)
             and not is_programming_case(case)
             and case.workload.get("kind")
-            not in (DNS_WORKLOAD, DNS_CACHE_WORKLOAD, REPLICA_WORKLOAD),
+            not in (DNS_WORKLOAD, DNS_CACHE_WORKLOAD, DNSSEC_CACHE_WORKLOAD, REPLICA_WORKLOAD),
             pool=is_pool_case(case),
             dns=case.workload.get("kind") == DNS_WORKLOAD,
             control=is_control_case(case),
             replication=case.workload.get("kind") == REPLICA_WORKLOAD,
             programming=is_programming_case(case),
             dns_cache=case.workload.get("kind") == DNS_CACHE_WORKLOAD,
+            dnssec_cache=case.workload.get("kind") == DNSSEC_CACHE_WORKLOAD,
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:
