@@ -187,19 +187,11 @@ class TcpNatBackend(ContainerlabBackend):
             node,
             "nft",
             "add",
-            "rule",
+            "chain",
             "ip",
             TABLE,
-            "observe",
-            "oifname",
-            LAN,
-            "ct",
-            "state",
-            "invalid",
-            "tcp",
-            "sport",
-            str(PORT),
-            "counter",
+            "measure",
+            "{ type filter hook forward priority -10; policy accept; }",
         )
         for replica, virtual in self.virtual.items():
             route_table = ("table", MARK) if index else ()
@@ -242,26 +234,10 @@ class TcpNatBackend(ContainerlabBackend):
         liberal = int(mode == PERMISSIVE)
         self._ns(primary, "sysctl", "-qw", f"net.netfilter.nf_conntrack_tcp_be_liberal={liberal}")
         self._ns(primary, "nft", "flush", "chain", "ip", TABLE, "observe")
-        self._ns(
-            primary,
-            "nft",
-            "add",
-            "rule",
-            "ip",
-            TABLE,
-            "observe",
-            "oifname",
-            LAN,
-            "ct",
-            "state",
-            "invalid",
-            "tcp",
-            "sport",
-            str(PORT),
-            "counter",
-            *(("drop",) if mode == DISCARDED else ()),
-        )
-        if mode == MIXED:
+        if mode in (DISCARDED, MIXED):
+            source = (
+                ("ip", "saddr", self.hosts[self.dropped_replica].address) if mode == MIXED else ()
+            )
             self._ns(
                 primary,
                 "nft",
@@ -272,9 +248,7 @@ class TcpNatBackend(ContainerlabBackend):
                 "observe",
                 "oifname",
                 LAN,
-                "ip",
-                "saddr",
-                self.hosts[self.dropped_replica].address,
+                *source,
                 "ct",
                 "state",
                 "invalid",
@@ -318,7 +292,33 @@ class TcpNatBackend(ContainerlabBackend):
             return json.loads(self._program(client, "requests", json.dumps(rows)))
 
         batches = {client: self._rows(client) for client in self.clients}
-        before = {node: self._invalid_replies(node) for node in self.translators}
+        ports = "{ " + ", ".join(str(row["source_port"]) for row in batches[self.worker]) + " }"
+        for node in self.translators:
+            self._ns(node, "nft", "flush", "chain", "ip", TABLE, "measure")
+            self._ns(
+                node,
+                "nft",
+                "add",
+                "rule",
+                "ip",
+                TABLE,
+                "measure",
+                "oifname",
+                LAN,
+                "ip",
+                "daddr",
+                self.address,
+                "tcp",
+                "sport",
+                str(PORT),
+                "tcp",
+                "dport",
+                ports,
+                "ct",
+                "state",
+                "invalid",
+                "counter",
+            )
         with capture_packets(
             self.namespaces, f"ip and tcp and port {PORT}", absolute_sequences=True
         ) as captures:
@@ -330,13 +330,11 @@ class TcpNatBackend(ContainerlabBackend):
             "previous": [],
             "packets": tcp_packets(captures),
             "captures": captures,
-            "invalid_replies": {
-                node: self._invalid_replies(node) - before[node] for node in self.translators
-            },
+            "invalid_replies": {node: self._invalid_replies(node) for node in self.translators},
         }
 
     def _invalid_replies(self, node: str) -> int:
-        counters = json.loads(self._ns(node, "nft", "-j", "list", "chain", "ip", TABLE, "observe"))
+        counters = json.loads(self._ns(node, "nft", "-j", "list", "chain", "ip", TABLE, "measure"))
         return sum(
             expression["counter"]["packets"]
             for record in counters["nftables"]
