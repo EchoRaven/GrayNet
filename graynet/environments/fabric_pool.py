@@ -307,6 +307,8 @@ class PoolFabricBackend(ContainerlabBackend):
     def inject(self, case: CaseDefinition) -> None:
         """Stop the reference run and stage the incident with the same query schedule."""
         self._signal("stop")
+        for site in self.sites.values():
+            _wait(lambda site=site: self._exists(site, "done"), f"baseline stop on {site.client}")
         self._prepare_epoch("incident")
 
     def _windows(self, site: PoolSite, start: float) -> list[dict]:
@@ -403,7 +405,7 @@ class PoolFabricBackend(ContainerlabBackend):
 
     def recover(self, case: CaseDefinition) -> None:
         """Change the selection order without replacing the active TCP connections."""
-        if self.epoch == "incident":
+        if self.epoch == "incident" and "incident" in self.evidence["phases"]:
             self._signal("recovery")
             self._wait_for_recovery()
 
@@ -420,6 +422,16 @@ class PoolFabricBackend(ContainerlabBackend):
     def teardown(self, case: CaseDefinition) -> None:
         """Remove the owned containers and any persistent connections."""
         if self.owned:
+            logs = {}
+            for site in self.sites.values():
+                for phase in ("baseline", "incident"):
+                    try:
+                        logs[f"{site.name}:{phase}"] = self._docker(
+                            site.client, "tail", "-n", "50", f"/tmp/graynet-pool-{phase}.log"
+                        )
+                    except CommandError:
+                        continue  # A failed deploy may not have started this worker.
+            self.evidence["workload_logs"] = logs
             self._destroy_lab(case)
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:

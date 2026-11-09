@@ -7,18 +7,19 @@ from graynet.agents.fabric_walkthrough import MAX_CALLS, TIMEOUT_SECONDS, Fabric
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.fabric import FabricBackend
+from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis, service_impact
 from graynet.evaluation.integrity import audit_evidence, audit_observations
 from graynet.execution.runner import CaseRun, run_case
 from graynet.scenarios.definitions import CaseDefinition
-from graynet.tools.fabric import FabricTools
+from graynet.tools.fabric import create_fabric_tools
 
 
 def run_fabric_walkthrough(
-    case: CaseDefinition, backend: FabricBackend, artifacts: RunArtifacts
+    case: CaseDefinition, backend: FabricBackend | PoolFabricBackend, artifacts: RunArtifacts
 ) -> tuple[CaseRun, dict, list[dict], dict | None]:
     """Execute and score the public investigation inside the normal case lifecycle."""
-    tools = FabricTools(backend)
+    tools = create_fabric_tools(backend)
     walkthrough = FabricWalkthrough(tools)
     context = {
         "incident": case.incident,
@@ -62,7 +63,10 @@ def run_fabric_walkthrough(
 
 
 def fabric_score(
-    case: CaseDefinition, backend: FabricBackend, result: CaseRun, trace: list[dict]
+    case: CaseDefinition,
+    backend: FabricBackend | PoolFabricBackend,
+    result: CaseRun,
+    trace: list[dict],
 ) -> dict | None:
     """Score a valid fabric case after recovery, using only cited tool observations."""
     if result.status != "valid" or result.agent_status != "completed":
@@ -70,7 +74,7 @@ def fabric_score(
     answer = result.agent_answer
     assert isinstance(answer, FabricDiagnosis)
     expected_impact = backend.evidence["phases"]["incident"]["impact"]["service_violation"]
-    if backend.multisite is not None:
+    if is_pool_case(case) or backend.multisite is not None:
         cited = [entry for entry in trace if entry.get("observation_id") in answer.evidence]
         return {
             "service_impact_correct": answer.detected == expected_impact,

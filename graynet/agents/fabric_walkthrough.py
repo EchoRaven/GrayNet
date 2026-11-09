@@ -6,7 +6,8 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
-from graynet.tools.fabric import MAX_TRACES, FabricTools
+from graynet.tools.fabric import MAX_TRACES
+from graynet.tools.network import NetworkTools
 
 MAX_CALLS = 32
 TIMEOUT_SECONDS = 60
@@ -15,7 +16,7 @@ TIMEOUT_SECONDS = 60
 class FabricWalkthrough:
     """Compare service measurements, then trace examples and inspect their devices."""
 
-    def __init__(self, tools: FabricTools) -> None:
+    def __init__(self, tools: NetworkTools) -> None:
         self.tools = tools
         self.trace: list[dict] = []
 
@@ -49,7 +50,10 @@ class FabricWalkthrough:
             )
             return FabricDiagnosis(state, None, None, None, explanation, self._references())
 
-        if any(tool["name"] == "service_workers" for tool in self.tools.definitions()):
+        tools = {tool["name"] for tool in self.tools.definitions()}
+        if "connection_history" in tools:
+            return self._pool_diagnosis(call, inventory)
+        if "service_workers" in tools:
             scope, location, cause, explanation = diagnose_multisite(
                 call, inventory, active["allowed_miss_fraction"]
             )
@@ -88,6 +92,71 @@ class FabricWalkthrough:
             finding.component,
             finding.mechanism,
             finding.explanation,
+            self._references(),
+        )
+
+    def _pool_diagnosis(self, call, inventory: dict) -> FabricDiagnosis:
+        metrics = call("request_metrics", phase="incident", group_by="site")
+        affected = [
+            site
+            for site, windows in metrics["groups"].items()
+            if any(
+                window["misses"] / window["requests"] >= metrics["allowed_miss_fraction"]
+                for window in windows
+            )
+        ]
+        if len(affected) != 1:
+            return FabricDiagnosis(
+                True,
+                None,
+                None,
+                None,
+                "The measurements show a service violation.",
+                self._references(),
+            )
+        site = affected[0]
+        baseline = call("path_history", site=site, phase="baseline")
+        warmup = call("path_history", site=site, phase="warmup")
+        active = call("path_history", site=site, phase="incident")
+        warm_connections = call("connection_history", site=site, phase="warmup")
+        active_connections = call("connection_history", site=site, phase="incident")
+        links = active["response_path_counts"][0]
+        link = max(links, key=links.get)
+        endpoint = inventory["sites"][site]
+        scope = (f"{endpoint['client']} to {endpoint['service']}",)
+        first = active_connections["windows"][0][0]["completions"]
+        last_warm = warm_connections["completions"][-len(first) :]
+        reused = {row["port"] for row in first} == {row["port"] for row in last_warm}
+        restored = (
+            warmup["links"][link]["capacity_mbps"]
+            < active["links"][link]["capacity_mbps"]
+            == baseline["links"][link]["capacity_mbps"]
+        )
+        stable = active["forwarding"] == baseline["forwarding"]
+        if not (reused and restored and stable):
+            return FabricDiagnosis(
+                True,
+                scope,
+                link,
+                None,
+                "The affected site missed its deadline and responses concentrated on one path.",
+                self._references(),
+            )
+        explanation = (
+            f"Only {scope[0]} missed the service deadline. Other sites stayed healthy. "
+            f"The warmup slowdown on {link} caused its connections to finish last. The next "
+            "wave reused those same ports and later waves kept sending on the same connections. "
+            "The link capacity returned to baseline and the forwarding entries stayed stable. "
+            "Reusing the most recently completed connections concentrated response traffic on "
+            "one path after the initial capacity reduction ended. The resulting queue and "
+            "dispatch delays kept queries past their deadline while the other path had spare capacity."
+        )
+        return FabricDiagnosis(
+            True,
+            scope,
+            link,
+            "connection reuse sustains congestion",
+            explanation,
             self._references(),
         )
 

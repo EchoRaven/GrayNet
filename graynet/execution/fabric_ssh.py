@@ -19,9 +19,10 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.fabric_codex import FabricCodex, parse_fabric_answer
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
-from graynet.environments.fabric import FabricBackend
+from graynet.environments.containerlab import create_backend
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_pool import is_pool_case
 from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
 from graynet.evaluation.judge import EvaluationResult, identity_digest
@@ -33,7 +34,8 @@ from graynet.paths import REPOSITORY_ROOT
 from graynet.runtime.commands import run_process
 from graynet.scenarios.definitions import CaseDefinition, load_case
 from graynet.tools.broker import ToolBroker, start_mcp_socket
-from graynet.tools.fabric import FabricTools
+from graynet.tools.fabric import create_fabric_tools
+from graynet.tools.network import NetworkTools
 from graynet.tools.stdio import MAX_MESSAGE
 
 SSH_OPTIONS = (
@@ -99,7 +101,7 @@ def send_frame(pipe: BinaryIO, value: dict) -> None:
 class SSHInvestigator:
     """Give the controller public observations while the VM owns the case."""
 
-    def __init__(self, tools: FabricTools, timeout: int, max_calls: int) -> None:
+    def __init__(self, tools: NetworkTools, timeout: int, max_calls: int) -> None:
         self.tools = tools
         self.timeout = timeout
         self.max_calls = max_calls
@@ -149,9 +151,9 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
         root=REPOSITORY_ROOT.parent / "graynet-runs" / "live-fabric",
         requested={"lab_hostname": actual, "lab_revision": head},
     )
-    backend = FabricBackend(case)
+    backend = create_backend(case)
     backend.reserve_agent_window(timeout)
-    investigator = SSHInvestigator(FabricTools(backend), timeout, max_calls)
+    investigator = SSHInvestigator(create_fabric_tools(backend), timeout, max_calls)
     try:
         artifacts.stage("evaluation")
         result = run_case(case, backend, investigator)
@@ -354,7 +356,8 @@ def run_live_fabric(
         identity = fabric_judge_identity(
             judge,
             causal=case.fault["kind"] in EDGE_KINDS,
-            multisite=case.network == MULTISITE_NETWORK,
+            multisite=case.network == MULTISITE_NETWORK and not is_pool_case(case),
+            pool=is_pool_case(case),
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:

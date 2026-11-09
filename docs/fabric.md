@@ -229,3 +229,33 @@ and query application stage counters with `service_workers`. The
 checklist scores each cause separately and requires evidence for its
 location, mechanism, and scope. Use the same live run command with one of
 the case directories above. Rebuild the workload image on the VM first.
+
+## Connection pool incidents
+
+Each site sends bursts of HTTP queries over persistent connections to its
+catalog service. The two response paths each start at 16 Mb/s. The
+evaluator establishes an even split of idle connections from packet
+captures. The application selects from that pool without path information.
+The service requirement allows 5% of queries to miss 180 ms, including
+time spent waiting for the client to send a query.
+
+| Case directory | Change |
+| --- | --- |
+| `pool_steady` | The pool uses the most recently completed connections and both paths stay at their normal rate. |
+| `pool_random` | One path slows during warmup. The affected pool selects available connections at random. |
+| `pool_sustained` | The same warmup slowdown occurs. The affected pool keeps choosing the most recently completed connections. |
+
+The evaluator restores the link rate before measuring the incident. It
+checks forwarding, observed response paths, and deadline misses in all
+three sites. After diagnosis it changes connection selection on the
+existing pool and checks recovery. The application and workload are a
+small model of the interaction between connection reuse and link
+selection in TAO. The lab uses a temporary link capacity reduction and
+HTTP query bursts. [Meta incident report](https://engineering.fb.com/2014/11/14/production-engineering/solving-the-mystery-of-link-imbalance-a-metastable-failure-state-at-scale/)
+
+The operator can compare query metrics by site, inspect query completions
+and connection ports, and compare the routes and queues across intervals.
+The tools return observed paths and measurements. The rubric requires a
+diagnosis that explains which query group was affected, where responses
+concentrated, and why that load continued after capacity recovered.
+Rebuild the workload image on the VM before running these cases.

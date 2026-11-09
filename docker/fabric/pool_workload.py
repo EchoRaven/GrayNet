@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BODY = bytes(32 * 1024)
-QUERY_TIMEOUT = 3
+QUERY_TIMEOUT = 6
 WAVE_SPACING = 0.15
 WAVE_SIZE = 12
 WINDOW_WAVES = 10
@@ -134,6 +134,7 @@ def exercise(args: argparse.Namespace) -> None:
     finally:
         for connection in connections:
             connection.close()
+        (work / "done").touch()
 
 
 def main() -> None:

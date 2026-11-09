@@ -19,6 +19,7 @@ from graynet.environments.fabric_multisite import (
     PLACEMENTS,
 )
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_pool import POOL_PROFILE
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
@@ -43,6 +44,16 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] != "http_fabric":
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"].get("profile") == POOL_PROFILE:
+        workload = scenario["workload"]
+        return {
+            **truth,
+            "service_violation": impact,
+            "pool": True,
+            "affected_traffic": (workload["client"], workload["server"])
+            if truth["anomaly"]
+            else None,
+        }
     if scenario.get("network") == MULTISITE_NETWORK:
         clients, services = PLACEMENTS[scenario["workload"]["placement"]]
         faults = []

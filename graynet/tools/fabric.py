@@ -6,6 +6,8 @@ from typing import Any
 
 from graynet.environments.fabric import FabricBackend, missed, percentile95
 from graynet.environments.fabric_edge import EDGE_LINKS
+from graynet.environments.fabric_pool import PoolFabricBackend
+from graynet.tools.fabric_pool import PoolFabricTools
 from graynet.tools.network import NetworkTools
 
 GROUPS = ("service", "client_rack", "replica_rack", "replica")
@@ -428,3 +430,12 @@ class FabricTools(NetworkTools):
                 if link.startswith(f"{node}:")
             },
         }
+
+
+def create_fabric_tools(backend: FabricBackend | PoolFabricBackend) -> FabricTools | PoolFabricTools:
+    """Select the public observation contract for the active fabric."""
+    if isinstance(backend, PoolFabricBackend):
+        return PoolFabricTools(backend)
+    if isinstance(backend, FabricBackend):
+        return FabricTools(backend)
+    raise TypeError("expected a fabric backend")

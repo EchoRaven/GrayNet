@@ -113,8 +113,20 @@ class FabricCodex:
         write_json(schema, fabric_answer_schema(self.max_calls))
         time_context = ""
         mechanism = "Use packet_loss, delay, or congestion\nwhere supported."
-        multisite = any(tool["name"] == "service_workers" for tool in public["tools"])
-        if multisite:
+        tool_names = {tool["name"] for tool in public["tools"]}
+        multisite = "service_workers" in tool_names
+        pool = "connection_history" in tool_names
+        investigation = (
+            "Inspect affected and healthy request traces and router state. Use at least one fresh "
+            "http_probe to test your interpretation. Choose the client and replica based on the evidence."
+        )
+        if pool:
+            investigation = (
+                "Compare query measurements and use connection traces and router observations "
+                "to explain any change in service."
+            )
+            mechanism = "Name the mechanism supported by the evidence."
+        elif multisite:
             time_context = (
                 "\nExplain each supported cause and the traffic it affects. "
                 "Several faults can cause the same symptom. "
@@ -134,7 +146,7 @@ class FabricCodex:
             mechanism = "Name the mechanism supported by the evidence."
         scope = (
             "Use affected_traffic to list the scope of each supported cause."
-            if multisite
+            if multisite or pool
             else "Express affected_traffic with one or more predicates that apply together. Use\n"
             "service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or\n"
             "return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix."
@@ -144,8 +156,7 @@ class FabricCodex:
 {public["environment"].strip()}
 
 You are investigating a live lab using the network MCP tools. Compare baseline and incident request
-metrics. Inspect affected and healthy request traces and router state. Use at least one fresh
-http_probe to test your interpretation. Choose the client and replica based on the evidence.
+metrics. {investigation}
 {time_context}
 Return a structured diagnosis. Set detected to whether the measured service requirement was
 violated. {scope}
