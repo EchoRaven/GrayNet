@@ -1,0 +1,32 @@
+schema_version: 1
+id: pool-holdout-random
+title: Query pool random
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_pool/incident.md
+environment: ../../environments/multisite_pool/environment.md
+workload:
+  kind: http_fabric
+  profile: connection_pool
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  site: sjc
+  spine: 2
+  seed: 17
+  trial: random
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: The query groups meet their deadlines in the incident interval. Any warmup slowdown
+    is transient. The paths carry traffic after warmup without a sustained service violation.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

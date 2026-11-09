@@ -1,0 +1,36 @@
+schema_version: 1
+id: pool-holdout-sustained
+title: Query pool sustained
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_pool/incident.md
+environment: ../../environments/multisite_pool/environment.md
+workload:
+  kind: http_fabric
+  profile: connection_pool
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  site: sjc
+  spine: 2
+  seed: 17
+  trial: recent
+fault:
+  kind: pool_imbalance
+ground_truth:
+  anomaly: true
+  component: sjc-s2:eth1
+  mechanism: congestion
+  diagnosis: The sjc-client1 connection pool reused the most recently completed connections to sjc-catalog.
+    The temporary capacity reduction on sjc-s2:eth1 delayed those connections, so they completed
+    last and the pool kept selecting them. Responses stayed on that link after capacity returned.
+    The service missed deadlines as bursts queued on that path while the other path had spare capacity.
+    Other sites met their deadlines.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
