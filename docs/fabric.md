@@ -284,3 +284,29 @@ incident. It uses private test addresses, local resolver origins, and a
 steady overlap to measure the impact of each route. The production
 incident also included periods when the more specific route changed.
 [Cloudflare DNS incident report](https://blog.cloudflare.com/cloudflare-1111-incident-on-june-27-2024)
+
+## Delayed control plane failover
+
+The maintenance system accepts a request for one site and dispatches by
+job group. Two routing jobs at different sites share that group. The lab
+suspends both BGP processes while leaving the physical links and Linux
+forwarding active. Peers keep their learned routes until their hold
+timers expire. The two sites have different hold times, so their traffic
+moves onto the backups in sequence.
+
+| Case directory | Change |
+| --- | --- |
+| `control_plane_short` | Both jobs resume before the hold timers expire. The service stays healthy. |
+| `control_plane_expired` | The jobs remain suspended through both expirations. Background transfers congest the backup paths. |
+
+The evaluator compares a healthy reference, the interval after the jobs
+stop, the transition after one site's peers expire, and the incident.
+It checks both directions of each affected site pair and the traffic
+that stays healthy. It then resumes the jobs and verifies recovery.
+The tools expose maintenance requests and receipts, process and link
+state, peer histories, queue counters, and HTTP measurements.
+
+The lab models the sequence of delayed route loss and reduced network
+capacity described in Google's 2019 incident. It uses BGP hold timers
+and a small shared job group to produce that sequence.
+[Google incident report](https://status.cloud.google.com/incident/cloud-networking/19009)

@@ -5,6 +5,7 @@ from dataclasses import asdict
 from typing import Any
 
 from graynet.environments.fabric import FabricBackend, missed, percentile95
+from graynet.environments.fabric_control import ControlPlaneBackend
 from graynet.environments.fabric_dns import DnsFabricBackend
 from graynet.environments.fabric_edge import EDGE_LINKS
 from graynet.environments.fabric_pool import PoolFabricBackend
@@ -442,6 +443,10 @@ def create_fabric_tools(
         return PoolFabricTools(backend)
     if isinstance(backend, DnsFabricBackend):
         return DnsFabricTools(backend)
+    if isinstance(backend, ControlPlaneBackend):
+        from graynet.tools.fabric_control import ControlPlaneTools
+
+        return ControlPlaneTools(backend)
     if isinstance(backend, FabricBackend):
         return FabricTools(backend)
     raise TypeError("expected a fabric backend")

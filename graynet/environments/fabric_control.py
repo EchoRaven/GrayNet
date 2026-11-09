@@ -70,7 +70,7 @@ class ControlPlaneBackend(FabricBackend):
             first, second = left.split(":"), right.split(":")
             for (node, interface), (peer, remote) in ((first, second), (second, first)):
                 site = node.split("-")[0]
-                if site in self.service_sites and node in (f"{site}-s1", f"{site}-s2"):
+                if node in (f"{site}-s1", f"{site}-s2"):
                     if peer in (f"{site}-b1", f"{site}-b2"):
                         self.spine_peers.setdefault(node, {})[peer[-2:]] = self.multisite._address(
                             peer, remote
@@ -102,6 +102,7 @@ class ControlPlaneBackend(FabricBackend):
                 for address in self.multisite.destinations
             }
             for node in self.spine_peers
+            if node[:3] in self.service_sites
         }
 
     def _paths_match(self, paths: dict, fallback: tuple[str, ...]) -> bool:
@@ -135,20 +136,21 @@ class ControlPlaneBackend(FabricBackend):
 
     def _operational_snapshot(self) -> dict:
         peers = {}
+        rib = {}
         for node, neighbors in self.spine_peers.items():
             summary = self._summaries(node)["peers"]
             primary = neighbors["b1"]
-            detailed = json.loads(
-                self._vtysh(node, f"show bgp ipv4 unicast neighbors {primary} json")
-            )[primary]
+            detailed = json.loads(self._vtysh(node, f"show bgp neighbors {primary} json"))[primary]
             peers[node] = {
                 "peers": {ip: item["state"] for ip, item in summary.items()},
                 "primary_peer": primary,
                 "hold_ms": detailed.get("bgpTimerHoldTimeMsecs"),
                 "last_reset": detailed.get("lastResetDueTo"),
             }
+            rib[node] = json.loads(self._ns(node, "ip", "-j", "route", "show", "protocol", "bgp"))
         interfaces = {}
-        for node in self.controllers:
+        borders = [f"{site}-b{side}" for site in SITES for side in (1, 2)]
+        for node in borders:
             interfaces[node] = {
                 row["ifname"]: "LOWER_UP" in row["flags"]
                 for row in json.loads(self._ns(node, "ip", "-j", "link", "show"))
@@ -158,8 +160,9 @@ class ControlPlaneBackend(FabricBackend):
             "observed_at": time.time(),
             "routes": self._paths(),
             "sessions": peers,
-            "processes": {node: self._process_state(node) for node in self.controllers},
+            "processes": {node: self._process_state(node) for node in borders},
             "carrier": interfaces,
+            "rib": rib,
         }
 
     def _change_processes(self, suspend: bool) -> None:
@@ -307,7 +310,10 @@ class ControlPlaneBackend(FabricBackend):
                 control = window["control"]
                 if not self._paths_match(control["routes"], fallback):
                     reasons.add(f"{name}:unexpected_forwarding")
-                if any(value != state for value in control["processes"].values()):
+                if any(
+                    value != (state if node in self.controllers else "running")
+                    for node, value in control["processes"].items()
+                ):
                     reasons.add(f"{name}:unexpected_process_state")
                 if not all(
                     value for links in control["carrier"].values() for value in links.values()

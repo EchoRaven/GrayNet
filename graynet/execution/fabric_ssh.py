@@ -20,6 +20,7 @@ from graynet.agents.fabric_codex import FabricCodex, parse_fabric_answer
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.containerlab import create_backend
+from graynet.environments.fabric_control import is_control_case
 from graynet.environments.fabric_dns import DNS_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
@@ -359,9 +360,11 @@ def run_live_fabric(
             causal=case.fault["kind"] in EDGE_KINDS,
             multisite=case.network == MULTISITE_NETWORK
             and not is_pool_case(case)
+            and not is_control_case(case)
             and case.workload.get("kind") != DNS_WORKLOAD,
             pool=is_pool_case(case),
             dns=case.workload.get("kind") == DNS_WORKLOAD,
+            control=is_control_case(case),
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:

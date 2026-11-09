@@ -11,6 +11,7 @@ import yaml
 from graynet.agents.fabric_codex import parse_fabric_answer
 from graynet.artifacts.records import path_component, validate_result_record, write_json
 from graynet.environments.fabric import expected_fabric_scope
+from graynet.environments.fabric_control import CONTROL_PROFILE
 from graynet.environments.fabric_dns import DNS_WORKLOAD, HIJACK, LEAK, OVERLAP
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import (
@@ -46,6 +47,8 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"].get("profile") == CONTROL_PROFILE:
+        return {**truth, "service_violation": impact, "control_plane": True}
     if scenario["workload"]["kind"] == DNS_WORKLOAD:
         return {
             **truth,
