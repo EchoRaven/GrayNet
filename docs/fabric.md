@@ -259,3 +259,28 @@ The tools return observed paths and measurements. The rubric requires a
 diagnosis that explains which query group was affected, where responses
 concentrated, and why that load continued after capacity recovered.
 Rebuild the workload image on the VM before running these cases.
+
+## Anycast DNS route changes
+
+The three sites serve two resolver addresses from the same /24 prefix.
+Clients send real DNS queries. The evaluator traces the packets and
+records the BGP routes at each router.
+
+| Case directory | Change |
+| --- | --- |
+| `dns_control` | Queries reach the local site and meet their deadline. |
+| `dns_leak` | A transit router exports the peer's /24 route. One client group uses the longer path for both addresses. |
+| `dns_hijack` | An unauthorized router announces a /32 for one resolver address and discards matching packets. |
+| `dns_overlap` | The leaked /24 sends a client group into transit where the /32 takes precedence. The first resolver times out and the second replies slowly. |
+
+The overlap case records what happens when each announcement is
+withdrawn on its own. DNS telemetry shows latency and timeouts for each
+client and address. The agent can inspect recorded route paths, trace DNS
+queries, and send fresh queries. The rubric requires the agent to explain
+how the two announcements interact and which client groups they affect.
+
+The lab models the route leak and hijack described in the June 2024
+incident. It uses private test addresses, local resolver origins, and a
+steady overlap to measure the impact of each route. The production
+incident also included periods when the more specific route changed.
+[Cloudflare DNS incident report](https://blog.cloudflare.com/cloudflare-1111-incident-on-june-27-2024)

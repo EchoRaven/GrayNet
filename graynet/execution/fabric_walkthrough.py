@@ -7,6 +7,7 @@ from graynet.agents.fabric_walkthrough import MAX_CALLS, TIMEOUT_SECONDS, Fabric
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.fabric import FabricBackend
+from graynet.environments.fabric_dns import DNS_WORKLOAD, DnsFabricBackend
 from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis, service_impact
 from graynet.evaluation.integrity import audit_evidence, audit_observations
@@ -16,7 +17,9 @@ from graynet.tools.fabric import create_fabric_tools
 
 
 def run_fabric_walkthrough(
-    case: CaseDefinition, backend: FabricBackend | PoolFabricBackend, artifacts: RunArtifacts
+    case: CaseDefinition,
+    backend: FabricBackend | PoolFabricBackend | DnsFabricBackend,
+    artifacts: RunArtifacts,
 ) -> tuple[CaseRun, dict, list[dict], dict | None]:
     """Execute and score the public investigation inside the normal case lifecycle."""
     tools = create_fabric_tools(backend)
@@ -64,7 +67,7 @@ def run_fabric_walkthrough(
 
 def fabric_score(
     case: CaseDefinition,
-    backend: FabricBackend | PoolFabricBackend,
+    backend: FabricBackend | PoolFabricBackend | DnsFabricBackend,
     result: CaseRun,
     trace: list[dict],
 ) -> dict | None:
@@ -74,7 +77,11 @@ def fabric_score(
     answer = result.agent_answer
     assert isinstance(answer, FabricDiagnosis)
     expected_impact = backend.evidence["phases"]["incident"]["impact"]["service_violation"]
-    if is_pool_case(case) or backend.multisite is not None:
+    if (
+        is_pool_case(case)
+        or case.workload.get("kind") == DNS_WORKLOAD
+        or backend.multisite is not None
+    ):
         cited = [entry for entry in trace if entry.get("observation_id") in answer.evidence]
         return {
             "service_impact_correct": answer.detected == expected_impact,

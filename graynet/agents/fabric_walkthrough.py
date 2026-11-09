@@ -1,8 +1,10 @@
 """An investigation that uses only the public fabric broker."""
 
 import json
+from dataclasses import replace
 
 from graynet.agents.base import FabricDiagnosis
+from graynet.agents.dns_walkthrough import diagnose_dns
 from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
@@ -51,6 +53,9 @@ class FabricWalkthrough:
             return FabricDiagnosis(state, None, None, None, explanation, self._references())
 
         tools = {tool["name"] for tool in self.tools.definitions()}
+        if "trace_dns" in tools:
+            answer = diagnose_dns(call, inventory)
+            return replace(answer, evidence=self._references())
         if "connection_history" in tools:
             return self._pool_diagnosis(call, inventory)
         if "service_workers" in tools:
