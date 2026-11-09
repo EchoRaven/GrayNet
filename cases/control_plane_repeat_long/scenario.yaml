@@ -1,0 +1,40 @@
+schema_version: 1
+id: control-plane-repeat-long
+title: Backbone maintenance with a longer standby path
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_control_plane/incident.md
+environment: ../../environments/multisite_control_plane/environment.md
+workload:
+  kind: http_fabric
+  profile: control_plane
+  client: sjc-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 4
+  backup_delay_ms: 60
+fault:
+  kind: maintenance_stall
+ground_truth:
+  anomaly: true
+  component: iad-b1
+  component_aliases:
+  - ord-b1
+  mechanism: routing
+  diagnosis: A maintenance request scoped to IAD selected the shared backbone routing job group and
+    suspended BGP at both iad-b1 and ord-b1 while their physical links stayed up. The peers retained
+    routes briefly, so service was healthy at first. IAD lost its primary routes first when its peer
+    hold timers expired, followed by ORD. Traffic between SJC and each site then used lower-capacity
+    backup paths carrying the same background transfers. Congestion and drops caused deadline misses
+    in both directions. IAD and ORD also miss deadlines in both directions when IAD starts using its
+    long backup toward ORD. Those requests still receive replies. The packet captures show the added
+    delay on the alternate path, while its queue counters do not show the drops seen on the SJC-facing
+    backups. Local requests stay healthy.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
