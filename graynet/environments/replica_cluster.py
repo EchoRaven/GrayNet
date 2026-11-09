@@ -198,7 +198,10 @@ class ReplicaCluster:
         query = """
             SELECT json_build_object(
                 'role', CASE WHEN pg_is_in_recovery() THEN 'replica' ELSE 'primary' END,
-                'timeline', (SELECT timeline_id FROM pg_control_checkpoint()),
+                'timeline', COALESCE(
+                    (SELECT received_tli FROM pg_stat_wal_receiver),
+                    (SELECT timeline_id FROM pg_control_checkpoint())
+                ),
                 'wal_source', (SELECT sender_host FROM pg_stat_wal_receiver),
                 'version', (SELECT version FROM metadata),
                 'commit_lsn', CASE WHEN pg_is_in_recovery()

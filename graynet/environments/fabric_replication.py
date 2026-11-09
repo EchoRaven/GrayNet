@@ -3,6 +3,7 @@
 import json
 import statistics
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from graynet.environments.base import Phase
@@ -16,6 +17,8 @@ from graynet.scenarios.definitions import CaseDefinition
 WORKLOAD = "replica_fabric"
 PROMOTION = "replica_promotion"
 FENCED = "replica_promotion_read_fence"
+MIXED = "replica_promotion_mixed_reads"
+STALE_READ_CASES = (PROMOTION, MIXED)
 WAN_DELAY_MS = 18
 COMMIT_BUDGET_MS = 20
 STATEMENTS_PER_GROUP = 3
@@ -40,7 +43,7 @@ class ReplicaFabricBackend(ContainerlabBackend):
             case.network != NETWORK
             or type(self.placement) is not int
             or not 0 <= self.placement < len(PLACEMENTS)
-            or self.kind not in ("none", PROMOTION, FENCED)
+            or self.kind not in ("none", PROMOTION, FENCED, MIXED)
             or case.fault != {"kind": self.kind}
             or case.validation.metric != "request_miss_fraction"
             or not 3 <= case.validation.min_samples <= 5
@@ -51,7 +54,7 @@ class ReplicaFabricBackend(ContainerlabBackend):
         self.clients = {site: f"{site}-client1" for site in SITES}
         self.databases = {site: f"{site}-api" for site in SITES}
         self.writer = self.home
-        self.readers = self.databases.copy()
+        self.readers = self._regional_readers()
         self.version = 1
         self.commit_limits: dict[str, float] = {}
         self.disabled: list[tuple[str, str]] = []
@@ -70,6 +73,15 @@ class ReplicaFabricBackend(ContainerlabBackend):
 
     def _event(self, event: str, **details) -> None:
         self.events.append({"time": time.time(), "event": event, **details})
+
+    def _regional_readers(self) -> dict[str, tuple[str, ...]]:
+        return {site: (node,) * STATEMENTS_PER_GROUP for site, node in self.databases.items()}
+
+    def _read_pool(self, site: str, targets: tuple[str, ...]) -> None:
+        self.readers[site] = targets
+        self._event(
+            "read_pool_change", frontend=self.clients[site], targets=list(dict.fromkeys(targets))
+        )
 
     def _link_state(self) -> dict[str, bool]:
         states = {}
@@ -204,11 +216,11 @@ class ReplicaFabricBackend(ContainerlabBackend):
                 wait_for(
                     lambda site=site: self._streaming(site, self.writer), f"{site} did not catch up"
                 )
-        if self.kind == FENCED:
-            self.readers[self.home] = self.databases[self.witness]
-            self._event(
-                "read_pool_change", frontend=self.clients[self.home], target=self.readers[self.home]
-            )
+        if self.kind in (FENCED, MIXED):
+            witness = self.databases[self.witness]
+            self._read_pool(self.home, (witness,) * STATEMENTS_PER_GROUP)
+        if self.kind == MIXED:
+            self._read_pool(self.witness, (witness,) * (STATEMENTS_PER_GROUP - 1) + (primary,))
 
     @property
     def writer_node(self) -> str:
@@ -216,32 +228,33 @@ class ReplicaFabricBackend(ContainerlabBackend):
 
     def _query(self, site: str, operation: str) -> list[dict]:
         source = self.clients[site]
-        target = self.readers[site] if operation == READ else self.writer_node
+        targets = (
+            self.readers[site] if operation == READ else (self.writer_node,) * STATEMENTS_PER_GROUP
+        )
         statement = (
             "SELECT version || '|' || host(inet_server_addr()) FROM metadata"
             if operation == READ
             else f"INSERT INTO requests(frontend) VALUES ('{site}') RETURNING host(inet_server_addr())"
         )
         rows = []
-        for value, elapsed in self.cluster.workload(
-            source, target, statement, STATEMENTS_PER_GROUP
-        ):
-            if operation == READ:
-                version, value = value.split("|")
-            else:
-                version = None
-            if value != self.cluster.addresses[target]:
-                raise CommandError(f"{source} returned an unexpected database address")
-            rows.append(
-                {
-                    "client": source,
-                    "operation": operation,
-                    "database": target,
-                    "address": value,
-                    "latency_ms": elapsed,
-                    "version": int(version) if version is not None else None,
-                }
-            )
+        for target, count in Counter(targets).items():
+            for value, elapsed in self.cluster.workload(source, target, statement, count):
+                if operation == READ:
+                    version, value = value.split("|")
+                else:
+                    version = None
+                if value != self.cluster.addresses[target]:
+                    raise CommandError(f"{source} returned an unexpected database address")
+                rows.append(
+                    {
+                        "client": source,
+                        "operation": operation,
+                        "database": target,
+                        "address": value,
+                        "latency_ms": elapsed,
+                        "version": int(version) if version is not None else None,
+                    }
+                )
         return rows
 
     def _miss(self, row: dict, version: int) -> bool:
@@ -288,10 +301,20 @@ class ReplicaFabricBackend(ContainerlabBackend):
         """Record repeated, completed operations and observed database state."""
         return self._measure(phase)
 
+    def reserve_agent_window(self, timeout_seconds: int) -> None:
+        """The database and network state remain active until recovery."""
+
+    def start_agent_window(self, case: CaseDefinition) -> None:
+        """Record when the operator starts the investigation."""
+        self.evidence["investigation"] = {"started_at": time.time()}
+
     def finish_agent_window(
         self, case: CaseDefinition, baseline: tuple[float, ...]
     ) -> ValidationReport:
         """Verify the same database and service behavior after diagnosis."""
+        self._observe_network(
+            "agent_window", wait_for(self._probe_all, "data paths changed during diagnosis")
+        )
         return self.validate(baseline, self._measure("agent_window"), phase="agent_window")
 
     def _remove_database(self, site: str) -> None:
@@ -328,7 +351,7 @@ class ReplicaFabricBackend(ContainerlabBackend):
         wait_for(
             lambda: self._streaming(self.witness, self.home), "observer replica did not catch up"
         )
-        self.readers = self.databases.copy()
+        self.readers = self._regional_readers()
         self._observe_network(
             "recovery", wait_for(self._probe_all, "recovered data paths unavailable")
         )
@@ -337,15 +360,17 @@ class ReplicaFabricBackend(ContainerlabBackend):
         """Check complete transport recovery and separate service impact for each group."""
         phases = self.evidence["phases"]
         after = recovery is not None
-        affected = set()
+        affected = {}
         if self.kind != "none":
-            affected.add((self.clients[self.home], COMMIT))
+            affected[self.clients[self.home], COMMIT] = STATEMENTS_PER_GROUP
         if self.kind == PROMOTION:
-            affected.add((self.clients[self.home], READ))
+            affected[self.clients[self.home], READ] = STATEMENTS_PER_GROUP
+        if self.kind == MIXED:
+            affected[self.clients[self.witness], READ] = 1
         reasons = set()
         for name in ("baseline", phase, *(("recovery",) if after else ())):
             data = phases[name]
-            expected = affected if name == phase else set()
+            expected = affected if name == phase else {}
             if data["impact"]["service_violation"] != bool(expected):
                 reasons.add(f"{name}:unexpected_service_impact")
             for window in data["windows"]:
@@ -357,12 +382,19 @@ class ReplicaFabricBackend(ContainerlabBackend):
                             if row["client"] == client and row["operation"] == operation
                         ]
                         count = sum(row["missed"] for row in rows)
-                        degraded = (client, operation) in expected
-                        if count != (STATEMENTS_PER_GROUP if degraded else 0):
+                        if count != expected.get((client, operation), 0):
                             reasons.add(f"{name}:{client}/{operation}:unexpected_outcome")
+                        if operation == READ and any(
+                            row["missed"]
+                            and (
+                                row["database"] != self.databases[self.home] or row["version"] != 2
+                            )
+                            for row in rows
+                        ):
+                            reasons.add(f"{name}:{client}:unexpected_stale_read_source")
         states = phases[phase]["databases"]
         old, new = states[self.databases[self.home]], states[self.databases[self.backup]]
-        if not all(self.evidence["transport"]["incident"]["interfaces"].values()):
+        if not all(self.evidence["transport"][phase]["interfaces"].values()):
             reasons.add("wan_carrier_did_not_recover")
         if self.kind != "none":
             if (

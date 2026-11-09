@@ -22,7 +22,7 @@ from graynet.environments.fabric_multisite import (
 )
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.environments.fabric_pool import POOL_PROFILE
-from graynet.environments.fabric_replication import PROMOTION
+from graynet.environments.fabric_replication import STALE_READ_CASES
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
@@ -57,7 +57,7 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
             "replication": True,
             "former_writer": f"{original}-api",
             "current_writer": f"{promoted if truth['anomaly'] else original}-api",
-            "stale_read": kind == PROMOTION,
+            "stale_read": kind in STALE_READ_CASES,
         }
     if scenario["workload"].get("profile") == CONTROL_PROFILE:
         return {

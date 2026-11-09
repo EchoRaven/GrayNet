@@ -354,7 +354,8 @@ REPLICA_CHECKLIST.update(
         "scope.operations": Question(
             "scope",
             "Does the answer identify the affected frontends and operations, while distinguishing "
-            "comparable operations that meet their limits?",
+            "comparable operations that meet their limits? If a frontend has both fresh and "
+            "stale reads, distinguish them by the database that served them.",
             needs_evidence=True,
             fault_only=True,
             required=True,

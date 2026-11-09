@@ -321,3 +321,35 @@ and a small shared job group to produce that sequence.
 
 Use the live run command above with one of the control plane case
 directories. Rebuild the workload image on the lab first.
+
+## Database failover after a partition
+
+Each site has a PostgreSQL database and a frontend. Frontends send
+commits to the current writer and read from their regional database.
+The lab briefly disconnects the writer's site from both other sites.
+It records connectivity before, during, and after the interruption.
+
+| Case directory | Result after connectivity returns |
+| --- | --- |
+| `replica_partition_control` | The writer stays in place and both replicas catch up. |
+| `replica_partition_promotion` | The writer moves. The original site sends commits over the WAN and reads older data from the former writer. |
+| `replica_partition_read_fence` | The writer moves and commits still cross the WAN. The read pool serves current data. |
+| `replica_partition_mixed_reads` | Commits slow down in the original site. In a different site, only reads sent to the former writer return older data. |
+
+The evaluator checks the version returned by each read against the last
+acknowledged publication. It measures SQL statements from each frontend
+and compares commit times with that frontend's baseline. The evaluator
+then rebuilds the former writer and verifies service recovery.
+
+The lab uses PostgreSQL streaming replication and a scripted promotion
+to model how a network interruption can change database placement and
+leave copies with different write histories. GitHub used MySQL and
+Orchestrator during the 2018 incident. [GitHub incident report](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)
+
+On the VM, install the pinned PostgreSQL image.
+
+```sh
+sudo docker pull postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
+```
+
+Use the live run command above with a database case directory.

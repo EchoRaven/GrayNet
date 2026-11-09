@@ -58,7 +58,7 @@ def diagnose_replication(
     for group, windows in groups.items():
         client, operation = group.split("/")
         samples = call("query_samples", phase="incident", client=client, operation=operation)
-        first = samples["windows"][0][0]
+        first = next(row for row in samples["windows"][0] if row["missed"])
         if operation == "commit":
             budget = incident["commit_limits_ms"][client]
             earlier = baseline["groups"][group][0]["median_ms"]
@@ -69,10 +69,17 @@ def diagnose_replication(
             )
         else:
             explanation += (
-                f" {client} still read from {first['database']}. The queries completed and "
-                f"returned publication {first['version']}, while the acknowledged publication was "
-                f"{latest}. The former writer's timeline had diverged from the current writer."
+                f" {windows[0]['misses']} of {windows[0]['requests']} reads from {client} "
+                f"reached {first['database']} and returned publication {first['version']}. "
+                f"The acknowledged publication was {latest}. The former writer's timeline "
+                "had diverged from the current writer."
             )
+            good = next((row for row in samples["windows"][0] if not row["missed"]), None)
+            if good:
+                explanation += (
+                    f" Reads from the same frontend to {good['database']} returned publication "
+                    f"{good['version']}."
+                )
     explanation += " Other frontend and operation groups stayed within their requirements."
     return FabricDiagnosis(
         True,

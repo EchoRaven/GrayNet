@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_replication_variants_share_tools_and_inventory():
     cases = [
         load_case(ROOT / "cases" / f"replica_partition_{variant}")
-        for variant in ("control", "promotion", "read_fence")
+        for variant in ("control", "promotion", "read_fence", "mixed_reads")
     ]
     public = [
         (case.incident, case.environment, create_fabric_tools(create_backend(case)))
