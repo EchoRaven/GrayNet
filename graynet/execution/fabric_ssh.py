@@ -29,6 +29,7 @@ from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.environments.fabric_pool import is_pool_case
 from graynet.environments.fabric_programming import is_programming_case
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
+from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
 from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
 from graynet.evaluation.judge import EvaluationResult, identity_digest
@@ -367,7 +368,13 @@ def run_live_fabric(
             and not is_control_case(case)
             and not is_programming_case(case)
             and case.workload.get("kind")
-            not in (DNS_WORKLOAD, DNS_CACHE_WORKLOAD, DNSSEC_CACHE_WORKLOAD, REPLICA_WORKLOAD),
+            not in (
+                DNS_WORKLOAD,
+                DNS_CACHE_WORKLOAD,
+                DNSSEC_CACHE_WORKLOAD,
+                REPLICA_WORKLOAD,
+                TCP_CLOSE_WORKLOAD,
+            ),
             pool=is_pool_case(case),
             dns=case.workload.get("kind") == DNS_WORKLOAD,
             control=is_control_case(case),
@@ -375,6 +382,7 @@ def run_live_fabric(
             programming=is_programming_case(case),
             dns_cache=case.workload.get("kind") == DNS_CACHE_WORKLOAD,
             dnssec_cache=case.workload.get("kind") == DNSSEC_CACHE_WORKLOAD,
+            tcp_close=case.workload.get("kind") == TCP_CLOSE_WORKLOAD,
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:

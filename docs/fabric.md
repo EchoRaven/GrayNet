@@ -427,3 +427,21 @@ Build the signed DNS image on the lab VM after building the resolver image.
 ```sh
 sudo docker build -t graynet-fabric-dnssec:0.1 docker/fabric-dnssec
 ```
+
+## TCP connections after a worker handoff
+
+Two workers use the same client address through a shared gateway. The
+first worker makes requests before handing the address to the second.
+The second worker uses some of the same ports and some fresh ports. Other
+clients and a second API replica provide comparisons.
+
+In the combined case, the first worker's FIN stops at the access router.
+The replica keeps the earlier socket. When it receives a SYN for that
+same tuple, it replies with a challenge ACK. The gateway blocks the ACK.
+The evaluator checks the close packet, the socket state, the blocked ACK,
+and recovery on the same ports after the gateway lets the ACK through.
+
+Google observed a similar failure after port reuse through a managed
+network proxy. The lab uses an address handoff and packet filtering to
+reproduce the TCP behavior described in the report.
+[Google Cloud incident report](https://cloud.google.com/blog/products/networking/the-three-layer-gke-network-mystery)

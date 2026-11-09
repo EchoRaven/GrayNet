@@ -452,31 +452,74 @@ class TcpCloseBackend(ContainerlabBackend):
                 )
                 if retained != held:
                     reasons.add(f"{phase}:unexpected_earlier_socket_state")
+                if held and not self._observed_incomplete_close(window, row):
+                    reasons.add(f"{phase}:missing_close_packet_evidence")
                 if held and not self._observed_challenge(window, row, blocked=blocked):
                     reasons.add(f"{phase}:missing_challenge_ack_evidence")
         return reasons
 
-    def _observed_challenge(self, window: dict, row: dict, *, blocked: bool) -> bool:
-        packets = [
-            packet
+    def _observed_incomplete_close(self, window: dict, row: dict) -> bool:
+        directions = {
+            packet["direction"]
             for packet in window["packets"]
-            if row["start"] <= packet["time"] <= row["end"]
-            and (packet["source"], packet["destination"], packet["destination_port"])
-            == (row["destination"], row["source"], row["source_port"])
-        ]
-        first_syn_ack = min(
-            (packet["time"] for packet in packets if packet["flags"] == "S."), default=row["end"]
+            if packet["device"] == self.service_leaf
+            and packet["time"] < row["start"]
+            and (packet["source"], packet["source_port"], packet["destination"])
+            == (row["source"], row["source_port"], row["destination"])
+            and "F" in packet["flags"]
+        }
+        return directions == {"In"}
+
+    def _observed_challenge(self, window: dict, row: dict, *, blocked: bool) -> bool:
+        forward, reverse = [], []
+        for packet in window["packets"]:
+            if not row["start"] <= packet["time"] <= row["end"]:
+                continue
+            endpoints = packet["source"], packet["destination"]
+            if (
+                endpoints == (row["source"], row["destination"])
+                and packet["source_port"] == row["source_port"]
+            ):
+                forward.append(packet)
+            if (
+                endpoints == (row["destination"], row["source"])
+                and packet["destination_port"] == row["source_port"]
+            ):
+                reverse.append(packet)
+        syn = next(
+            (
+                packet
+                for packet in forward
+                if packet["device"] == self.service
+                and packet["flags"] == "S"
+                and packet["sequence"] is not None
+            ),
+            None,
+        )
+        if syn is None:
+            return False
+        first_syn_ack = next(
+            (packet["time"] for packet in reverse if packet["flags"] == "S."), row["end"]
         )
         ack = [
             packet
-            for packet in packets
-            if packet["flags"] == "." and packet["time"] < first_syn_ack
+            for packet in reverse
+            if packet["flags"] == "."
+            and syn["time"] <= packet["time"] < first_syn_ack
+            and packet["ack"] is not None
+            and packet["ack"] != (syn["sequence"] + 1) % (2**32)
         ]
-        received = any(packet["device"] == self.current for packet in ack)
         reached_gateway = any(
             packet["device"] == self.previous and packet["direction"] == "In" for packet in ack
         )
-        return reached_gateway and received != blocked
+        received = any(packet["device"] == self.current for packet in ack)
+        reset = any(
+            packet["device"] == self.service
+            and "R" in packet["flags"]
+            and packet["time"] < first_syn_ack
+            for packet in forward
+        )
+        return reached_gateway and received != blocked and reset != blocked
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
         """Require scoped misses, older sockets, and recovery after allowing the ACK."""
@@ -485,10 +528,13 @@ class TcpCloseBackend(ContainerlabBackend):
         )
         if recovery is not None:
             reasons |= self._check_phase("recovery", FAULTS["none"])
-            if self.flags == (True, True) and any(
-                map(misses, self.evidence["same_port_recovery"]["requests"])
-            ):
-                reasons.add("recovery:reused_ports_still_fail")
+            if self.flags == (True, True):
+                attempt = self.evidence["same_port_recovery"]
+                if any(
+                    misses(row) or not self._observed_challenge(attempt, row, blocked=False)
+                    for row in attempt["requests"]
+                ):
+                    reasons.add("recovery:missing_successful_reset_on_reused_ports")
         before, during = statistics.median(baseline), statistics.median(incident)
         after = statistics.median(recovery) if recovery is not None else None
         return ValidationReport(

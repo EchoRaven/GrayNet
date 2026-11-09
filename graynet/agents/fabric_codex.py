@@ -125,7 +125,16 @@ class FabricCodex:
             "Inspect affected and healthy request traces and router state. Use at least one fresh "
             "http_probe to test your interpretation. Choose the client and replica based on the evidence."
         )
-        if dns_cache:
+        if "packet_headers" in tool_names:
+            investigation = (
+                "Compare failed and successful requests. Use the available observations to "
+                "explain the failure and its scope."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif dns_cache:
             investigation = (
                 "Compare the DNS outcomes by name and resolver. Use the recorded responses and "
                 "upstream observations to explain what changed and which lookups it affected."

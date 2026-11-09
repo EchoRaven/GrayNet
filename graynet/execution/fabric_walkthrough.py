@@ -14,6 +14,8 @@ from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WO
 from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.environments.fabric_replication import ReplicaFabricBackend
+from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
+from graynet.environments.fabric_tcp_close import TcpCloseBackend
 from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis, service_impact
 from graynet.evaluation.integrity import audit_evidence, audit_observations
 from graynet.execution.runner import CaseRun, run_case
@@ -27,7 +29,8 @@ def run_fabric_walkthrough(
     | PoolFabricBackend
     | DnsFabricBackend
     | DnsCacheBackend
-    | ReplicaFabricBackend,
+    | ReplicaFabricBackend
+    | TcpCloseBackend,
     artifacts: RunArtifacts,
 ) -> tuple[CaseRun, dict, list[dict], dict | None]:
     """Execute and score the public investigation inside the normal case lifecycle."""
@@ -80,7 +83,8 @@ def fabric_score(
     | PoolFabricBackend
     | DnsFabricBackend
     | DnsCacheBackend
-    | ReplicaFabricBackend,
+    | ReplicaFabricBackend
+    | TcpCloseBackend,
     result: CaseRun,
     trace: list[dict],
 ) -> dict | None:
@@ -98,6 +102,7 @@ def fabric_score(
             DNS_CACHE_WORKLOAD,
             DNSSEC_CACHE_WORKLOAD,
             REPLICA_WORKLOAD,
+            TCP_CLOSE_WORKLOAD,
         )
         or backend.multisite is not None
     ):

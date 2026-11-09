@@ -30,6 +30,7 @@ from graynet.environments.fabric_programming import FAULTS as PROGRAMMING_FAULTS
 from graynet.environments.fabric_programming import PROFILE as PROGRAMMING_PROFILE
 from graynet.environments.fabric_replication import STALE_READ_CASES
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
+from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
@@ -55,6 +56,8 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"]["kind"] == TCP_CLOSE_WORKLOAD:
+        return {**truth, "service_violation": impact, "tcp_close": True}
     if scenario["workload"]["kind"] == DNSSEC_CACHE_WORKLOAD:
         return {
             **truth,
