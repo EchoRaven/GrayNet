@@ -125,6 +125,7 @@ class FabricCodex:
                 "Compare query measurements and use connection traces and router observations "
                 "to explain any change in service."
             )
+            time_context = "\nThe network inventory provides context and cannot be cited as evidence.\n"
             mechanism = "Name the mechanism supported by the evidence."
         elif multisite:
             time_context = (
