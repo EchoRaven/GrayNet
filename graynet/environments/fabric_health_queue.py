@@ -34,6 +34,7 @@ class HealthQueueBackend(HealthFeedbackBackend):
     """Share a bounded health-check worker pool across distinct services."""
 
     deadline_ms = 180
+    checker_workers = CHECK_WORKERS
     work_seconds = 0.02
     wave_lead_seconds = 0.3
     supervisor_mode = "supervise_queued"
@@ -68,7 +69,7 @@ class HealthQueueBackend(HealthFeedbackBackend):
             "admin": self.hosts[self.proxy].address,
             "admin_port": ADMIN_PORT,
             "port": SERVICE_PORT,
-            "workers": CHECK_WORKERS,
+            "workers": self.checker_workers,
             "queue_limit": CHECK_QUEUE_LIMIT,
             "interval": 0.2,
             "timeout": 0.5,
@@ -194,7 +195,7 @@ class HealthQueueBackend(HealthFeedbackBackend):
                 for row in data["checks"]
             ):
                 reasons.add(f"{name}:missing_slow_background_checks")
-            if not any(row["active"] == CHECK_WORKERS for row in samples):
+            if not any(row["active"] == self.checker_workers for row in samples):
                 reasons.add(f"{name}:missing_busy_check_workers")
         else:
             if any(

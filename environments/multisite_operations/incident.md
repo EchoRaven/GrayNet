@@ -1,0 +1,1 @@
+Users report that some requests did not complete normally. Check which services and traffic are affected, then explain the cause using the available observations. If the measurements meet the service requirements, say so. Distinguish observed operational problems from the causes of service failures.

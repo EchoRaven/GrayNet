@@ -32,3 +32,56 @@ def test_socket_calls_keep_attempted_and_accepted_bytes_separate():
     assert (send["requested_bytes"], send["return_value"]) == (524387, 46237)
     assert (send["peer"], send["peer_port"]) == ("10.83.21.2", 30123)
     assert close["operation"] == "shutdown" and close["requested_bytes"] is None
+
+
+def test_reusable_response_validation_checks_actual_accepted_bytes():
+    workload = create_backend(load_case(ROOT / "cases/http_body_truncated")).responses
+    source = workload.hosts[workload.clients[0]].address
+    destination = workload.hosts[workload.target].address
+    row = {
+        "replica": workload.target,
+        "source": source,
+        "source_port": 31001,
+        "destination": destination,
+        "method": "POST",
+        "bytes": workload.large_bytes,
+        "missed": True,
+        "status_code": 200,
+        "declared_body_bytes": workload.large_bytes,
+        "received_body_bytes": 32000,
+        "header_bytes": 100,
+    }
+    calls = [
+        {
+            "peer": source,
+            "peer_port": 31001,
+            "time": 1.0,
+            "operation": "sendto",
+            "return_value": 32100,
+        },
+        {
+            "peer": source,
+            "peer_port": 31001,
+            "time": 2.0,
+            "operation": "shutdown",
+            "return_value": 0,
+        },
+    ]
+    window = {
+        "requests": [row],
+        "socket_calls": {workload.target: calls},
+        "packets": [
+            {
+                "device": workload.target,
+                "source": destination,
+                "destination": source,
+                "destination_port": 31001,
+                "flags": "F.",
+            }
+        ],
+    }
+    assert not workload.check_window("incident", window, True)
+    calls[0]["return_value"] -= 1
+    assert "incident:socket_bytes_do_not_match_client" in workload.check_window(
+        "incident", window, True
+    )

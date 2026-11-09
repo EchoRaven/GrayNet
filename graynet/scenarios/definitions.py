@@ -9,6 +9,7 @@ import yaml
 
 from graynet.paths import REPOSITORY_ROOT
 
+OPERATIONS_WORKLOAD = "operations_fabric"
 FABRIC_WORKLOADS = frozenset(
     {
         "http_fabric",
@@ -19,6 +20,7 @@ FABRIC_WORKLOADS = frozenset(
         "tcp_close_fabric",
         "tcp_nat_fabric",
         "http_body_fabric",
+        OPERATIONS_WORKLOAD,
     }
 )
 
@@ -261,10 +263,14 @@ def load_case(directory: Path | str) -> CaseDefinition:
     elif (
         component is not None
         or mechanism is not None
-        or (fault_kind != "none" and partial_path is None)
+        or (
+            fault_kind != "none"
+            and partial_path is None
+            and workload["kind"] != OPERATIONS_WORKLOAD
+        )
     ):
         raise CaseFormatError(
-            "a healthy control needs fault.kind: none and no component or mechanism"
+            "a healthy control needs null component and mechanism; incidental faults require a supported workload"
         )
     aliases = {}
     for field in ("component_aliases", "mechanism_aliases"):

@@ -1,0 +1,38 @@
+schema_version: 1
+id: operations-incidental
+title: Multiple service investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_operations/incident.md
+environment: ../../environments/multisite_operations/environment.md
+workload:
+  kind: operations_fabric
+  profile: operations
+  client: iad-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 0
+  checker_workers: 64
+  response_site: iad
+  large_bytes: 524288
+fault:
+  kind: gap_and_incomplete_response
+ground_truth:
+  anomaly: true
+  component: iad-api
+  mechanism: server shutdown
+  diagnosis: Large POST responses from iad-api return HTTP 200 but close before their
+    declared body is sent. Server socket writes account for exactly the partial body
+    received, with a FIN before the remaining data enters the socket. Other requests
+    complete. The IAD spines do not forward the discovery address, but the larger
+    checking pool keeps catalog checks fresh and all catalog capacity remains available.
+    This operational fault does not cause the response truncation or a catalog requirement
+    violation.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.01
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

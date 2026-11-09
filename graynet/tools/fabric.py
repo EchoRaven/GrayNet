@@ -472,10 +472,14 @@ def create_fabric_tools(
     if isinstance(backend, ProgrammingBackend):
         from graynet.environments.fabric_health import HealthFeedbackBackend
         from graynet.environments.fabric_health_queue import HealthQueueBackend
+        from graynet.environments.fabric_operations import OperationsBackend
         from graynet.tools.fabric_health import HealthFeedbackTools
         from graynet.tools.fabric_health_queue import HealthQueueTools
+        from graynet.tools.fabric_operations import OperationsTools
         from graynet.tools.fabric_programming import ProgrammingTools
 
+        if isinstance(backend, OperationsBackend):
+            return OperationsTools(backend)
         if isinstance(backend, HealthQueueBackend):
             return HealthQueueTools(backend)
         if isinstance(backend, HealthFeedbackBackend):

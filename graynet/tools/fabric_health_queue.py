@@ -4,7 +4,6 @@ from graynet.environments.fabric_health import SERVICE_PORT
 from graynet.environments.fabric_health_queue import (
     AUX_COUNT,
     AUX_PORT,
-    CHECK_WORKERS,
     HealthQueueBackend,
 )
 from graynet.tools.fabric_health import PHASES, HealthFeedbackTools
@@ -118,7 +117,7 @@ class HealthQueueTools(HealthFeedbackTools):
         samples = [row for row in data["checker"] if start <= row["time"] <= end]
         return {
             **arguments,
-            "workers": CHECK_WORKERS,
+            "workers": self.backend.checker_workers,
             "samples": samples[:120],
             "total_samples": len(samples),
             "truncated": len(samples) > 120,

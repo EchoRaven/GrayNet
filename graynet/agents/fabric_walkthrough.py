@@ -11,6 +11,7 @@ from graynet.agents.health_queue_walkthrough import diagnose_health_queue
 from graynet.agents.health_walkthrough import diagnose_health_feedback
 from graynet.agents.http_body_walkthrough import diagnose_http_body
 from graynet.agents.multisite_walkthrough import diagnose_multisite
+from graynet.agents.operations_walkthrough import diagnose_operations
 from graynet.agents.programming_walkthrough import diagnose_programming
 from graynet.agents.replication_walkthrough import diagnose_replication
 from graynet.agents.tcp_close_walkthrough import diagnose_tcp_close
@@ -67,6 +68,8 @@ class FabricWalkthrough:
 
         if "control_history" in tools:
             return replace(diagnose_control(call, inventory), evidence=self._references())
+        if "response_samples" in tools:
+            return replace(diagnose_operations(call, inventory), evidence=self._references())
         if "checker_activity" in tools:
             return replace(diagnose_health_queue(call, inventory), evidence=self._references())
         if "load_balancer" in tools:

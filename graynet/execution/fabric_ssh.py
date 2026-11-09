@@ -43,7 +43,7 @@ from graynet.execution.fabric_walkthrough import fabric_score
 from graynet.execution.runner import run_case
 from graynet.paths import REPOSITORY_ROOT
 from graynet.runtime.commands import run_process
-from graynet.scenarios.definitions import CaseDefinition, load_case
+from graynet.scenarios.definitions import OPERATIONS_WORKLOAD, CaseDefinition, load_case
 from graynet.tools.broker import ToolBroker, start_mcp_socket
 from graynet.tools.fabric import create_fabric_tools
 from graynet.tools.network import NetworkTools
@@ -382,6 +382,7 @@ def run_live_fabric(
                 TCP_CLOSE_WORKLOAD,
                 TCP_NAT_WORKLOAD,
                 HTTP_BODY_WORKLOAD,
+                OPERATIONS_WORKLOAD,
             ),
             pool=is_pool_case(case),
             dns=case.workload.get("kind") == DNS_WORKLOAD,
@@ -395,6 +396,7 @@ def run_live_fabric(
             http_body=case.workload.get("kind") == HTTP_BODY_WORKLOAD,
             health=is_health_case(case),
             health_queue=is_health_queue_case(case),
+            operations=case.workload.get("kind") == OPERATIONS_WORKLOAD,
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:

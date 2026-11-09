@@ -28,6 +28,7 @@ from graynet.environments.fabric_multisite import (
     PLACEMENTS,
 )
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
+from graynet.environments.fabric_operations import FAULTS as OPERATIONS_FAULTS
 from graynet.environments.fabric_pool import POOL_PROFILE
 from graynet.environments.fabric_programming import FAULTS as PROGRAMMING_FAULTS
 from graynet.environments.fabric_programming import PROFILE as PROGRAMMING_PROFILE
@@ -38,7 +39,7 @@ from graynet.environments.fabric_tcp_nat import WORKLOAD as TCP_NAT_WORKLOAD
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
-from graynet.scenarios.definitions import FABRIC_WORKLOADS
+from graynet.scenarios.definitions import FABRIC_WORKLOADS, OPERATIONS_WORKLOAD
 
 
 def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
@@ -60,6 +61,12 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"]["kind"] == OPERATIONS_WORKLOAD:
+        gap, body = OPERATIONS_FAULTS[kind]
+        causes = (["response"] if body else []) + (
+            ["checker"] if gap and scenario["workload"]["checker_workers"] == 2 else []
+        )
+        return {**truth, "service_violation": impact, "operations_faults": causes}
     if scenario["workload"].get("profile") == HEALTH_QUEUE_PROFILE:
         return {**truth, "service_violation": impact, "health_queue": True}
     if scenario["workload"].get("profile") == HEALTH_PROFILE:

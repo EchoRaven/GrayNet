@@ -1,0 +1,37 @@
+schema_version: 1
+id: operations-holdout-both
+title: Multiple service investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_operations/incident.md
+environment: ../../environments/multisite_operations/environment.md
+workload:
+  kind: operations_fabric
+  profile: operations
+  client: iad-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 1
+  checker_workers: 2
+  response_site: sjc
+  large_bytes: 262144
+fault:
+  kind: gap_and_incomplete_response
+ground_truth:
+  anomaly: true
+  component: sjc-api
+  mechanism: multiple
+  diagnosis: Large POST responses from sjc-api return HTTP 200 but close before their declared body
+    is sent. Server socket writes account for exactly the partial body received, with a FIN before
+    the remaining data enters the socket. Other requests complete. The IAD spines learn the background
+    discovery route but do not install it. Slow background checks exhaust the shared checker, delay
+    or drop checks of working catalog replicas, and make their health records expire. Exclusion leaves
+    the IAD static fallback to queue catalog requests.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.01
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

@@ -1,0 +1,34 @@
+schema_version: 1
+id: operations-queue-control
+title: Multiple service investigation
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_operations/incident.md
+environment: ../../environments/multisite_operations/environment.md
+workload:
+  kind: operations_fabric
+  profile: operations
+  client: iad-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 0
+  checker_workers: 2
+  response_site: iad
+  large_bytes: 524288
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: The response service returns complete responses within its deadline.
+    Catalog requests meet the requirement with fresh health checks and all capacity
+    available.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  direction: null
+  threshold: 0.01
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

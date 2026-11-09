@@ -131,8 +131,7 @@ class HealthFeedbackTools(NetworkTools):
             for name, description, fields in specs
         ]
 
-    def call(self, name: str, arguments: dict) -> dict:
-        """Validate a query before reading records or sending a bounded probe."""
+    def _validate_arguments(self, name: str, arguments: dict) -> None:
         definitions = {
             tool["name"]: tool["inputSchema"]["properties"] for tool in self.definitions()
         }
@@ -147,6 +146,10 @@ class HealthFeedbackTools(NetworkTools):
                 type(value) is not int or not field["minimum"] <= value <= field["maximum"]
             ):
                 raise ValueError(f"invalid {key}")
+
+    def call(self, name: str, arguments: dict) -> dict:
+        """Validate a query before reading records or sending a bounded probe."""
+        self._validate_arguments(name, arguments)
         backend = self.backend
         if name == "network_inventory":
             return {

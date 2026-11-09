@@ -561,3 +561,40 @@ overload of the checking subsystem and further capacity removal. The lab
 uses a bounded FIFO queue to reproduce those effects. Its scheduling policy,
 freshness limit, static fallback, and service scale are controlled lab
 choices, rather than reconstructions of AWS's private implementation.
+
+## Shared catalog and response investigations
+
+The operations cases run both services in the same three-site network.
+Every variant has the same incident report and diagnostic tools. Catalog
+requests use the load balancer and checking subsystem described above.
+The separate response service uses the Hyper implementation and socket
+observations described in the incomplete-response cases.
+
+Each repetition sends 192 catalog requests and 36 response requests.
+Catalog requests must return HTTP 200 within 180 ms. Response requests must
+return HTTP 200 with the complete declared body within 4000 ms. Fewer than
+1% of the combined requests may violate their own service requirement.
+The tools report both combined and separate service measurements.
+
+The cases distinguish an operational fault from its service impact. With
+64 checking workers, the background forwarding gap causes failed discovery
+checks but leaves catalog checks fresh and serving capacity available.
+With two workers, the same gap causes checking starvation, replica
+exclusion, and catalog queue delays. An independent response fault closes
+large POST responses from one replica before sending the declared body.
+The combined variants require the investigator to consider both services.
+
+Admission checks validate each service separately, including client byte
+counts, server socket writes, checking activity, and forwarding state.
+They repeat the measurements after repairing each active fault separately
+and after restoring both services. The reference investigation uses the
+same tools as an agent. The rubric requires both causes when both affect
+service, and rejects unsupported claims that an incidental fault caused
+the measured service failure.
+
+The environment combines mechanisms from the
+[AWS report](https://aws.amazon.com/message/101925/) and the
+[Cloudflare Hyper investigation](https://blog.cloudflare.com/hyper-bug/).
+The joint incident is a controlled experiment, rather than a reproduction
+of one historical outage. Worker capacity, workload proportions, and
+service thresholds are lab choices.
