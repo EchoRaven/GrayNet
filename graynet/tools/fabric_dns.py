@@ -167,7 +167,7 @@ class DnsFabricTools(NetworkTools):
                     {
                         "requests": len(rows),
                         "misses": len(misses),
-                        "timeouts": len(rows) - len(successes),
+                        "timeouts": sum(row["status"] == "timeout" for row in rows),
                         "p95_ms": _p95([row["latency_ms"] for row in successes]),
                         "miss_examples": [row["id"] for row in misses[:3]],
                         "reply_examples": [row["id"] for row in successes[:3]],

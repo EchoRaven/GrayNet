@@ -1,0 +1,27 @@
+schema_version: 1
+id: dns-holdout-control
+title: Resolver route control
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns/incident.md
+environment: ../../environments/multisite_dns/environment.md
+workload:
+  kind: dns_fabric
+  client: ord-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 1
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  mechanism: null
+  diagnosis: DNS requests reached local anycast instances and both addresses met the service requirement.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

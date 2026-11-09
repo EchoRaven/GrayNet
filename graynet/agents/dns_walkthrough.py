@@ -51,7 +51,7 @@ def diagnose_dns(call: Callable[..., dict], inventory: dict) -> FabricDiagnosis:
             origin_router = routers[-1]
             origin = call("dns_route", phase="baseline", node=origin_router, prefix=prefix)
             selected = next((route for route in current["bgp_paths"] if route["selected"]), None)
-            if selected and selected["as_path"].endswith(str(origin["asn"])):
+            if selected and selected["as_path"].split()[-1:] == [str(origin["asn"])]:
                 components.append(exporter)
                 causes.append("aggregate route leak")
                 report.append(

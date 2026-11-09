@@ -1,0 +1,33 @@
+schema_version: 1
+id: dns-repeat-overlap
+title: Resolver route overlap
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns/incident.md
+environment: ../../environments/multisite_dns/environment.md
+workload:
+  kind: dns_fabric
+  client: sjc-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 2
+fault:
+  kind: coupled_routes
+ground_truth:
+  anomaly: true
+  component: iad-b2
+  mechanism: multiple
+  diagnosis: iad-b1 leaked the origin-preserving 10.88.0.0/24 route learned from ord-b1 to sjc-b1,
+    attracting sjc-client1 queries through IAD toward ORD. iad-b2 originated an unauthorized 10.88.0.53/32
+    route that wins inside IAD and discards .53 queries. Both IAD clients time out on .53. SJC client1
+    receives only the leaked aggregate, but its .53 queries also time out because longest prefix
+    selection in IAD sends them to the blackhole. Its .54 queries follow the detour and reply slowly.
+    SJC client2 and both ORD client groups stay healthy.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

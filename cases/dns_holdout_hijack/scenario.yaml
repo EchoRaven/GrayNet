@@ -1,0 +1,30 @@
+schema_version: 1
+id: dns-holdout-hijack
+title: Resolver route hijack
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns/incident.md
+environment: ../../environments/multisite_dns/environment.md
+workload:
+  kind: dns_fabric
+  client: ord-client1
+  server: ord-catalog
+  server_ip: 10.83.24.2
+  placement: 1
+fault:
+  kind: host_hijack
+ground_truth:
+  anomaly: true
+  component: sjc-b2
+  mechanism: routing
+  diagnosis: sjc-b2 originated an unauthorized 10.88.0.53/32 route. It overrides the legitimate
+    /24 for .53 inside SJC, sending queries to a blackhole on sjc-b2. Both SJC client groups timed
+    out on .53, while .54 and the other sites stayed healthy.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
