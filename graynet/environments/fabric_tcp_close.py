@@ -79,6 +79,7 @@ class TcpCloseBackend(ContainerlabBackend):
     def __init__(self, case: CaseDefinition) -> None:
         self._initialize_lab(case)
         placement = case.workload.get("placement")
+        reuse_count = case.workload.get("reuse_count", REUSED_PER_WINDOW)
         kind = case.fault.get("kind")
         comparison = case.fault.get("comparison")
         valid_comparison = kind == "none" and comparison in COMPARISONS
@@ -86,6 +87,8 @@ class TcpCloseBackend(ContainerlabBackend):
             case.network != NETWORK
             or type(placement) is not int
             or not 0 <= placement < len(PLACEMENTS)
+            or type(reuse_count) is not int
+            or not 2 <= reuse_count <= 5
             or kind not in FAULTS
             or case.fault
             != ({"kind": kind, "comparison": comparison} if valid_comparison else {"kind": kind})
@@ -109,7 +112,8 @@ class TcpCloseBackend(ContainerlabBackend):
         self.flags = COMPARISONS[comparison] if valid_comparison else FAULTS[kind]
         self.active = False
         self.handoff = False
-        self.next_port = FIRST_PORT
+        self.next_port = FIRST_PORT + 1000 * placement
+        self.reuse_count = reuse_count
         self.namespaces: dict[str, str] = {}
         self.collectors = (
             self.previous,
@@ -341,7 +345,7 @@ class TcpCloseBackend(ContainerlabBackend):
         )
 
     def _window(self) -> dict:
-        size = REUSED_PER_WINDOW
+        size = self.reuse_count
         reused = list(range(self.next_port, self.next_port + size))
         fresh = list(range(self.next_port + size, self.next_port + 2 * size))
         self.next_port += 2 * size
