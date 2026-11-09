@@ -33,6 +33,7 @@ SERVICE_PORTS = {"api": 8080, "aux": 8081}
 SLO_FLOOR_MS = 30
 REQUEST_TIMEOUT = 0.45
 PROBE_LOG_GRACE_SECONDS = 0.3
+EDGE_REQUEST_SPACING = 0.044
 
 
 def percentile95(values: list[float]) -> float:
@@ -245,7 +246,12 @@ class FabricBackend(ContainerlabBackend):
         return requests
 
     def _request(self, node: str, batch: list[dict]) -> list[dict]:
-        pacing = ("--spacing", "0.044") if self.edge is not None else ()
+        pacing = ()
+        if self.edge is not None:
+            # Offset the second client at each site so the healthy workload
+            # does not synchronize large responses on the same queue.
+            offset = EDGE_REQUEST_SPACING / 2 if node in {"client2", "client4"} else 0
+            pacing = ("--spacing", str(EDGE_REQUEST_SPACING), "--offset", str(offset))
         raw = self._docker(
             node,
             "python3",

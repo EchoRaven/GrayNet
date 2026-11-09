@@ -98,6 +98,7 @@ def main():
     batch.add_argument("requests")
     batch.add_argument("timeout", type=float)
     batch.add_argument("--spacing", type=float)
+    batch.add_argument("--offset", type=float, default=0.0)
     args = parser.parse_args()
     if args.command == "serve":
         with Server((args.address, args.port), Service) as server:
@@ -105,7 +106,7 @@ def main():
     else:
         requests = json.loads(args.requests)
         with ThreadPoolExecutor(max_workers=8) as pool:
-            started = time.monotonic()
+            started = time.monotonic() + args.offset
             pending = [
                 pool.submit(
                     request,
