@@ -39,6 +39,9 @@ def diagnose_control(call: Callable[..., dict], inventory: dict) -> FabricDiagno
     for site in stopped:
         call("device_observations", node=f"{site}-b2", view="queue_history")
     affected = _affected(incident)
+    between_paused = [
+        group for group in affected if {group[:3], group.split("/")[1][:3]} == set(stopped)
+    ]
     ids = [incident["groups"][group][0]["miss_examples"][0] for group in affected]
     call("trace_requests", request_ids=ids[:12])
 
@@ -51,8 +54,8 @@ def diagnose_control(call: Callable[..., dict], inventory: dict) -> FabricDiagno
     explanation = (
         "The healthy reference meets the HTTP requirement. The incident exceeds the allowed "
         f"miss fraction, with these affected groups: {', '.join(affected)}. These are requests "
-        f"between {target.upper()} and the other two sites in both directions. Local and other "
-        "inter-site groups remain healthy. "
+        f"between {target.upper()} and the other two sites in both directions. Local requests "
+        "stay healthy. "
         f"The {request['change_id']} maintenance request was scoped to "
         f"{request['requested_site'].upper()}. Dispatch receipts with the same change ID show "
         f"that it also stopped routing jobs at {first}-b1 and {second}-b1. Their management "
@@ -64,6 +67,13 @@ def diagnose_control(call: Callable[..., dict], inventory: dict) -> FabricDiagno
         "scope expands. Packet observations and forwarding snapshots place the failed traffic "
         "on the lower-capacity backup paths, where the queues drop packets."
     )
+    if between_paused:
+        explanation += (
+            f" The direct pair between {first.upper()} and {second.upper()} also misses "
+            f"the deadline in these groups: {', '.join(between_paused)}. Those queries "
+            "receive replies over the alternate path, with extra transit delay in the "
+            "captures and no comparable drops on that link."
+        )
     return FabricDiagnosis(
         True,
         tuple(affected),

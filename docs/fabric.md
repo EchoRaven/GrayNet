@@ -306,6 +306,11 @@ that stays healthy. It then resumes the jobs and verifies recovery.
 The tools expose maintenance requests and receipts, process and link
 state, peer histories, queue counters, and HTTP measurements.
 
+Each site's regular monitoring poll uses an HTTP request over the
+backbone. If the request misses its deadline, the tool reports the
+last record that arrived and its timestamp. The separate management
+snapshots stay available during the incident.
+
 The lab models the sequence of delayed route loss and reduced network
 capacity described in Google's 2019 incident. It uses BGP hold timers
 and a small shared job group to produce that sequence.

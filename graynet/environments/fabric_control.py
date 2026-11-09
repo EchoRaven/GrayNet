@@ -20,6 +20,8 @@ EARLY_HOLD = 12
 LATE_HOLD = 26
 DEADLINE_MS = 40
 QUERIES_PER_PAIR = 5
+SPARE_LINK_MBPS = 80
+LONG_LINK_DELAY_MS = 60
 CHANGE_ID = "CHG-8134"
 JOB_GROUP = "backbone-routing"
 
@@ -43,6 +45,9 @@ class ControlPlaneBackend(FabricBackend):
         self.second_site = next(
             site for site in SITES if site not in (self.receiver_site, self.first_site)
         )
+        self.backup_delay = case.workload.get("backup_delay_ms", 0)
+        if type(self.backup_delay) is not int or self.backup_delay not in (0, LONG_LINK_DELAY_MS):
+            raise ValueError("invalid intersite backup delay")
         self.service_sites = (self.first_site, self.second_site)
         self.controllers = {
             f"{self.first_site}-b1": EARLY_HOLD,
@@ -52,6 +57,7 @@ class ControlPlaneBackend(FabricBackend):
         self.wan_links: dict[str, str] = {}
         self.paused: list[str] = []
         self.events: list[dict] = []
+        self.collector_cache: dict[str, dict] = {}
 
     def _multisite_incident(self) -> MultisiteIncident:
         return MultisiteIncident(self, allowed_faults=frozenset({"none", CONTROL_FAULT}))
@@ -81,6 +87,12 @@ class ControlPlaneBackend(FabricBackend):
                     and peer == f"{self.receiver_site}-b2"
                 ):
                     self.wan_links[site] = f"{node}:{interface}"
+                if (
+                    node == f"{site}-b2"
+                    and site in self.service_sites
+                    and peer in {f"{other}-b2" for other in self.service_sites if other != site}
+                ):
+                    self._spare_link(node, interface)
 
         for node, hold in self.controllers.items():
             summary = self._summaries(node)
@@ -94,6 +106,41 @@ class ControlPlaneBackend(FabricBackend):
         self._wait_for_routing()
         self.multisite.start_transfer(f"{self.second_site}-catalog")
         self._wait_paths(())
+
+    def _spare_link(self, node: str, interface: str) -> None:
+        self._ns(
+            node,
+            "tc",
+            "qdisc",
+            "replace",
+            "dev",
+            interface,
+            "root",
+            "handle",
+            "1:",
+            "tbf",
+            "rate",
+            f"{SPARE_LINK_MBPS}mbit",
+            "burst",
+            "8kb",
+            "limit",
+            "1mb",
+        )
+        self.multisite.ports[f"{node}:{interface}"] = SPARE_LINK_MBPS
+        if self.backup_delay and node == f"{self.first_site}-b2":
+            self._ns(
+                node,
+                "tc",
+                "qdisc",
+                "replace",
+                "dev",
+                interface,
+                "parent",
+                "1:1",
+                "netem",
+                "delay",
+                f"{self.backup_delay}ms",
+            )
 
     def _paths(self) -> dict:
         return {
@@ -218,6 +265,11 @@ class ControlPlaneBackend(FabricBackend):
             node: self._batch(node, replicas=tuple(self.replicas), count=QUERIES_PER_PAIR)
             for node in self.clients
         }
+        # Each site polls its neighbor over the same network as application traffic.
+        for collector, site in zip(SITES, (*SITES[1:], SITES[0]), strict=True):
+            client = f"{collector}-client2"
+            poll = self._batch(client, replicas=(f"{site}-catalog",), count=1)[0]
+            batches[client].append({**poll, "collector_target": site})
         started = time.time()
         queues_before = self._queues()
         with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures:
@@ -235,14 +287,47 @@ class ControlPlaneBackend(FabricBackend):
             }
             for link, row in self._queues().items()
         }
+        control = self._operational_snapshot()
         return {
-            "requests": rows,
+            "requests": [row for row in rows if "collector_target" not in row],
+            "collector": self._collector_records(rows, control),
             "captures": captures,
             "queues": queues,
             "start_time": started,
             "end_time": time.time(),
-            "control": self._operational_snapshot(),
+            "control": control,
         }
+
+    def _collector_records(self, rows: list[dict], snapshot: dict) -> dict:
+        records = {}
+        for row in rows:
+            site = row.get("collector_target")
+            if site is None:
+                continue
+            available = not missed(row, DEADLINE_MS)
+            if available:
+                self.collector_cache[site] = {
+                    "observed_at": snapshot["observed_at"],
+                    "routing_processes": {
+                        node: state
+                        for node, state in snapshot["processes"].items()
+                        if node.startswith(site + "-")
+                    },
+                    "peer_sessions": {
+                        node: state["peers"]
+                        for node, state in snapshot["sessions"].items()
+                        if node.startswith(site + "-")
+                    },
+                }
+            records[site] = {
+                "source": row["client"],
+                "destination": row["replica"],
+                "attempted_at": row["started_at"],
+                "latency_ms": row["latency_ms"],
+                "result": "received" if available else "deadline_missed",
+                "last_successful_record": self.collector_cache.get(site),
+            }
+        return records
 
     def _measure(self, phase: str, count: int) -> list[float]:
         windows = [self._sample() for _ in range(count)]
@@ -290,6 +375,13 @@ class ControlPlaneBackend(FabricBackend):
             return client_site
         return None
 
+    def _long_backup_pair(self, row: dict, fallback: tuple[str, ...]) -> bool:
+        return bool(
+            self.backup_delay
+            and self.first_site in fallback
+            and {row["client"][:3], row["replica"][:3]} == set(self.service_sites)
+        )
+
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
         """Verify timer phases, real backup traffic, drops and affected request pairs."""
         long = self.kind == CONTROL_FAULT
@@ -308,6 +400,15 @@ class ControlPlaneBackend(FabricBackend):
                 reasons.add(f"{name}:unexpected_service_impact")
             for window in data["windows"]:
                 control = window["control"]
+                for site, poll in window["collector"].items():
+                    route = {"client": poll["source"], "replica": poll["destination"]}
+                    expected = self._affected_site(route, fallback) or self._long_backup_pair(
+                        route, fallback
+                    )
+                    if poll["last_successful_record"] is None:
+                        reasons.add(f"{name}:{site}:collector_has_no_reference")
+                    if bool(expected) != (poll["result"] == "deadline_missed"):
+                        reasons.add(f"{name}:{site}:unexpected_collector_outcome")
                 if not self._paths_match(control["routes"], fallback):
                     reasons.add(f"{name}:unexpected_forwarding")
                 if any(
@@ -331,7 +432,12 @@ class ControlPlaneBackend(FabricBackend):
                 for (client, service), rows in groups.items():
                     fraction = sum(missed(row, DEADLINE_MS) for row in rows) / len(rows)
                     affected = self._affected_site(rows[0], fallback)
-                    if (affected and fraction < 0.6) or (not affected and fraction > 0.2):
+                    delayed = self._long_backup_pair(rows[0], fallback)
+                    if delayed and (fraction < 0.8 or any(row["status"] != "ok" for row in rows)):
+                        reasons.add(f"{name}:{client}/{service}:missing_backup_delay")
+                    elif (affected and fraction < 0.6) or (
+                        not affected and not delayed and fraction > 0.2
+                    ):
                         reasons.add(f"{name}:{client}/{service}:unexpected_request_outcome")
                 if any(window["queues"][self.wan_links[site]]["drops"] <= 0 for site in fallback):
                     reasons.add(f"{name}:backup_did_not_drop_traffic")

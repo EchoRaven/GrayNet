@@ -1,7 +1,5 @@
 """Read routing, process and maintenance observations from the HTTP fabric."""
 
-from copy import deepcopy
-
 from graynet.environments.fabric_control import CONTROL_PHASES, ControlPlaneBackend
 from graynet.environments.fabric_multisite import SITES
 from graynet.tools.fabric import FabricTools
@@ -16,9 +14,7 @@ class ControlPlaneTools(FabricTools):
 
     def definitions(self) -> list[dict]:
         """Describe observations with the same schema in every case."""
-        tools = [
-            deepcopy(tool) for tool in super().definitions() if tool["name"] != "service_workers"
-        ]
+        tools = [tool for tool in super().definitions() if tool["name"] != "service_workers"]
         for tool in tools:
             if tool["name"] == "device_observations":
                 tool["inputSchema"]["properties"]["view"] = {
@@ -34,6 +30,11 @@ class ControlPlaneTools(FabricTools):
             (
                 "maintenance_history",
                 "Read maintenance requests and dispatch receipts for a site.",
+                {"site": {"enum": list(SITES)}},
+            ),
+            (
+                "collector_history",
+                "Read the regular monitoring polls and the last record each collector received.",
                 {"site": {"enum": list(SITES)}},
             ),
         ):
@@ -78,6 +79,20 @@ class ControlPlaneTools(FabricTools):
                 if event.get("site", event.get("requested_site")) == site and event["time"] <= end
             ]
             return {"site": site, "events": events}
+        if name == "collector_history" and set(arguments) == {"site"}:
+            site = arguments["site"]
+            if site not in SITES:
+                raise ValueError("choose a managed site")
+            return {
+                "site": site,
+                "phases": {
+                    phase: [
+                        window["collector"][site]
+                        for window in self.backend.evidence["phases"][phase]["windows"]
+                    ]
+                    for phase in self.phases
+                },
+            }
         if name == "service_workers":
             raise ValueError("unknown control plane tool")
         if name == "device_observations" and arguments.get("view") not in (
@@ -144,3 +159,11 @@ class ControlPlaneTools(FabricTools):
                     entry["carrier"] = data["carrier"][node]
                 records[phase].append(entry)
         return {"node": node, "phases": records}
+
+    @staticmethod
+    def _public_request(row: dict) -> dict:
+        data = FabricTools._public_request(row)
+        first = min((hit["time"] for hit in row["path_observations"]), default=0)
+        for hit, original in zip(data["path_observations"], row["path_observations"], strict=True):
+            hit["offset_ms"] = round((original["time"] - first) * 1000, 2)
+        return data

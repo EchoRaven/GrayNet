@@ -5,6 +5,7 @@ its BGP sessions. The maintenance system groups related routing jobs and
 accepts requests for a single site.
 
 The monitoring system keeps a healthy reference and successive
-measurement intervals. Operators can inspect peer and forwarding
-snapshots, process state from the management network, change records,
-and captured requests. You can also send fresh HTTP probes.
+measurement intervals. The regular collectors poll across the same
+backbone as the application. Operators also have process, peer, and
+forwarding snapshots from a separate management network. Change records,
+captured requests, and fresh HTTP probes are available.

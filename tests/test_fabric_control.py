@@ -78,3 +78,29 @@ def test_control_plane_rubric_requires_the_shared_maintenance_cause(tmp_path):
     assert grade is not None
     assert not grade.passed
     assert grade.required_checks_failed == ("cause.maintenance",)
+
+
+def test_control_collector_keeps_the_last_successful_snapshot():
+    case = load_case(ROOT / "cases/control_plane_expired")
+    backend = create_backend(case)
+    row = {
+        "collector_target": "ord",
+        "client": "iad-client2",
+        "replica": "ord-catalog",
+        "status": "ok",
+        "latency_ms": 10,
+        "started_at": 10,
+    }
+    baseline = {
+        "observed_at": 11,
+        "processes": {"ord-b1": "running"},
+        "sessions": {"ord-s1": {"peers": {"172.31.13.2": "Established"}}},
+    }
+    received = backend._collector_records([row], baseline)["ord"]
+    stalled = {**baseline, "observed_at": 29, "processes": {"ord-b1": "stopped"}}
+    missed = backend._collector_records([{**row, "latency_ms": 450, "started_at": 28}], stalled)[
+        "ord"
+    ]
+    assert missed["result"] == "deadline_missed"
+    assert missed["last_successful_record"] == received["last_successful_record"]
+    assert missed["attempted_at"] > missed["last_successful_record"]["observed_at"]

@@ -311,6 +311,14 @@ CONTROL_CHECKLIST.update(
             fault_only=True,
             required=True,
         ),
+        "cause.delay": Question(
+            "cause",
+            "Does the answer distinguish the slow but successful requests on the longer "
+            "alternate path from the congestion and packet drops on the other backups?",
+            needs_evidence=True,
+            fault_only=True,
+            required=True,
+        ),
         "scope.traffic": Question(
             "scope",
             "Does the answer identify the affected intersite traffic in both directions "
@@ -472,6 +480,7 @@ def judge_fabric(
             key: question
             for key, question in CONTROL_CHECKLIST.items()
             if reference["anomaly"] or not question.fault_only
+            if key != "cause.delay" or reference.get("long_backup")
         }
     elif dns:
         questions = {

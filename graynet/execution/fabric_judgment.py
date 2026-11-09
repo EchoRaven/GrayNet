@@ -48,7 +48,12 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
     if scenario["workload"].get("profile") == CONTROL_PROFILE:
-        return {**truth, "service_violation": impact, "control_plane": True}
+        return {
+            **truth,
+            "service_violation": impact,
+            "control_plane": True,
+            "long_backup": bool(scenario["workload"].get("backup_delay_ms")),
+        }
     if scenario["workload"]["kind"] == DNS_WORKLOAD:
         return {
             **truth,
