@@ -17,6 +17,7 @@ FABRIC_WORKLOADS = frozenset(
         "dnssec_cache_fabric",
         "replica_fabric",
         "tcp_close_fabric",
+        "tcp_nat_fabric",
     }
 )
 

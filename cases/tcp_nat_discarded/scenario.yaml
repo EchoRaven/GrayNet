@@ -1,0 +1,35 @@
+schema_version: 1
+id: tcp-nat-discarded
+title: API uploads through two translators
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_nat/incident.md
+environment: ../../environments/multisite_tcp_nat/environment.md
+workload:
+  kind: tcp_nat_fabric
+  client: iad-client1
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 0
+fault:
+  kind: discarded_tcp_reply
+ground_truth:
+  anomaly: true
+  component: iad-api
+  component_aliases:
+  - iad-catalog
+  - ord-api
+  mechanism: routing
+  diagnosis: The upload body goes through iad-catalog after the initial connection
+    through iad-api. Replies still use iad-api. Its connection tracking rejects the
+    ACK for bytes it did not see, and the reply stops at iad-api. iad-client1 never
+    receives the untranslated ACK and does not reset ord-api. Its upload times out.
+    Other uploads and GETs work.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
