@@ -1,0 +1,1 @@
+The operations team is investigating reports of slow or timed-out API requests. Check whether there is a current service impact, identify the affected traffic, and explain the cause and location if the observations support them.

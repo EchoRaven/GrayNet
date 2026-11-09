@@ -50,6 +50,15 @@ class ServiceFlow:
 
 
 @dataclass(frozen=True)
+class FabricHost:
+    """A host and its public rack, address, and service role."""
+
+    rack: str
+    address: str
+    role: str
+
+
+@dataclass(frozen=True)
 class NetworkSpec:
     path: Path
     topology: dict[str, Any]
@@ -66,6 +75,7 @@ class NetworkSpec:
     endpoint_cpu_affinity: str = "unrestricted"
     flows: dict[str, ServiceFlow] | None = None
     service_min_fraction: float | None = None
+    hosts: dict[str, FabricHost] | None = None
 
 
 def _slug(value: Any, field: str) -> str:
@@ -150,6 +160,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     if not path.is_relative_to(root / "environments") or not path.is_file():
         raise ValueError("network profile does not exist inside environments/")
     profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+    fabric = case.workload.get("kind") == "http_fabric"
     required = {
         "schema_version",
         "managed_nodes",
@@ -162,6 +173,8 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     }
     if case.partial_path is not None:
         required = required - {"queue", "background"} | {"flows", "service_min_fraction"}
+    elif fabric:
+        required = required - {"queue", "background"} | {"hosts"}
     if (
         not isinstance(profile, dict)
         or not required <= set(profile)
@@ -245,7 +258,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         ):
             raise ValueError("BGP peers must be distinct public addresses")
     routes = profile["routes"]
-    if not isinstance(routes, dict) or not routes:
+    if not isinstance(routes, dict) or (not routes and not fabric):
         raise ValueError("routes must contain expected forwarding checks")
     for route in routes.values():
         if not isinstance(route, dict) or set(route) != {"node", "destination", "via", "interface"}:
@@ -255,24 +268,32 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         _address(route["destination"])
         _address(route["via"])
     queue = profile.get("queue", {})
-    if case.partial_path is None and (
-        not isinstance(queue, dict)
-        or set(queue) != {"node", "interface", "kind"}
-        or queue["node"] not in routers
-        or queue["interface"] not in all_interfaces[queue["node"]]
-        or queue["kind"] != "tbf"
+    if (
+        case.partial_path is None
+        and not fabric
+        and (
+            not isinstance(queue, dict)
+            or set(queue) != {"node", "interface", "kind"}
+            or queue["node"] not in routers
+            or queue["interface"] not in all_interfaces[queue["node"]]
+            or queue["kind"] != "tbf"
+        )
     ):
         raise ValueError("queue must identify an existing TBF-shaped router interface")
     background = profile.get("background", {})
-    if case.partial_path is None and (
-        not isinstance(background, dict)
-        or set(background)
-        != {
-            "client",
-            "server",
-            "server_ip",
-            "interface",
-        }
+    if (
+        case.partial_path is None
+        and not fabric
+        and (
+            not isinstance(background, dict)
+            or set(background)
+            != {
+                "client",
+                "server",
+                "server_ip",
+                "interface",
+            }
+        )
     ):
         raise ValueError("invalid background workload fields")
     for role in ("client", "server"):
@@ -287,7 +308,10 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     if background:
         _address(background["server_ip"])
     flows = None
+    hosts = None
     service_min_fraction = None
+    if fabric:
+        hosts = _load_fabric_hosts(profile["hosts"], managed, addresses, links)
     if case.partial_path is not None:
         service_min_fraction = profile["service_min_fraction"]
         if (
@@ -349,4 +373,32 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         affinity,
         flows,
         service_min_fraction,
+        hosts,
     )
+
+
+def _load_fabric_hosts(
+    inventory: Any, managed: dict, addresses: frozenset[str], links: list[dict]
+) -> dict[str, FabricHost]:
+    expected = {node for node, role in managed.items() if role == "host"}
+    if not isinstance(inventory, dict) or not expected or set(inventory) != expected:
+        raise ValueError("fabric inventory must describe every managed host")
+    connections = [{endpoint.split(":")[0] for endpoint in link["endpoints"]} for link in links]
+    hosts = {}
+    for name, record in inventory.items():
+        if not isinstance(record, dict) or set(record) != {"rack", "address", "role"}:
+            raise ValueError("fabric hosts require rack, address, and role")
+        rack = _slug(record["rack"], "rack")
+        address = _address(record["address"])
+        role = record["role"]
+        if (
+            managed.get(rack) != "router"
+            or {name, rack} not in connections
+            or address not in addresses
+            or role not in ("client", "api", "aux")
+        ):
+            raise ValueError(f"invalid attachment or role for fabric host {name}")
+        hosts[name] = FabricHost(rack, address, role)
+    if len({host.address for host in hosts.values()}) != len(hosts):
+        raise ValueError("fabric host addresses must be distinct")
+    return hosts

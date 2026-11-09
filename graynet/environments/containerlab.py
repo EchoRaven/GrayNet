@@ -92,16 +92,7 @@ class ContainerlabBackend:
     """Run bounded fault primitives against a topology and environment profile."""
 
     def __init__(self, case: CaseDefinition):
-        self.case = case
-        self.network = load_network(case)
-        from graynet.evaluation.integrity import audit_case, environment_fingerprint
-
-        self.integrity = audit_case(case, self.network)
-        if not self.integrity["passed"]:
-            raise ValueError("case visibility/answer-contract audit failed")
-        self.environment_sha256 = environment_fingerprint(case, self.network)
-        self.LAB_NAME = self.network.lab_name
-        self.NODES = self.network.nodes
+        self._initialize_lab(case)
         self.USER_SERVER_IP = self.network.policy.server_ip
         self.LOAD_SERVER_IP = self.network.background.get("server_ip")
         self.client = case.workload["client"]
@@ -110,13 +101,6 @@ class ContainerlabBackend:
         self.load_server = self.network.background.get("server")
         self.queue_node = self.network.queue.get("node")
         self.queue_interface = self.network.queue.get("interface")
-        self.owned = False
-        self.evidence: dict[str, Any] = {
-            "phases": {},
-            "integrity": self.integrity,
-            "environment_sha256": self.environment_sha256,
-        }
-        self.workload_lock = threading.Lock()
         self._next_workload_test = 1
         self._monitor_stop = threading.Event()
         self._monitor_thread: threading.Thread | None = None
@@ -144,6 +128,25 @@ class ContainerlabBackend:
             raise ValueError("this backend only supports iperf3 workloads")
         if case.validation.metric != "throughput_mbps":
             raise ValueError("the iperf3 backend validates throughput_mbps, not another metric")
+
+    def _initialize_lab(self, case: CaseDefinition) -> None:
+        self.case = case
+        self.network = load_network(case)
+        from graynet.evaluation.integrity import audit_case, environment_fingerprint
+
+        self.integrity = audit_case(case, self.network)
+        if not self.integrity["passed"]:
+            raise ValueError("case visibility/answer-contract audit failed")
+        self.environment_sha256 = environment_fingerprint(case, self.network)
+        self.LAB_NAME = self.network.lab_name
+        self.NODES = self.network.nodes
+        self.owned = False
+        self.evidence: dict[str, Any] = {
+            "phases": {},
+            "integrity": self.integrity,
+            "environment_sha256": self.environment_sha256,
+        }
+        self.workload_lock = threading.Lock()
 
     def _container(self, node: str) -> str:
         if node not in self.NODES:
@@ -410,7 +413,7 @@ class ContainerlabBackend:
         self.evidence["offloads"] = records
         self.evidence["data_plane_mtu"] = self.network.mtu
 
-    def deploy(self, case: CaseDefinition) -> None:
+    def _deploy_lab(self, case: CaseDefinition) -> None:
         if case != self.case:
             raise ValueError("backend was constructed for a different case")
         if platform.system() != "Linux" or os.geteuid() != 0:
@@ -449,6 +452,9 @@ class ContainerlabBackend:
         self.owned = True
         run_process(["containerlab", "deploy", "--topo", str(case.topology)], timeout=240)
         self._disable_offloads()
+
+    def deploy(self, case: CaseDefinition) -> None:
+        self._deploy_lab(case)
         self._configure_endpoint_resources()
         self._wait_for_routing()
         for server in self._service_servers():
@@ -792,14 +798,20 @@ class ContainerlabBackend:
                 except Exception as exc:
                     stop_error = exc
                 self._collect_workload_logs()
-                run_process(
-                    ["containerlab", "destroy", "--topo", str(case.topology), "--cleanup"],
-                    timeout=120,
-                )
+                self._destroy_lab(case)
             finally:
                 self.owned = False
             if stop_error is not None:
                 raise CommandError(f"fault cleanup failed before teardown: {stop_error}")
+
+    def _destroy_lab(self, case: CaseDefinition) -> None:
+        try:
+            run_process(
+                ["containerlab", "destroy", "--topo", str(case.topology), "--cleanup"],
+                timeout=120,
+            )
+        finally:
+            self.owned = False
 
     def _collect_workload_logs(self) -> None:
         logs = {}
@@ -822,6 +834,10 @@ class ContainerlabBackend:
 
 def create_backend(case: CaseDefinition) -> ContainerlabBackend:
     """Select the workload implementation for the case's network profile."""
+    if case.workload.get("kind") == "http_fabric":
+        from graynet.environments.fabric import FabricBackend
+
+        return FabricBackend(case)
     if case.partial_path is not None:
         from graynet.environments.partial_path import PartialPathBackend
 
