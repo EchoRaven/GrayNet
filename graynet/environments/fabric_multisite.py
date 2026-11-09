@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from graynet.environments.fabric_edge import (
     BIN_SECONDS,
+    BULK_PORT,
     STREAM,
     STREAM_PID,
     bgp_routes,
@@ -36,6 +37,7 @@ WORKER_LOG = "/tmp/graynet-http-workers.jsonl"
 POLICY = "BACKBONE-STEERING"
 PREFIX_LIST = "STEERING-DESTINATIONS"
 MIN_COHORT_MISS_FRACTION = 0.50
+MIN_PATH_COVERAGE = 0.80
 
 
 class MultisiteIncident:
@@ -56,7 +58,7 @@ class MultisiteIncident:
         self.primary = f"{self.services}-b1"
         self.backup = f"{self.services}-b2"
         self.ports: dict[str, int] = {}
-        self.path_to_clients: dict[str, str] = {}
+        self.path_to_clients: dict[str, tuple[str, str, str]] = {}
         self.neighbors: dict[str, str] = {}
         self.asn = 0
         self.steered = False
@@ -95,7 +97,7 @@ class MultisiteIncident:
                     "96kb",
                 )
                 if node in (self.primary, self.backup) and peer.startswith(f"{self.clients}-"):
-                    self.path_to_clients[node] = interface
+                    self.path_to_clients[node] = interface, peer, peer_interface
         raw = self.backend._docker(
             self.primary, "vtysh", "-c", "show bgp ipv4 unicast summary json"
         )
@@ -106,6 +108,13 @@ class MultisiteIncident:
         self.backend._docker(
             self.receiver, "python3", STREAM, "receive", destination, detached=True
         )
+        for _ in range(30):
+            sockets = self.backend._docker(self.receiver, "ss", "-H", "-lun")
+            if f"{destination}:{BULK_PORT}" in sockets.split():
+                break
+            time.sleep(0.1)
+        else:
+            raise CommandError("multisite background receiver did not bind its socket")
         self.backend._docker(
             self.sender,
             "python3",
@@ -258,6 +267,15 @@ class MultisiteIncident:
             f"{self.services}-"
         )
 
+    def _uses_path(self, row: dict, border: str) -> bool:
+        interface, peer, peer_interface = self.path_to_clients[border]
+        endpoints = {(border, interface, "Out"), (peer, peer_interface, "In")}
+        return any(
+            hit["leg"] == "return"
+            and (hit["device"], hit["interface"], hit["direction"]) in endpoints
+            for hit in row["path_observations"]
+        )
+
     def validate(self, baseline, incident, recovery, *, phase: str) -> ValidationReport:
         """Verify performance, routes, worker state, and controls before grading."""
         from graynet.environments.fabric import missed, percentile95
@@ -309,21 +327,22 @@ class MultisiteIncident:
                 if not affected and rates[key] > spec.recovery_tolerance:
                     reasons.append(f"{name}:{key}:unexpected_service_impact")
 
-            path = self.backup if detour else self.primary
-            link = f"{path}:{self.path_to_clients[path]}"
-            traffic = cohorts["network_only"]
-            if any(
-                not any(
-                    hit["device"] == path
-                    and hit["leg"] == "return"
-                    and hit["direction"] == "Out"
-                    and hit["interface"] == self.path_to_clients[path]
-                    for hit in row["path_observations"]
-                )
-                for row in traffic
-            ):
-                reasons.append(f"{name}:unexpected_return_path")
+            path, alternative = (
+                (self.backup, self.primary) if detour else (self.primary, self.backup)
+            )
+            link = f"{path}:{self.path_to_clients[path][0]}"
             for window in data["windows"]:
+                traffic = [
+                    row
+                    for row in window["requests"]
+                    if self._network_scope(row) and row["replica"] != self.replica
+                ]
+                coverage = sum(self._uses_path(row, path) for row in traffic) / len(traffic)
+                if coverage < MIN_PATH_COVERAGE or any(
+                    self._uses_path(row, alternative) for row in traffic
+                ):
+                    reasons.append(f"{name}:unexpected_return_path")
+                    break
                 queue = window["queues"].get(link, {})
                 workers = window["workers"][self.replica]
                 if queue.get("bytes", 0) == 0 or bool(queue.get("drops", 0)) != detour:

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from graynet.agents.base import FabricDiagnosis
 from graynet.environments.fabric import FabricBackend
 from graynet.evaluation.fabric_judge import judge_fabric
 from graynet.evaluation.models import Completion
@@ -33,8 +34,6 @@ def test_multisite_variants_share_public_inputs():
 
 
 def test_multisite_rubric_requires_both_causes(tmp_path):
-    from graynet.agents.base import FabricDiagnosis
-
     class Model:
         identity = {"driver": "fixture", "model": "judge-test"}
 
@@ -79,3 +78,20 @@ def test_multisite_rubric_requires_both_causes(tmp_path):
         "application.cause",
         "application.scope",
     }
+
+
+def test_multisite_accepts_a_return_capture_at_the_receiving_router():
+    case = load_case(ROOT / "cases/multisite_overlap")
+    incident = FabricBackend(case).multisite
+    assert incident is not None
+    incident.path_to_clients = {
+        "sjc-b1": ("eth3", "iad-b1", "eth4"),
+        "sjc-b2": ("eth3", "iad-b2", "eth4"),
+    }
+    request = {
+        "path_observations": [
+            {"leg": "return", "device": "iad-b2", "interface": "eth4", "direction": "In"},
+        ],
+    }
+    assert incident._uses_path(request, "sjc-b2")
+    assert not incident._uses_path(request, "sjc-b1")
