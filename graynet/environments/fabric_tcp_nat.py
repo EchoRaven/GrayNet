@@ -26,7 +26,9 @@ BASELINE = "symmetric"
 PERMISSIVE = "permissive"
 UNTRANSLATED = "untranslated"
 DISCARDED = "discarded"
+MIXED = "mixed"
 IMPACT = {UNTRANSLATED: "reset", DISCARDED: "timeout"}
+FAULT_MODES = (*IMPACT, MIXED)
 
 
 class TcpNatBackend(ContainerlabBackend):
@@ -35,17 +37,25 @@ class TcpNatBackend(ContainerlabBackend):
     def __init__(self, case: CaseDefinition) -> None:
         self._initialize_lab(case)
         placement = case.workload.get("placement")
+        handoffs = case.workload.get("handoffs", 1)
+        drop_index = case.workload.get("drop_index", 1)
         fault = case.fault.get("kind")
         comparison = case.fault.get("comparison")
         expected = {
             "untranslated_tcp_reply": UNTRANSLATED,
             "discarded_tcp_reply": DISCARDED,
+            "mixed_tcp_replies": MIXED,
             "none": PERMISSIVE if comparison == "permissive" else BASELINE,
         }
         if (
             case.network != NETWORK
             or type(placement) is not int
             or not 0 <= placement < len(PLACEMENTS)
+            or type(handoffs) is not int
+            or handoffs not in (1, 2)
+            or type(drop_index) is not int
+            or drop_index not in (0, 1)
+            or (fault == "mixed_tcp_replies" and handoffs != 2)
             or fault not in expected
             or case.fault
             != (
@@ -63,6 +73,8 @@ class TcpNatBackend(ContainerlabBackend):
         self.observers = (f"{replica_site}-client1", f"{other}-client1")
         self.clients = (self.worker, *self.observers)
         self.replicas = (f"{replica_site}-api", f"{other}-api")
+        self.handoffs = self.replicas[:handoffs]
+        self.dropped_replica = self.replicas[drop_index]
         self.translators = (f"{client_site}-api", f"{client_site}-catalog")
         assert self.network.hosts is not None
         self.hosts = self.network.hosts
@@ -171,6 +183,24 @@ class TcpNatBackend(ContainerlabBackend):
             "observe",
             "{ type filter hook forward priority filter; policy accept; }",
         )
+        self._ns(
+            node,
+            "nft",
+            "add",
+            "rule",
+            "ip",
+            TABLE,
+            "observe",
+            "oifname",
+            LAN,
+            "ct",
+            "state",
+            "invalid",
+            "tcp",
+            "sport",
+            str(PORT),
+            "counter",
+        )
         for replica, virtual in self.virtual.items():
             route_table = ("table", MARK) if index else ()
             self._ns(
@@ -231,6 +261,28 @@ class TcpNatBackend(ContainerlabBackend):
             "counter",
             *(("drop",) if mode == DISCARDED else ()),
         )
+        if mode == MIXED:
+            self._ns(
+                primary,
+                "nft",
+                "add",
+                "rule",
+                "ip",
+                TABLE,
+                "observe",
+                "oifname",
+                LAN,
+                "ip",
+                "saddr",
+                self.hosts[self.dropped_replica].address,
+                "ct",
+                "state",
+                "invalid",
+                "tcp",
+                "sport",
+                str(PORT),
+                "drop",
+            )
         self.mode = mode
 
     def _rows(self, client: str) -> list[dict]:
@@ -255,7 +307,7 @@ class TcpNatBackend(ContainerlabBackend):
                             "method": method,
                             "switch_path": self.mode != BASELINE
                             and client == self.worker
-                            and replica == self.replicas[0]
+                            and replica in self.handoffs
                             and method == "POST",
                         }
                     )
@@ -266,6 +318,7 @@ class TcpNatBackend(ContainerlabBackend):
             return json.loads(self._program(client, "requests", json.dumps(rows)))
 
         batches = {client: self._rows(client) for client in self.clients}
+        before = {node: self._invalid_replies(node) for node in self.translators}
         with capture_packets(
             self.namespaces, f"ip and tcp and port {PORT}", absolute_sequences=True
         ) as captures:
@@ -277,7 +330,19 @@ class TcpNatBackend(ContainerlabBackend):
             "previous": [],
             "packets": tcp_packets(captures),
             "captures": captures,
+            "invalid_replies": {
+                node: self._invalid_replies(node) - before[node] for node in self.translators
+            },
         }
+
+    def _invalid_replies(self, node: str) -> int:
+        counters = json.loads(self._ns(node, "nft", "-j", "list", "chain", "ip", TABLE, "observe"))
+        return sum(
+            expression["counter"]["packets"]
+            for record in counters["nftables"]
+            for expression in record.get("rule", {}).get("expr", ())
+            if "counter" in expression
+        )
 
     def _measure(self, phase: str) -> list[float]:
         windows = [self._window() for _ in range(self.case.validation.min_samples)]
@@ -317,7 +382,7 @@ class TcpNatBackend(ContainerlabBackend):
 
     def recover(self, case: CaseDefinition) -> None:
         """Check recovery with the forward path change still in place."""
-        if self.mode in IMPACT and "incident" in self.evidence["phases"]:
+        if self.mode in FAULT_MODES and "incident" in self.evidence["phases"]:
             self._set_mode(PERMISSIVE)
             self._measure("translation_recovered")
         if self.mode != BASELINE:
@@ -382,18 +447,25 @@ class TcpNatBackend(ContainerlabBackend):
     def _check_phase(self, phase: str, mode: str) -> set[str]:
         reasons = set()
         data = self.evidence["phases"][phase]
-        if data["impact"]["service_violation"] != (mode in IMPACT):
+        if data["impact"]["service_violation"] != (mode in FAULT_MODES):
             reasons.add(f"{phase}:unexpected_service_impact")
         for window in data["windows"]:
+            if (window["invalid_replies"][self.translators[0]] > 0) != (mode in FAULT_MODES):
+                reasons.add(f"{phase}:unexpected_translation_counters")
             for row in window["requests"]:
                 targeted = (
                     row["client"] == self.worker
-                    and row["replica"] == self.replicas[0]
+                    and row["replica"] in self.handoffs
                     and row["method"] == "POST"
                 )
-                if targeted and not self._trace_matches(window, row, mode):
+                observed_mode = mode
+                if mode == MIXED:
+                    observed_mode = (
+                        DISCARDED if row["replica"] == self.dropped_replica else UNTRANSLATED
+                    )
+                if targeted and not self._trace_matches(window, row, observed_mode):
                     reasons.add(f"{phase}:missing_translation_path_evidence")
-                expected = IMPACT[mode] if targeted and mode in IMPACT else "ok"
+                expected = IMPACT.get(observed_mode, "ok") if targeted else "ok"
                 if row["status"] != expected or misses(row) != (expected != "ok"):
                     reasons.add(f"{phase}:unexpected_request_outcome")
         return reasons
@@ -405,7 +477,7 @@ class TcpNatBackend(ContainerlabBackend):
         )
         if recovery is not None:
             reasons |= self._check_phase("recovery", BASELINE)
-            if self.incident_mode in IMPACT:
+            if self.incident_mode in FAULT_MODES:
                 reasons |= self._check_phase("translation_recovered", PERMISSIVE)
         before, during = statistics.median(baseline), statistics.median(incident)
         after = statistics.median(recovery) if recovery is not None else None

@@ -4,6 +4,7 @@ from collections import defaultdict
 from statistics import median
 
 from graynet.environments.fabric_tcp_close import DEADLINE_MS, TcpCloseBackend, misses
+from graynet.environments.fabric_tcp_nat import TcpNatBackend
 from graynet.tools.network import NetworkTools
 
 PHASES = ("baseline", "incident")
@@ -11,13 +12,19 @@ GROUPS = ("all", "client_replica")
 MAX_HEADERS = 80
 
 
-class TcpCloseTools(NetworkTools):
+class TransportTools(NetworkTools):
     """Return filtered operational records without showing fault controls."""
 
-    def __init__(self, backend: TcpCloseBackend) -> None:
+    def __init__(self, backend: TcpCloseBackend | TcpNatBackend) -> None:
         self.backend = backend
-        self.clients = (backend.previous, backend.current, *backend.observers)
-        self.replicas = (backend.service, backend.alternate)
+        if isinstance(backend, TcpNatBackend):
+            self.clients = backend.clients
+            self.replicas = backend.replicas
+            self.groups = (*GROUPS, "client_replica_method")
+        else:
+            self.clients = (backend.previous, backend.current, *backend.observers)
+            self.replicas = (backend.service, backend.alternate)
+            self.groups = GROUPS
         super().__init__(
             backend.case.environment,
             lab_name=backend.LAB_NAME,
@@ -39,7 +46,7 @@ class TcpCloseTools(NetworkTools):
             (
                 "request_metrics",
                 "Compare measured request outcomes by window.",
-                {"phase": phase, "group_by": {"enum": list(GROUPS)}},
+                {"phase": phase, "group_by": {"enum": list(self.groups)}},
             ),
             (
                 "connection_samples",
@@ -67,6 +74,18 @@ class TcpCloseTools(NetworkTools):
                     "client_port": {"type": "integer", "minimum": 1, "maximum": 65535},
                 },
             ),
+            (
+                "translation_counters",
+                "Read the count of replies that failed connection tracking at one translator.",
+                {
+                    "phase": phase,
+                    "device": {
+                        "enum": list(self.backend.translators)
+                        if isinstance(self.backend, TcpNatBackend)
+                        else []
+                    },
+                },
+            ),
         )
         return [
             {
@@ -81,6 +100,8 @@ class TcpCloseTools(NetworkTools):
                 },
             }
             for name, description, fields in specs
+            if name != "socket_states" or isinstance(self.backend, TcpCloseBackend)
+            if name != "translation_counters" or isinstance(self.backend, TcpNatBackend)
         ]
 
     def call(self, name: str, arguments: dict) -> dict:
@@ -99,19 +120,31 @@ class TcpCloseTools(NetworkTools):
                 raise ValueError(f"invalid {key}")
         backend = self.backend
         if name == "network_inventory":
-            return {
+            inventory = {
                 "clients": list(self.clients),
                 "replicas": {
                     node: {"address": backend.hosts[node].address, "rack": backend.hosts[node].rack}
                     for node in self.replicas
                 },
-                "gateway": backend.previous,
-                "shared_address": backend.address,
                 "observation_points": list(backend.collectors),
             }
+            if isinstance(backend, TcpNatBackend):
+                inventory.update(
+                    translators=list(backend.translators), service_addresses=backend.virtual
+                )
+            else:
+                inventory.update(gateway=backend.previous, shared_address=backend.address)
+            return inventory
         windows = backend.evidence["phases"][arguments["phase"]]["windows"]
         if name == "request_metrics":
             return self._metrics(windows, **arguments)
+        if name == "translation_counters":
+            return {
+                **arguments,
+                "invalid_replies": [
+                    window["invalid_replies"][arguments["device"]] for window in windows
+                ],
+            }
         window = windows[arguments["window"] - 1]
         replica = arguments["replica"]
         if name == "connection_samples":
@@ -123,14 +156,17 @@ class TcpCloseTools(NetworkTools):
             return {**arguments, "requests": rows}
         if name == "socket_states":
             return {**arguments, "sockets": window["sockets"][replica]}
-        address, port = backend.hosts[replica].address, arguments["client_port"]
+        addresses = {backend.hosts[replica].address}
+        if isinstance(backend, TcpNatBackend):
+            addresses.add(backend.virtual[replica])
+        port = arguments["client_port"]
         rows = [
             row
             for row in window["packets"]
             if row["device"] == arguments["device"]
             and (
-                (row["source"], row["destination_port"]) == (address, port)
-                or (row["destination"], row["source_port"]) == (address, port)
+                (row["source"] in addresses and row["destination_port"] == port)
+                or (row["destination"] in addresses and row["source_port"] == port)
             )
         ]
         return {**arguments, "headers": rows[:MAX_HEADERS], "truncated": len(rows) > MAX_HEADERS}
@@ -141,6 +177,8 @@ class TcpCloseTools(NetworkTools):
             buckets = defaultdict(list)
             for row in window["requests"]:
                 key = "all" if group_by == "all" else f"{row['client']}/{row['replica']}"
+                if group_by == "client_replica_method":
+                    key += f"/{row['method']}"
                 buckets[key].append(row)
             for key, rows in buckets.items():
                 groups[key].append(
