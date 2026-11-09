@@ -55,7 +55,7 @@ def parse_fabric_answer(value: object) -> FabricDiagnosis:
         raise ValueError("traffic scope and evidence must be arrays")
     answer = FabricDiagnosis(
         value["detected"],
-        tuple(scope) if scope is not None else None,
+        tuple(scope) if scope else None,
         value["component"],
         value["mechanism"],
         value["explanation"],

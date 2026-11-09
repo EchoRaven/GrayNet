@@ -41,6 +41,20 @@ def test_fabric_answer_requires_exact_observation_ids():
         parse_fabric_answer(value | {"evidence": ["obs-0002: route"]})
 
 
+def test_fabric_answer_accepts_empty_scope_as_unspecified():
+    answer = parse_fabric_answer(
+        {
+            "detected": False,
+            "affected_traffic": [],
+            "component": None,
+            "mechanism": None,
+            "explanation": "The service met its requirement.",
+            "evidence": ["obs-0001"],
+        }
+    )
+    assert answer.affected_traffic is None
+
+
 def test_ssh_command_checks_host_and_keeps_credentials_local():
     command = ssh_command(
         "lab",
