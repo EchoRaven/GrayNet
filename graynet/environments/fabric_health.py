@@ -7,6 +7,7 @@ import shutil
 import statistics
 import tempfile
 import time
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -421,7 +422,14 @@ class HealthFeedbackBackend(ProgrammingBackend):
                     reasons.add(f"{name}:unexpected_membership")
         return reasons
 
-    def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
+    def validate(
+        self,
+        baseline: Sequence[float],
+        incident: Sequence[float],
+        recovery: Sequence[float] | None = None,
+        *,
+        phase: str = "incident",
+    ) -> ValidationReport:
         """Require measured impact, working direct service, and independent recovery."""
         reasons = self._check_phase("baseline", gap=False, excluded=False)
         reasons |= self._check_phase(phase, gap=self.affected, excluded=self.affected)

@@ -133,6 +133,24 @@ def test_health_admission_requires_working_direct_service():
     )
 
 
+def test_packet_observations_report_truncation():
+    backend = health_backend()
+    node = backend.blockers[0]
+    address = backend.new_service.address
+    backend.evidence["phases"]["incident"] = {
+        "captures": {node: [f"1.0 eth1 In IP 10.83.11.2.23001 > {address}.8095: Flags [S]"] * 130}
+    }
+    tools = create_fabric_tools(backend)
+    query = {"phase": "incident", "device": node, "address": address}
+    result = tools.call("packet_headers", query)
+    assert len(result["headers"]) == 120
+    assert result["total_headers"] == 130 and result["truncated"] is True
+    backend.evidence["phases"]["incident"]["captures"][node] = []
+    result = tools.call("packet_headers", query)
+    assert result["headers"] == [] and result["total_headers"] == 0
+    assert result["truncated"] is False
+
+
 def test_capacity_intervention_must_leave_the_check_path_broken():
     backend = health_backend()
     backend.evidence["phases"]["capacity_restored"] = phase_evidence(

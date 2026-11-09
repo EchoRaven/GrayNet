@@ -12,6 +12,8 @@ from graynet.environments.fabric_health import (
 from graynet.tools.network import NetworkTools
 
 PHASES = ("baseline", "incident")
+MAX_PACKET_HEADERS = 120
+MAX_HTTP_PROBES = 8
 STATS_FIELDS = (
     "svname",
     "status",
@@ -49,6 +51,7 @@ class HealthFeedbackTools(NetworkTools):
         phase = {"enum": list(PHASES)}
         window = {
             "type": "integer",
+            "description": "Measurement windows are numbered from 1.",
             "minimum": 1,
             "maximum": self.backend.case.validation.min_samples,
         }
@@ -173,7 +176,7 @@ class HealthFeedbackTools(NetworkTools):
                 "packet_observers": list(backend.collectors),
             }
         if name == "http_probe":
-            if self.probes >= 8:
+            if self.probes >= MAX_HTTP_PROBES:
                 raise ValueError("fresh HTTP probe limit reached")
             self.probes += 1
             result = json.loads(
@@ -213,13 +216,16 @@ class HealthFeedbackTools(NetworkTools):
         if name == "service_probes":
             return {**arguments, "requests": data["direct"]}
         if name == "packet_headers":
+            headers = [
+                line
+                for line in data["captures"][arguments["device"]]
+                if arguments["address"] + "." in line
+            ]
             return {
                 **arguments,
-                "headers": [
-                    line
-                    for line in data["captures"][arguments["device"]]
-                    if arguments["address"] + "." in line
-                ][:120],
+                "headers": headers[:MAX_PACKET_HEADERS],
+                "total_headers": len(headers),
+                "truncated": len(headers) > MAX_PACKET_HEADERS,
             }
         window = data["windows"][arguments["window"] - 1]
         if name == "request_samples":
