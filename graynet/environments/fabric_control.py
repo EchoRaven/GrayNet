@@ -193,6 +193,7 @@ class ControlPlaneBackend(FabricBackend):
                 "primary_peer": primary,
                 "hold_ms": detailed.get("bgpTimerHoldTimeMsecs"),
                 "last_reset": detailed.get("lastResetDueTo"),
+                "last_notification": detailed.get("lastNotificationReason"),
             }
             rib[node] = json.loads(self._ns(node, "ip", "-j", "route", "show", "protocol", "bgp"))
         interfaces = {}
@@ -396,6 +397,7 @@ class ControlPlaneBackend(FabricBackend):
         reasons = set()
         for name, (fallback, state) in phases.items():
             data = self.evidence["phases"][name]
+            comparison_groups: dict[tuple[str, str], list[bool]] = {}
             if data["impact"]["service_violation"] != bool(fallback):
                 reasons.add(f"{name}:unexpected_service_impact")
             for window in data["windows"]:
@@ -435,12 +437,17 @@ class ControlPlaneBackend(FabricBackend):
                     delayed = self._long_backup_pair(rows[0], fallback)
                     if delayed and (fraction < 0.8 or any(row["status"] != "ok" for row in rows)):
                         reasons.add(f"{name}:{client}/{service}:missing_backup_delay")
-                    elif (affected and fraction < 0.6) or (
-                        not affected and not delayed and fraction > 0.2
-                    ):
+                    elif affected and fraction < 0.6:
                         reasons.add(f"{name}:{client}/{service}:unexpected_request_outcome")
+                    elif not affected and not delayed:
+                        comparison_groups.setdefault((client, service), []).extend(
+                            missed(row, DEADLINE_MS) for row in rows
+                        )
                 if any(window["queues"][self.wan_links[site]]["drops"] <= 0 for site in fallback):
                     reasons.add(f"{name}:backup_did_not_drop_traffic")
+            for (client, service), misses in comparison_groups.items():
+                if sum(misses) / len(misses) > 0.2:
+                    reasons.add(f"{name}:{client}/{service}:unexpected_request_outcome")
         if any(not self.multisite.stream_running(f"{site}-catalog") for site in self.service_sites):
             reasons.add("background_traffic_ended")
         base, during = statistics.median(baseline), statistics.median(incident)
