@@ -839,6 +839,10 @@ class ContainerlabBackend:
 
 def create_backend(case: CaseDefinition) -> ContainerlabBackend:
     """Select the workload implementation for the case's network profile."""
+    if case.workload.get("kind") == "replica_fabric":
+        from graynet.environments.fabric_replication import ReplicaFabricBackend
+
+        return ReplicaFabricBackend(case)
     if case.workload.get("kind") == "dns_fabric":
         from graynet.environments.fabric_dns import DnsFabricBackend
 

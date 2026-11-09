@@ -1,0 +1,29 @@
+schema_version: 1
+id: replica-partition-control
+title: Catalog partition control
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_replication/incident.md
+environment: ../../environments/multisite_replication/environment.md
+workload:
+  kind: replica_fabric
+  client: iad-client1
+  server: iad-api
+  server_ip: 10.83.13.2
+  placement: 1
+fault:
+  kind: none
+ground_truth:
+  anomaly: false
+  component: null
+  component_aliases: []
+  mechanism: null
+  diagnosis: >-
+    Both remote sites briefly lost access to the writer in IAD. The writer stayed in IAD. The replicas replayed publication 2 after the paths recovered. Reads and writes met their requirements.
+validation:
+  metric: request_miss_fraction
+  effect: stable
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
