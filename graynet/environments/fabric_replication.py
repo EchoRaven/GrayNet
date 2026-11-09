@@ -263,6 +263,8 @@ class ReplicaFabricBackend(ContainerlabBackend):
         return row["latency_ms"] > self.commit_limits[row["client"]]
 
     def _measure(self, phase: str) -> list[float]:
+        # Start each phase with the same writes before sampling steady service.
+        warmup = self._query(self.writer, COMMIT)
         windows = []
         for index in range(self.case.validation.min_samples):
             with ThreadPoolExecutor(max_workers=len(SITES)) as pool:
@@ -286,6 +288,7 @@ class ReplicaFabricBackend(ContainerlabBackend):
             fractions.append(sum(row["missed"] for row in rows) / len(rows))
         self.evidence["phases"][phase] = {
             "windows": windows,
+            "warmup": warmup,
             "impact": {
                 "service_violation": all(
                     value >= self.case.validation.threshold for value in fractions

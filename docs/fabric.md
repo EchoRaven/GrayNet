@@ -338,8 +338,10 @@ It records connectivity before, during, and after the interruption.
 
 The evaluator checks the version returned by each read against the last
 acknowledged publication. It measures SQL statements from each frontend
-and compares commit times with that frontend's baseline. The evaluator
-then rebuilds the former writer and verifies service recovery.
+and compares commit times with that frontend's baseline. Each phase
+starts with three warmup commits at the writer's site. The evaluator
+records the warmup separately from the measured windows. It then
+rebuilds the former writer and verifies service recovery.
 
 The lab uses PostgreSQL streaming replication and a scripted promotion
 to model how a network interruption can change database placement and

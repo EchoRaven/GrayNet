@@ -1,0 +1,34 @@
+schema_version: 1
+id: replica-holdout-read-fence
+title: Catalog failover with read fencing
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_replication/incident.md
+environment: ../../environments/multisite_replication/environment.md
+workload:
+  kind: replica_fabric
+  client: ord-client1
+  server: ord-api
+  server_ip: 10.83.23.2
+  placement: 2
+fault:
+  kind: replica_promotion_read_fence
+ground_truth:
+  anomaly: true
+  component: iad-api
+  component_aliases:
+  - ord-api
+  mechanism: routing
+  diagnosis: A WAN partition isolated the ORD writer from SJC and IAD. The writer
+    lease moved to IAD, which promoted its replica. Network connectivity recovered,
+    but ORD commits still used the remote IAD writer. ORD reads used the current SJC
+    replica, so the old ORD database did not serve stale data to clients. Only ORD
+    commits violated the requirements.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

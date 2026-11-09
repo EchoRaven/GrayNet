@@ -1,0 +1,35 @@
+schema_version: 1
+id: replica-repeat-mixed
+title: Catalog failover with a mixed read pool
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_replication/incident.md
+environment: ../../environments/multisite_replication/environment.md
+workload:
+  kind: replica_fabric
+  client: sjc-client1
+  server: sjc-api
+  server_ip: 10.83.33.2
+  placement: 5
+fault:
+  kind: replica_promotion_mixed_reads
+ground_truth:
+  anomaly: true
+  component: ord-api
+  component_aliases:
+  - sjc-api
+  mechanism: routing
+  diagnosis: A WAN partition isolated the SJC writer. The application moved its writer
+    lease to ORD, which promoted its replica. After connectivity recovered, SJC commits
+    crossed the WAN and missed their latency limit. SJC reads switched to the current
+    IAD replica. IAD commits met their limit, but one third of IAD reads went to the
+    former writer in SJC. Those reads returned publication 2 from the old timeline.
+    IAD reads served by IAD returned publication 3, as did SJC and ORD reads.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
