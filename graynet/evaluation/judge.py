@@ -2,11 +2,12 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Generic, Literal, TypeVar
 
-from graynet.agents.base import Diagnosis
+from graynet.agents.base import Diagnosis, FabricDiagnosis
 from graynet.artifacts.records import write_json
 from graynet.evaluation.integrity import audit_evidence
 from graynet.evaluation.models import (
@@ -74,13 +75,16 @@ class DiagnosisJudgment:
     rubric_version: str = RUBRIC_VERSION
 
 
+Judgment = TypeVar("Judgment")
+
+
 @dataclass(frozen=True)
-class EvaluationResult:
+class EvaluationResult(Generic[Judgment]):
     mode: Literal["classification", "semantic"]
     status: Literal["not_run", "completed", "error"]
     identity: dict[str, Any]
     identity_sha256: str
-    judgment: DiagnosisJudgment | None = None
+    judgment: Judgment | None = None
     error: str | None = None
 
 
@@ -157,81 +161,113 @@ class SemanticDiagnosisEvaluator:
         incident: str,
         environment: str,
     ) -> EvaluationResult:
-        self.directory.mkdir(parents=True, exist_ok=False)
-        write_json(self.directory / "identity.json", self.identity)
-        completion = Completion(None)
-        judgment = None
-        error = None
-        interrupted = None
-        try:
-            if not isinstance(incident, str) or not incident.strip():
-                raise ValueError("semantic evaluation requires the public incident report")
-            if not truth.diagnosis:
-                raise ValueError("semantic evaluation requires a private reference diagnosis")
-            if not audit_evidence(answer, trace)["passed"]:
-                raise ValueError("submitted evidence failed its provenance check")
-            references = set(answer.evidence)
-            observations = [
-                {
-                    key: entry[key]
-                    for key in (
-                        "observation_id",
-                        "tool",
-                        "arguments",
-                        "result",
-                        "timestamp",
-                        "duration_seconds",
-                    )
-                    if key in entry
-                }
-                for entry in trace
-                if entry.get("observation_id") in references
-            ]
-            if len(observations) != len(references):
-                raise ValueError("observation IDs must be unique in the episode trace")
-            dossier = {
-                "reference": asdict(truth),
-                "incident": incident,
-                "environment": environment,
-                "answer": asdict(answer),
-                "observations": observations,
-            }
-            write_json(self.directory / "input.json", dossier)
-            prompt = (
-                INSTRUCTIONS
-                + "\nRubric:\n"
-                + json.dumps(DIMENSIONS)
-                + "\nDossier:\n"
-                + json.dumps(dossier, ensure_ascii=False)
-            )
-            (self.directory / "prompt.txt").write_text(prompt, encoding="utf-8")
-            write_json(self.directory / "schema.json", JUDGMENT_SCHEMA)
-            completion = self.model.complete(prompt, JUDGMENT_SCHEMA)
-            if not isinstance(completion.text, str):
-                raise ValueError("judge returned no final response")
-            judgment = parse_judgment(completion.text, observations)
-        except CompletionInterrupted as exc:
-            completion = exc.completion
-            error = str(exc)
-            interrupted = exc
-        except CompletionError as exc:
-            completion = exc.completion
-            error = str(exc)
-        except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
-        (self.directory / "events.jsonl").write_text(completion.events, encoding="utf-8")
-        (self.directory / "stderr.txt").write_text(completion.stderr, encoding="utf-8")
-        (self.directory / "egress.jsonl").write_text(completion.egress_log, encoding="utf-8")
-        write_json(self.directory / "completion.json", asdict(completion))
-        result = EvaluationResult(
-            "semantic",
-            "error" if error else "completed",
+        return record_semantic_judgment(
+            self.model,
+            self.directory,
             self.identity,
-            self.identity_sha256,
-            judgment,
-            error,
+            asdict(truth),
+            answer,
+            trace,
+            incident=incident,
+            environment=environment,
+            instructions=INSTRUCTIONS,
+            rubric=DIMENSIONS,
+            schema=JUDGMENT_SCHEMA,
+            parse=parse_judgment,
         )
-        write_json(self.directory / "evaluation.json", asdict(result))
-        if interrupted is not None:
-            raise interrupted
-        return result
+
+
+def record_semantic_judgment(
+    model: JudgmentModel,
+    directory: Path,
+    identity: dict[str, Any],
+    reference: dict[str, Any],
+    answer: Diagnosis | FabricDiagnosis,
+    trace: list[dict[str, Any]],
+    *,
+    incident: str,
+    environment: str,
+    instructions: str,
+    rubric: dict[str, Any],
+    schema: dict[str, Any],
+    parse: Callable[[str, list[dict[str, Any]]], Judgment],
+) -> EvaluationResult[Judgment]:
+    """Record a semantic verdict and the exact cited evidence supplied to the judge."""
+    directory.mkdir(parents=True, exist_ok=False)
+    write_json(directory / "identity.json", identity)
+    completion = Completion(None)
+    judgment = None
+    error = None
+    interrupted = None
+    try:
+        if not isinstance(incident, str) or not incident.strip():
+            raise ValueError("semantic evaluation requires the public incident report")
+        if not reference.get("diagnosis"):
+            raise ValueError("semantic evaluation requires a private reference diagnosis")
+        if not audit_evidence(answer, trace)["passed"]:
+            raise ValueError("submitted evidence failed its provenance check")
+        references = set(answer.evidence)
+        observations = [
+            {
+                key: entry[key]
+                for key in (
+                    "observation_id",
+                    "tool",
+                    "arguments",
+                    "result",
+                    "timestamp",
+                    "duration_seconds",
+                )
+                if key in entry
+            }
+            for entry in trace
+            if entry.get("observation_id") in references
+        ]
+        if len(observations) != len(references):
+            raise ValueError("observation IDs must be unique in the episode trace")
+        dossier = {
+            "reference": reference,
+            "incident": incident,
+            "environment": environment,
+            "answer": asdict(answer),
+            "observations": observations,
+        }
+        write_json(directory / "input.json", dossier)
+        prompt = (
+            instructions
+            + "\nRubric:\n"
+            + json.dumps(rubric)
+            + "\nDossier:\n"
+            + json.dumps(dossier, ensure_ascii=False)
+        )
+        (directory / "prompt.txt").write_text(prompt, encoding="utf-8")
+        write_json(directory / "schema.json", schema)
+        completion = model.complete(prompt, schema)
+        if not isinstance(completion.text, str):
+            raise ValueError("judge returned no final response")
+        judgment = parse(completion.text, observations)
+    except CompletionInterrupted as exc:
+        completion = exc.completion
+        error = str(exc)
+        interrupted = exc
+    except CompletionError as exc:
+        completion = exc.completion
+        error = str(exc)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    (directory / "events.jsonl").write_text(completion.events, encoding="utf-8")
+    (directory / "stderr.txt").write_text(completion.stderr, encoding="utf-8")
+    (directory / "egress.jsonl").write_text(completion.egress_log, encoding="utf-8")
+    write_json(directory / "completion.json", asdict(completion))
+    result = EvaluationResult(
+        "semantic",
+        "error" if error else "completed",
+        identity,
+        identity_digest(identity),
+        judgment,
+        error,
+    )
+    write_json(directory / "evaluation.json", asdict(result))
+    if interrupted is not None:
+        raise interrupted
+    return result

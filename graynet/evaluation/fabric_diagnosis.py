@@ -38,18 +38,25 @@ def service_impact(trace: list[dict]) -> bool | None:
     reports = {
         entry["result"]["phase"]: entry["result"]
         for entry in trace
-        if entry["tool"] == "request_metrics" and entry["result"]["group_by"] == "all"
+        if entry["tool"] == "request_metrics"
     }
-    if reports.keys() != {"baseline", "incident"}:
+    if not {"baseline", "incident"} <= reports.keys():
         return None
     allowed = reports["baseline"]["allowed_miss_fraction"]
+    # The tool groups partition the same workload. Combine request counts
+    # within each window so differently sized groups retain their weight.
     base, active = [
-        [row["misses"] / row["requests"] for row in reports[name]["groups"]["all"]]
+        [
+            sum(row["misses"] for row in window) / sum(row["requests"] for row in window)
+            for window in zip(*reports[name]["groups"].values(), strict=True)
+        ]
         for name in ("baseline", "incident")
     ]
     if min(len(base), len(active)) < 3 or any(value >= allowed for value in base):
         return None
     votes = [value >= allowed for value in active]
+    if required := reports["incident"].get("windows_to_violate"):
+        return sum(votes) >= required
     if all(votes):
         return True
     if not any(votes):
@@ -78,14 +85,14 @@ def egress_links(row: dict) -> set[str]:
 def _observed_prefix(trace: list[dict], failed: list[dict], healthy: list[dict]) -> str | None:
     destinations = {IPv4Address(row["destination"]) for row in failed}
     comparisons = {IPv4Address(row["destination"]) for row in healthy}
-    source_racks = {row["client_rack"] for row in failed}
+    observed_routers = set().union(*(observed_devices(row, "forward", "In") for row in failed))
     networks = {
         IPv4Network(prefix)
         for entry in trace
         if entry["tool"] == "device_observations"
         and entry["arguments"]["view"] == "show_routes"
         and entry["result"].get("exit_code") == 0
-        and entry["arguments"]["node"] in source_racks
+        and entry["arguments"]["node"] in observed_routers
         for prefix in json.loads(entry["result"]["stdout"])
     }
     candidates = [
@@ -109,25 +116,27 @@ def _forwarding_findings(
             terminal.setdefault(node, []).append(row)
     findings = []
     for node, rows in terminal.items():
-        if len({row["client_rack"] for row in rows}) < 2 or not any(
-            row["service"] in {item["service"] for item in rows} for row in healthy
-        ):
-            continue
+        client_racks = {row["client_rack"] for row in rows}
+        services = {row["service"] for row in rows}
         if {row["replica_rack"] for row in rows} == {node}:
-            if len({row["service"] for row in rows}) >= 2:
-                prefix = _observed_prefix(trace, rows, healthy)
+            comparisons = {
+                row["service"]
+                for row in healthy
+                if row["client_rack"] in client_racks and row["replica_rack"] != node
+            }
+            if len(rows) >= 2 and services & comparisons:
+                prefix = _observed_prefix(trace, rows, healthy) if len(services) >= 2 else None
                 destination = f"prefix {prefix}" if prefix else f"rack {node}"
                 findings.append(
                     FabricFinding(
                         (f"destination-prefix:{prefix}",) if prefix else None,
                         node,
                         "packet_loss",
-                        f"Requests to {destination} across both services reached {node}, "
+                        f"Repeated requests to {destination} reached {node}, "
                         "but their SYN packets were not observed leaving it.",
                     )
                 )
-        elif len({row["replica_rack"] for row in rows}) >= 2:
-            services = {row["service"] for row in rows}
+        elif len(client_racks) >= 2 and len({row["replica_rack"] for row in rows}) >= 2:
             if len(services) == 1 and any(
                 row["service"] in services and node not in observed_devices(row, "forward", "In")
                 for row in healthy
@@ -209,12 +218,11 @@ def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
         (
             entry["result"]["deadline_ms"]
             for entry in trace
-            if entry["tool"] in ("request_metrics", "http_probe")
+            if entry["tool"] in ("request_metrics", "trace_requests", "http_probe")
+            and entry["result"].get("deadline_ms") is not None
         ),
         None,
     )
-    if deadline is None:
-        return []
     requests = {
         row["id"]: row
         for entry in trace
@@ -222,14 +230,18 @@ def traffic_findings(trace: list[dict]) -> list[FabricFinding]:
         for row in entry["result"]["requests"]
     }
     failed = [
-        row for row in requests.values() if row["status"] != "ok" or row["latency_ms"] > deadline
+        row
+        for row in requests.values()
+        if row["status"] != "ok" or (deadline is not None and row["latency_ms"] > deadline)
     ]
     healthy = [
-        row for row in requests.values() if row["status"] == "ok" and row["latency_ms"] <= deadline
+        row
+        for row in requests.values()
+        if row["status"] == "ok" and (deadline is None or row["latency_ms"] <= deadline)
     ]
     return [
         *_forwarding_findings(trace, failed, healthy),
-        *_processing_findings(failed, healthy, deadline),
+        *(_processing_findings(failed, healthy, deadline) if deadline is not None else []),
         *_congestion_findings(trace, failed, healthy),
     ]
 

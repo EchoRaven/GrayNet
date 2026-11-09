@@ -75,7 +75,7 @@ def test_local_fabric_preflight_accepts_only_evaluation_oauth_and_scrubs_environ
     monkeypatch.setenv("OPENAI_DECISIONS_API_KEY", "test")
     monkeypatch.setenv("OPENAI_BASE_URL", "test")
     monkeypatch.setattr(
-        "graynet.agents.fabric_codex.shutil.which",
+        "graynet.runtime.local_codex.shutil.which",
         lambda name: "/usr/bin/true" if name == "codex" else None,
     )
     calls = []
@@ -87,7 +87,7 @@ def test_local_fabric_preflight_accepts_only_evaluation_oauth_and_scrubs_environ
         output = "Logged in using ChatGPT" if command[-1] == "status" else "codex-test"
         return CompletedProcess(command, 0, stdout=output, stderr="")
 
-    monkeypatch.setattr("graynet.agents.fabric_codex.subprocess.run", run)
+    monkeypatch.setattr("graynet.runtime.local_codex.subprocess.run", run)
     driver = FabricCodex(work, tmp_path, model=None, effort=None, timeout=120, max_calls=16)
     with pytest.raises(RuntimeError, match="evaluation login is unavailable"):
         driver.preflight()

@@ -61,20 +61,30 @@ which at least 95% of requests finish. A case has a service violation when
 at least 10% of requests miss the deadline in each of its three incident
 windows. The results retain the measured latency and miss fraction separately.
 
-The score reports service impact, affected traffic, location, and mechanism
-separately. A supported claim needs cited observations. A correct guess
-without supporting observations receives an unsupported result. The
-investigator can report uncertainty for each part. In a prefix loss case,
-packet observations can support location and packet loss. The exact prefix
-also needs a route citation.
+The live run uses a checklist judge. It grades service impact, affected
+traffic, location, cause, and use of evidence. The judge reads the diagnosis,
+the observations it cites, and a private reference answer. It answers each
+applicable question with yes or no and gives its reason. A correct guess
+without supporting observations loses credit on the evidence questions. In a
+prefix loss case, packet traces can support location and cause. The exact
+prefix also needs a route citation.
+
+GrayNet gives each applicable category equal weight and calculates a mark out
+of 100. A fault case passes with at least 70 points and a correct,
+evidence-backed account of the service impact, location, and cause. A healthy
+case uses the impact and evidence questions. To pass, the agent must show that
+service met the requirement and avoid claiming a fault without evidence.
+The scripted walkthrough uses the rule-based checks.
 
 ## Run Codex against a live lab
 
 Use the same clean source revision on the controller and the Linux lab.
 Build the workload image on the lab as described below. Codex runs on the
 controller with its evaluation login in `~/.codex-eval`. The lab handles
-deployment, tools, scoring, and cleanup. The MCP bridge sends tool requests
-over a strict SSH connection with forwarding disabled.
+deployment, tool calls, case validation, and cleanup. The MCP bridge sends
+tool requests over a strict SSH connection with forwarding disabled. After
+cleanup, the controller runs the checklist judge without tools. By default it
+uses `gpt-6-astra` with medium reasoning effort.
 
 ```sh
 .venv/bin/python -m graynet run-case cases/fabric_prefix1 \
@@ -88,6 +98,20 @@ Run the command on the controller. The local output contains the score,
 observations, and ATIF trajectory. The lab also saves a run record under
 `graynet-runs/live-fabric` beside its checkout. Fresh probe results stay
 separate from the measurements used to admit a case.
+
+## Grade saved runs
+
+Run `judge-fabric` on the controller with the same evaluation login. Pass the
+original run directories and a new output directory. The command uses saved
+diagnoses and observations, so it does not start a lab or rerun agents.
+
+```sh
+.venv/bin/python -m graynet judge-fabric /path/to/run-one /path/to/run-two \
+  --output /path/to/grades
+```
+
+The original runs stay intact. The new directory contains `summary.json` and
+a folder with the checklist answers and reasons for each run.
 
 ## Run the scripted walkthrough
 
@@ -116,6 +140,54 @@ finally check the device observations before recording a conclusion.
 
 The full run also contains the agent's ATIF trajectory in
 `agent/trajectory.json` and a rendered view in `agent/trajectory.md`.
-The private score is in `evaluator/fabric-score.json`. The evidence used to
-admit the case is in `evaluator/evidence.json`. The general `summarize` command
-counts fabric walkthroughs separately from other agent evaluations.
+For live runs, the checklist mark and verdict are in `result.json` under
+`run.evaluation`. The full judgment is in `evaluator/judge/`. The rule-based
+checks are in `evaluator/fabric-score.json`. The evidence used to admit the
+case is in `evaluator/evidence.json`.
+## Edge incidents
+
+The cases in `environments/fabric_edge` use the same HTTP workload and alert.
+Two transit routers carry traffic between the client sites and service racks.
+The transit routers have a BGP peering link. Both links into the first client
+site have fixed capacities throughout the run. The link from `spine1` carries
+45 Mb/s and the link from `spine2` carries 80 Mb/s.
+
+| Case directory | What changes | What the evaluator checks |
+| --- | --- | --- |
+| `edge_backup_congestion` | Bulk traffic congests the primary path. A prefix withdrawal moves traffic onto the smaller backup. | BGP stays established. The selected route changes, congestion moves to the backup, and HTTP misses increase. |
+| `edge_route_leak` | A transit router exports a client prefix to its peer. The peer prefers the new path and sends existing bulk traffic onto the smaller link. | The original prefix owner remains the same. The new AS path is selected and queues fill. Restoring the original policy recovers service while the bulk sender runs. |
+| `edge_short_bursts` | The sender replaces smooth traffic with short bursts at the same planned mean rate. | Routes stay stable and the queue fills and drains. Enough windows show service impact. Returning to smooth traffic recovers service. |
+
+The backup case uses the event sequence in Cloudflare's August 2025 report.
+The route leak uses the relationship between the route origin, the router that
+exported it, and the peer that accepted it from the January 2026 report. The
+FRR policy uses lab prefixes and AS numbers. The observed production BGP
+updates show the original AS at the end of the leaked path. The lab generates
+its own traffic. [Backup path incident](https://blog.cloudflare.com/cloudflare-incident-on-august-21-2025) ·
+[Route leak report](https://blog.cloudflare.com/route-leak-incident-january-22-2026) ·
+[Public BGP updates](https://stat.ripe.net/data/bgplay/data.json?resource=2a03%3A2880%3Af17c%3A%3A%2F48&starttime=2026-01-22T20%3A24%3A00&endtime=2026-01-22T20%3A55%3A00)
+
+The burst case uses 64 consecutive ingress byte counts from the public
+Millisampler data. The fixture gives the source file, checksum, field, and
+starting index. The sender scales the byte counts to fit the lab and uses
+ten milliseconds per sample. The smooth comparison sends the same planned
+volume over the same period. [Millisampler data](https://github.com/facebookresearch/Millisampler-data) ·
+[Replay fixture](../environments/fabric_edge/burst_profile.json)
+
+For each case, the benchmark measures a quiet baseline, an earlier interval
+with bulk traffic, the incident, and recovery. The agent can compare the
+baseline, earlier, and incident intervals. The `route_history` view reports
+candidate and selected BGP paths for one router. The `queue_history` view
+reports per-window counters for offered and transmitted traffic.
+The `queue_timeline` tool returns timestamps for one window so the agent can
+compare queue behavior with request times.
+The judge requires evidence that connects the initiating event to the
+congestion and service impact.
+
+An edge case needs at least 5% deadline misses in three of five incident
+windows. The earlier smooth interval and recovery must meet the median
+service requirement. The burst case also requires the queue to stop dropping
+packets when the sender switches back to smooth traffic.
+
+Use the live command above with an edge case directory. Rebuild the workload
+image on the VM first. The image includes the traffic sender.

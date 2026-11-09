@@ -6,6 +6,7 @@ import re
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from ipaddress import IPv4Network
 from typing import Any
 
@@ -13,6 +14,15 @@ from graynet.environments.base import Phase
 from graynet.environments.containerlab import ContainerlabBackend
 from graynet.environments.fabric_capture import HTTP_HANDSHAKES, attach_paths, capture_packets
 from graynet.environments.fabric_congestion import Congestion, queue_counters
+from graynet.environments.fabric_edge import (
+    BURST_FIXTURE,
+    EDGE_KINDS,
+    EDGE_SCOPE,
+    FabricEdgeIncident,
+)
+from graynet.environments.fabric_edge import (
+    NETWORK as EDGE_NETWORK,
+)
 from graynet.evaluation.validation import ValidationReport
 from graynet.runtime.commands import CommandError, run_process
 from graynet.scenarios.definitions import CaseDefinition
@@ -23,6 +33,7 @@ SERVICE_PORTS = {"api": 8080, "aux": 8081}
 SLO_FLOOR_MS = 30
 REQUEST_TIMEOUT = 0.45
 PROBE_LOG_GRACE_SECONDS = 0.3
+EDGE_REQUEST_SPACING = 0.044
 
 
 def percentile95(values: list[float]) -> float:
@@ -41,6 +52,24 @@ def ingress_spines(row: dict, spines: set[str], leg: str = "forward") -> set[str
         for hit in row["path_observations"]
         if hit["device"] in spines and hit["leg"] == leg and hit["direction"] == "In"
     }
+
+
+def expected_fabric_scope(fault: dict) -> tuple[str, ...] | None:
+    """Return the traffic scope specified by a validated fabric fault."""
+    kind, node = fault["kind"], fault.get("node")
+    if kind == "spine_loss":
+        return ("service:api", f"forward-via:{node}")
+    if kind == "slow_replica":
+        return (f"replica:{node}",)
+    if kind == "prefix_loss":
+        return (f"destination-prefix:{IPv4Network(fault['prefix'])}",)
+    if kind == "shared_congestion":
+        return (f"return-via:{node}:{fault['interface']}",)
+    if kind in EDGE_SCOPE:
+        return EDGE_SCOPE[kind]
+    if kind != "none":
+        raise ValueError(f"unknown fabric fault: {kind}")
+    return None
 
 
 class FabricBackend(ContainerlabBackend):
@@ -74,6 +103,7 @@ class FabricBackend(ContainerlabBackend):
             raise ValueError("HTTP fabric cases require request_miss_fraction and 3 to 10 windows")
         self.kind = case.fault["kind"]
         self.target = case.fault.get("node")
+        self.edge = None
         if self.kind == "spine_loss":
             valid = set(case.fault) == {"kind", "node"} and self.target in self.spines
         elif self.kind == "prefix_loss":
@@ -107,6 +137,10 @@ class FabricBackend(ContainerlabBackend):
                 and type(delay) is int
                 and REQUEST_TIMEOUT * 1000 < delay <= 2000
             )
+        elif self.kind in EDGE_KINDS:
+            valid = case.network == EDGE_NETWORK and set(case.fault) == {"kind"}
+            if valid:
+                self.edge = FabricEdgeIncident(self)
         else:
             valid = case.fault == {"kind": "none"}
         if not valid:
@@ -117,7 +151,10 @@ class FabricBackend(ContainerlabBackend):
         self.active = False
 
     def deploy(self, case: CaseDefinition) -> None:
-        self._deploy_lab(case)
+        if self.edge is None:
+            self._deploy_lab(case)
+        else:
+            self._deploy_lab(case, extra_sources=(case.topology.parent / BURST_FIXTURE,))
         self._wait_for_routing()
         for node in sorted(self.network.policy.routers):
             pid = run_process(
@@ -132,6 +169,8 @@ class FabricBackend(ContainerlabBackend):
             self._docker(node, "python3", HTTP, "serve", host.address, port, detached=True)
         for node, host in self.replicas.items():
             self._wait_http(node, host.address, SERVICE_PORTS[host.role])
+        if self.edge is not None:
+            self.edge.prepare()
         self.evidence["post_deploy"] = self._routing()
 
     def _wait_http(self, node: str, address: str, port: int) -> None:
@@ -156,13 +195,15 @@ class FabricBackend(ContainerlabBackend):
             for node in sorted(self.racks)
         }
         for node, table in routes.items():
-            installed = {
-                row["dst"]
-                for row in table
-                if row.get("protocol") == "bgp"
-                and {hop.get("gateway") for hop in row.get("nexthops", [])}
-                == set(self.network.bgp_peers[node])
-            }
+            learned = [row for row in table if row.get("protocol") == "bgp"]
+            installed = {row["dst"] for row in learned}
+            if self.edge is None:
+                installed = {
+                    row["dst"]
+                    for row in learned
+                    if {hop.get("gateway") for hop in row.get("nexthops", [])}
+                    == set(self.network.bgp_peers[node])
+                }
             expected = {
                 str(IPv4Network(f"{host.address}/24", strict=False))
                 for host in self.hosts.values()
@@ -170,7 +211,7 @@ class FabricBackend(ContainerlabBackend):
             }
             if not expected <= installed:
                 raise CommandError(
-                    f"missing equal-cost routes on {node}: {sorted(expected - installed)}"
+                    f"missing expected BGP routes on {node}: {sorted(expected - installed)}"
                 )
         return {"bgp": bgp, "routes": routes}
 
@@ -205,8 +246,21 @@ class FabricBackend(ContainerlabBackend):
         return requests
 
     def _request(self, node: str, batch: list[dict]) -> list[dict]:
+        pacing = ()
+        if self.edge is not None:
+            # Offset the second client at each site so the healthy workload
+            # does not synchronize large responses on the same queue.
+            offset = EDGE_REQUEST_SPACING / 2 if node in {"client2", "client4"} else 0
+            pacing = ("--spacing", str(EDGE_REQUEST_SPACING), "--offset", str(offset))
         raw = self._docker(
-            node, "python3", HTTP, "batch", json.dumps(batch), str(REQUEST_TIMEOUT), timeout=20
+            node,
+            "python3",
+            HTTP,
+            "batch",
+            json.dumps(batch),
+            str(REQUEST_TIMEOUT),
+            *pacing,
+            timeout=20,
         )
         rows = json.loads(raw)
         if len(rows) != len(batch) or any(
@@ -224,8 +278,11 @@ class FabricBackend(ContainerlabBackend):
         batches = {
             node: self._batch(node, replicas=tuple(self.replicas), count=8) for node in self.clients
         }
+        started = time.time()
+        bulk_before = self.edge.bulk_counters() if self.edge is not None else {}
         queues_before = self._queues()
-        with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures:
+        monitor = self.edge.sample_queues() if self.edge is not None else nullcontext({})
+        with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures, monitor as samples:
             with ThreadPoolExecutor(max_workers=len(batches)) as pool:
                 futures = [
                     pool.submit(self._request, node, batch) for node, batch in batches.items()
@@ -233,10 +290,24 @@ class FabricBackend(ContainerlabBackend):
                 rows = [row for future in futures for row in future.result()]
         attach_paths(rows, captures)
         queues_after = self._queues()
+        bulk_after = self.edge.bulk_counters() if self.edge is not None else {}
+        ended = time.time()
         return {
             "requests": rows,
             "captures": captures,
             "routing": self._routing(),
+            **(
+                {
+                    "queue_samples": samples,
+                    "start_time": started,
+                    "end_time": ended,
+                    "bulk_bytes": {
+                        link: count - bulk_before[link] for link, count in bulk_after.items()
+                    },
+                }
+                if self.edge is not None
+                else {}
+            ),
             "queues": {
                 link: {
                     field: value - queues_before[link][field]
@@ -297,6 +368,9 @@ class FabricBackend(ContainerlabBackend):
             self._set_delay(case.fault["delay_ms"])
         elif self.congestion is not None:
             self.congestion.start(self)
+        elif self.edge is not None:
+            self.active = True
+            self.edge.inject()
 
     def _set_delay(self, delay_ms: int) -> None:
         self._docker(
@@ -317,6 +391,8 @@ class FabricBackend(ContainerlabBackend):
             self._set_delay(0)
         elif self.congestion is not None:
             self.congestion.stop(self)
+        elif self.edge is not None:
+            self.edge.recover()
         self.active = False
 
     def teardown(self, case: CaseDefinition) -> None:
@@ -335,6 +411,8 @@ class FabricBackend(ContainerlabBackend):
         self.evidence["investigation"]["routing_after"] = self._routing()
         if self.congestion is not None and not self.congestion.running(self):
             raise CommandError("cross traffic ended during diagnosis")
+        if self.edge is not None and not self.edge.stream_running():
+            raise CommandError("bulk traffic ended during diagnosis")
 
     def reserve_agent_window(self, timeout_seconds: int) -> None:
         """Keep the congestion stream active through incident sampling and diagnosis."""
@@ -375,10 +453,14 @@ class FabricBackend(ContainerlabBackend):
                 self.target, "nft", "list", "table", "inet", FAULT_TABLE
             )
         evidence["replica_logs"] = {node: self._read_replica_log(node) for node in self.replicas}
-        return [
+        fractions = [
             sum(missed(row, self.limit_ms) for row in window["requests"]) / len(window["requests"])
             for window in evidence["windows"]
         ]
+        if self.edge is not None:
+            evidence["selected_routes"] = self.edge.capture_routes()
+            evidence["miss_fractions"] = fractions
+        return fractions
 
     def _read_replica_log(self, node: str) -> dict[str, float]:
         result = self._docker(node, "tail", "-n", "4000", "/tmp/graynet-http-requests.jsonl")
@@ -394,17 +476,11 @@ class FabricBackend(ContainerlabBackend):
 
     def expected_scope(self) -> tuple[str, ...] | None:
         """Return the private traffic scope for diagnosis scoring."""
-        if self.kind == "spine_loss":
-            return ("service:api", f"forward-via:{self.target}")
-        if self.kind == "slow_replica":
-            return (f"replica:{self.target}",)
-        if self.kind == "prefix_loss":
-            return (f"destination-prefix:{self.prefix}",)
-        if self.congestion is not None:
-            return (f"return-via:{self.target}:{self.congestion.interface}",)
-        return None
+        return expected_fabric_scope(self.case.fault)
 
     def _affected(self, row: dict) -> bool:
+        if self.edge is not None:
+            return self.edge.affected(row)
         if self.kind == "spine_loss":
             return row["service"] == "api" and self.target in ingress_spines(row, self.spines)
         if self.kind == "slow_replica":
@@ -437,7 +513,14 @@ class FabricBackend(ContainerlabBackend):
         if self.kind == "none":
             healthy_phases.append((phase, incident))
         for name, windows in healthy_phases:
-            if windows is not None and any(value > spec.recovery_tolerance for value in windows):
+            if windows is None:
+                continue
+            limit = (
+                statistics.median(windows)
+                if self.edge is not None and name == "recovery"
+                else max(windows)
+            )
+            if limit > spec.recovery_tolerance:
                 reasons.append(f"{name}:service_not_healthy")
         affected = [row for row in rows if self._affected(row)]
         unaffected = [row for row in rows if not self._affected(row)]
@@ -451,13 +534,19 @@ class FabricBackend(ContainerlabBackend):
             qualifying = [value for value in incident if value >= spec.threshold]
             if len(qualifying) / len(incident) < spec.min_affected_fraction or not affected:
                 reasons.append(f"{phase}:insufficient_service_impact")
-            minimum_impact = 0.55 if self.congestion is not None else 0.8
+            minimum_impact = (
+                spec.threshold if self.edge is not None else 0.55 if self.congestion else 0.8
+            )
             if (
                 affected
                 and sum(missed(row, self.limit_ms) for row in affected) / len(affected)
                 < minimum_impact
             ):
                 reasons.append(f"{phase}:insufficient_target_impact")
+        if self.edge is not None:
+            reasons.extend(
+                self.edge.validate(self.evidence["phases"][phase], recovered=recovery is not None)
+            )
         if self.kind in ("spine_loss", "prefix_loss"):
             if len({(row["client_rack"], row["replica_rack"]) for row in affected}) < 2 or any(
                 {

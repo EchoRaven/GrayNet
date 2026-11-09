@@ -43,7 +43,9 @@ def _positive_number(value: Any, name: str) -> float:
     return float(value)
 
 
-def snapshot_sources(repository: Path, case: CaseDefinition, network) -> dict[str, Any]:
+def snapshot_sources(
+    repository: Path, case: CaseDefinition, network, *, extra_sources: tuple[Path, ...] = ()
+) -> dict[str, Any]:
     """Capture actual shared inputs; do not sweep up adjacent credentials/cache."""
     sources = [
         *repository.joinpath("graynet").rglob("*.py"),
@@ -55,6 +57,7 @@ def snapshot_sources(repository: Path, case: CaseDefinition, network) -> dict[st
         case.topology,
         network.path,
         *network.bound_files,
+        *extra_sources,
         repository / "pyproject.toml",
         repository / "uv.lock",
     ]
@@ -413,7 +416,7 @@ class ContainerlabBackend:
         self.evidence["offloads"] = records
         self.evidence["data_plane_mtu"] = self.network.mtu
 
-    def _deploy_lab(self, case: CaseDefinition) -> None:
+    def _deploy_lab(self, case: CaseDefinition, *, extra_sources: tuple[Path, ...] = ()) -> None:
         if case != self.case:
             raise ValueError("backend was constructed for a different case")
         if platform.system() != "Linux" or os.geteuid() != 0:
@@ -438,7 +441,9 @@ class ContainerlabBackend:
         self.evidence["runtime"]["git_revision"] = revision.stdout.strip() or None
         status = run_process(["git", "-C", str(repository), "status", "--porcelain"], check=False)
         self.evidence["runtime"]["git_dirty"] = bool(status.stdout)
-        self.evidence["source_snapshot"] = snapshot_sources(repository, case, self.network)
+        self.evidence["source_snapshot"] = snapshot_sources(
+            repository, case, self.network, extra_sources=extra_sources
+        )
         self.evidence["images"] = {}
         for image in sorted(
             {node["image"] for node in self.network.topology["topology"]["nodes"].values()}

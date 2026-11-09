@@ -6,7 +6,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.environments.containerlab import create_backend
 from graynet.environments.fabric_capture import attach_paths
 from graynet.environments.fabric_congestion import udp_egress_packets
-from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis
+from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis, service_impact
 from graynet.evaluation.reporting import summarize
 from graynet.scenarios.definitions import load_case
 from graynet.tools.fabric import FabricTools
@@ -110,11 +110,26 @@ def test_fabric_mixed_service_windows_do_not_support_a_definite_answer():
     assert result.service_impact == "unsupported"
 
 
+@pytest.mark.parametrize(("misses", "expected"), [(4, False), (16, True)])
+def test_service_metrics_grouped_by_service_support_overall_impact(misses, expected):
+    baseline = _metrics("baseline", [0, 0, 0], "obs-0001")
+    incident = _metrics("incident", [0, 0, 0], "obs-0002")
+    for entry, count in ((baseline, 0), (incident, misses)):
+        entry["result"].update(
+            group_by="service",
+            groups={
+                "api": [{"requests": 16, "misses": count} for _ in range(3)],
+                "catalog": [{"requests": 112, "misses": 0} for _ in range(3)],
+            },
+        )
+    assert service_impact([baseline, incident]) is expected
+
+
 def test_fabric_score_stays_out_of_legacy_classification_rates():
-    report = summarize(
-        [{"run": {"status": "valid", "agent_status": "completed", "fabric_evaluation": {}}}]
-    )
+    run = {"status": "valid", "agent_status": "completed", "fabric_evaluation": {}}
+    report = summarize([{"run": run}, {"run": run, "agent": {"uses_model": True}}])
     assert report["excluded"]["fabric_walkthrough"] == 1
+    assert report["excluded"]["fabric_live"] == 1
     assert report["agents"] == []
 
 
@@ -131,7 +146,11 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
             "latency_ms": 10 if status == "ok" else 450,
             "status": status,
             "processing_ms": None,
-            "path_observations": [{"device": rack, "leg": "forward", "direction": "In"}],
+            "path_observations": [
+                {"device": "spine1", "leg": "forward", "direction": "In"},
+                {"device": "spine1", "leg": "forward", "direction": "Out"},
+                {"device": rack, "leg": "forward", "direction": "In"},
+            ],
         }
 
     baseline = _metrics("baseline", [0, 0, 0], "obs-0001")
@@ -144,9 +163,9 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
             "deadline_ms": 30,
             "requests": [
                 request("api1", "api", "leaf1", "10.70.3.2", "leaf3", "timeout"),
-                request("aux1", "catalog", "leaf2", "10.70.3.18", "leaf3", "timeout"),
+                request("aux1", "catalog", "leaf1", "10.70.3.18", "leaf3", "timeout"),
                 request("api2", "api", "leaf1", "10.70.4.2", "leaf4", "ok"),
-                request("aux2", "catalog", "leaf2", "10.70.4.18", "leaf4", "ok"),
+                request("aux2", "catalog", "leaf1", "10.70.4.18", "leaf4", "ok"),
             ],
         },
     }
@@ -154,7 +173,7 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
         "tool": "device_observations",
         "status": "completed",
         "observation_id": "obs-0004",
-        "arguments": {"node": "leaf1", "view": "show_routes"},
+        "arguments": {"node": "spine1", "view": "show_routes"},
         "result": {"exit_code": 0, "stdout": '{"10.70.3.0/24": [{}]}'},
     }
     trace = [baseline, incident, packets, routes]
@@ -180,6 +199,26 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
         )
         assert score.service_impact == score.fault_location == score.mechanism == "correct"
         assert score.affected_traffic == scope_grade
+    if tool == "trace_requests":
+        # Older recordings have TCP outcomes but no deadline field on a trace.
+        del packets["result"]["deadline_ms"]
+        answer = FabricDiagnosis(
+            None,
+            None,
+            "leaf3",
+            "packet_loss",
+            "Both services lose packets on the destination rack.",
+            ("obs-0003",),
+        )
+        score = score_fabric_diagnosis(
+            answer,
+            trace,
+            expected_impact=True,
+            expected_scope=("destination-prefix:10.70.3.0/24",),
+            expected_component="leaf3",
+            expected_mechanism="packet_loss",
+        )
+        assert score.fault_location == score.mechanism == "correct"
 
 
 def test_http_probe_limits_targets_count_and_session_budget(monkeypatch):

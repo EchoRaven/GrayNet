@@ -20,7 +20,12 @@ from graynet.agents.fabric_codex import FabricCodex, parse_fabric_answer
 from graynet.artifacts.records import RunArtifacts, write_json
 from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.fabric import FabricBackend
+from graynet.environments.fabric_edge import EDGE_KINDS
+from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
+from graynet.evaluation.judge import EvaluationResult, identity_digest
+from graynet.evaluation.models import JudgmentModel
+from graynet.execution.fabric_judgment import judge_fabric_record
 from graynet.execution.fabric_walkthrough import fabric_score
 from graynet.execution.runner import run_case
 from graynet.paths import REPOSITORY_ROOT
@@ -161,6 +166,8 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
             },
             "ground_truth": asdict(case.ground_truth),
             "agent": {
+                "driver": "codex",
+                "uses_model": True,
                 **investigator.metadata,
                 "status": result.agent_status,
                 "lab_hostname": actual,
@@ -229,6 +236,7 @@ def run_live_fabric(
     case: CaseDefinition,
     artifacts: RunArtifacts,
     *,
+    judge: JudgmentModel,
     host: str,
     checkout: Path,
     hostname: str,
@@ -341,6 +349,15 @@ def run_live_fabric(
         )
     if (artifacts.agent / "logs" / "events.jsonl").is_file():
         save_trajectory(artifacts.agent, trace=trace, metadata=record["agent"])
+    if score is None:
+        identity = fabric_judge_identity(judge, causal=case.fault["kind"] in EDGE_KINDS)
+        evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
+    else:
+        artifacts.stage("judgment")
+        evaluation = judge_fabric_record(
+            judge, artifacts.evaluator / "judge", record, context, trace
+        )
+    record["run"]["evaluation"] = asdict(evaluation)
     artifacts.finish(record, trace=trace)
     return record["run"]
 
