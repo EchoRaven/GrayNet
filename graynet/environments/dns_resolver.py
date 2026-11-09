@@ -10,6 +10,7 @@ IMAGE = "graynet-fabric-cache:0.1"
 CONFIG = "/tmp/graynet-unbound.conf"
 RCODE = re.compile(r"status: ([A-Z]+),")
 QUERY_TIME = re.compile(r";; Query time: (\d+) msec")
+FLAGS = re.compile(r"^;; flags: ([^;]+);", re.MULTILINE)
 PACKET = re.compile(
     r"^(\d+\.\d+) eth\d+\s+(?:In|Out)\s+IP "
     r"([\d.]+)\.(\d+) > ([\d.]+)\.(\d+): (\d+)(.*)$"
@@ -55,9 +56,18 @@ def upstream_exchanges(captures: dict[str, list[str]]) -> list[dict]:
 class ResolverLab:
     """Own helper containers in network namespaces already managed by Containerlab."""
 
-    def __init__(self, namespace: Callable[[str], str], addresses: dict[str, str]) -> None:
+    def __init__(
+        self,
+        namespace: Callable[[str], str],
+        addresses: dict[str, str],
+        *,
+        image: str = IMAGE,
+        dnssec: bool = False,
+    ) -> None:
         self.namespace = namespace
         self.addresses = addresses
+        self.image = image
+        self.dnssec = dnssec
         self.containers: dict[str, str] = {}
 
     def _spawn(self, node: str, options: list[str], command: list[str]) -> None:
@@ -72,7 +82,7 @@ class ResolverLab:
                 "--network",
                 f"container:{network}",
                 *options,
-                IMAGE,
+                self.image,
                 *command,
             ],
             timeout=20,
@@ -82,7 +92,7 @@ class ResolverLab:
         """Start a query client on an existing frontend."""
         self._spawn(node, [], ["sleep", "infinity"])
 
-    def start_server(self, node: str, zones: str) -> None:
+    def start_server(self, node: str, zones: str, *, validate: bool = False) -> None:
         """Bind Unbound to the managed data-plane address and enable its local socket."""
         address = self.addresses[node]
         config = f"""
@@ -95,7 +105,7 @@ server:
     chroot: ""
     directory: "/tmp"
     pidfile: "/tmp/graynet-unbound.pid"
-    module-config: "iterator"
+    module-config: "{"validator iterator" if validate else "iterator"}"
     use-syslog: no
     cache-max-negative-ttl: 900
 remote-control:
@@ -130,6 +140,13 @@ remote-control:
             timeout=5,
         ).stdout
 
+    def execute(self, node: str, *arguments: str, detached: bool = False) -> str:
+        """Run an evaluator command inside an owned helper."""
+        options = ["-d"] if detached else []
+        return run_process(
+            ["docker", "exec", *options, self.containers[node], *arguments], timeout=20
+        ).stdout
+
     def lookup(self, source: str, target: str, name: str) -> dict:
         """Query one lab DNS server and record the actual response."""
         result = run_process(
@@ -148,6 +165,7 @@ remote-control:
                 "+answer",
                 "+authority",
                 "+stats",
+                *(("+dnssec",) if self.dnssec else ()),
             ],
             timeout=5,
             check=False,
@@ -171,6 +189,17 @@ remote-control:
             line.split() for line in raw.splitlines() if line.strip() and not line.startswith(";")
         ]
         latency = QUERY_TIME.search(raw)
+        proof = {}
+        if self.dnssec:
+            flags = FLAGS.search(raw)
+            proof = {
+                "authenticated": bool(flags and "ad" in flags[1].split()),
+                "nsec": [
+                    {"owner": row[0], "next": row[4], "ttl": int(row[1])}
+                    for row in records
+                    if row[3] == "NSEC"
+                ],
+            }
         return {
             "time": time.time(),
             "client": source,
@@ -180,6 +209,7 @@ remote-control:
             "answers": [row[-1] for row in records if row[3] == "A"],
             "soa_ttl": next((int(row[1]) for row in records if row[3] == "SOA"), None),
             "latency_ms": int(latency[1]) if latency else None,
+            **proof,
         }
 
     def remove(self, node: str) -> str:

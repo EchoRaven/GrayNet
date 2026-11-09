@@ -40,6 +40,11 @@ NS = "ns"
 class DnsCacheBackend(ContainerlabBackend):
     """Verify where negative answers originated and what each repair changes."""
 
+    faults = FAULTS
+    image = IMAGE
+    dnssec = False
+    cached_causes = frozenset({CACHE})
+
     def __init__(self, case: CaseDefinition) -> None:
         self._initialize_lab(case)
         placement = case.workload.get("placement")
@@ -50,7 +55,7 @@ class DnsCacheBackend(ContainerlabBackend):
             or type(placement) is not int
             or not 0 <= placement < len(PLACEMENTS)
             or self.layout not in ("split", "shared")
-            or self.kind not in FAULTS
+            or self.kind not in self.faults
             or case.fault != {"kind": self.kind}
             or case.validation.metric != "request_miss_fraction"
             or not 3 <= case.validation.min_samples <= 5
@@ -78,6 +83,8 @@ class DnsCacheBackend(ContainerlabBackend):
         self.resolver_lab = ResolverLab(
             self._container,
             {node: hosts[node].address for node in (*self.authorities, *self.resolvers.values())},
+            image=self.image,
+            dnssec=self.dnssec,
         )
         self.collectors = {hosts[node].rack for node in self.resolvers.values()}
         self.namespaces: dict[str, str] = {}
@@ -86,6 +93,16 @@ class DnsCacheBackend(ContainerlabBackend):
         self.evidence["resolver_logs"] = {}
         self.missing: set[tuple[str, str]] = set()
         self.primed = False
+
+    @property
+    def authority_nodes(self) -> tuple[str, ...]:
+        """List the authoritative servers available to operators."""
+        return self.authorities
+
+    @property
+    def observed_names(self) -> tuple[str, ...]:
+        """List the names for which the tools can return observations."""
+        return tuple(self.addresses)
 
     def _record(self, name: str) -> str:
         ttl = ADDRESS_TTL if name.endswith(SERVICE_ZONE) else 0
@@ -122,12 +139,14 @@ forward-zone:
         """Start both authorities and all regional resolvers on the data plane."""
         self._deploy_lab(case)
         self._wait_for_routing()
-        image = json.loads(run_process(["docker", "image", "inspect", IMAGE], timeout=15).stdout)[0]
-        self.evidence["images"][IMAGE] = {
+        image = json.loads(
+            run_process(["docker", "image", "inspect", self.image], timeout=15).stdout
+        )[0]
+        self.evidence["images"][self.image] = {
             key: image.get(key) for key in ("Id", "RepoDigests", "Architecture")
         }
         self.evidence["dns_versions"] = run_process(
-            ["docker", "run", "--rm", "--network", "none", IMAGE, "unbound", "-V"],
+            ["docker", "run", "--rm", "--network", "none", self.image, "unbound", "-V"],
             timeout=10,
         ).stdout.splitlines()[0]
         for node in sorted(self.collectors):
@@ -136,6 +155,9 @@ forward-zone:
             ).stdout.strip()
         for client in self.clients.values():
             self.resolver_lab.start_client(client)
+        self._start_dns_servers()
+
+    def _start_dns_servers(self) -> None:
         for node in self.authorities:
             self.resolver_lab.start_server(node, self._authority_config())
         for node in self.resolvers.values():
@@ -160,12 +182,12 @@ forward-zone:
     def _capture_filter(self) -> str:
         addresses = self.resolver_lab.addresses
         resolvers = " or ".join(f"host {addresses[node]}" for node in self.resolvers.values())
-        authorities = " or ".join(f"host {addresses[node]}" for node in self.authorities)
+        authorities = " or ".join(f"host {addresses[node]}" for node in self.authority_nodes)
         return f"udp and port 53 and ({resolvers}) and ({authorities})"
 
     def inject(self, case: CaseDefinition) -> None:
         """Apply a transient omission and a separate authority divergence."""
-        faults = FAULTS[self.kind]
+        faults = self.faults[self.kind]
         for node in self.authorities:
             self._publish(node, SEARCH, present=True)
         if CACHE in faults:
@@ -200,7 +222,7 @@ forward-zone:
             (self.clients[source], self.resolvers[site], name)
             for i, site in enumerate(SITES)
             for source in (site, SITES[(i + 1) % len(SITES)])
-            for name in NAMES
+            for name in self.addresses
         ]
         started = time.time()
         with capture_packets(self.namespaces, self._capture_filter()) as captures:
@@ -220,11 +242,12 @@ forward-zone:
             "captures": captures,
         }
 
-    def _measure(self, phase: str) -> list[float]:
+    def _direct_queries(self) -> list[tuple[str, str, str]]:
         client = self.clients[SITES[0]]
-        direct = self._lookups(
-            [(client, authority, name) for authority in self.authorities for name in NAMES]
-        )
+        return [(client, authority, name) for authority in self.authorities for name in NAMES]
+
+    def _measure(self, phase: str) -> list[float]:
+        direct = self._lookups(self._direct_queries())
         windows = [self._window() for _ in range(self.case.validation.min_samples)]
         fractions = [
             sum(row["missed"] for row in window["requests"]) / len(window["requests"])
@@ -268,14 +291,18 @@ forward-zone:
             self.resolver_lab.control(self.cached_resolver, "flush", CATALOG)
             self.primed = False
 
-    def _check_phase(self, phase: str, faults: tuple[str, ...]) -> set[str]:
-        data = self.evidence["phases"][phase]
-        addresses = self.resolver_lab.addresses
+    def _affected(self, faults: tuple[str, ...]) -> dict[tuple[str, str], str]:
         affected = {}
         if CACHE in faults:
             affected[self.cached_resolver, CATALOG] = CACHE
         if AUTHORITY in faults:
             affected.update({(node, INVENTORY): AUTHORITY for node in self.stock_clients})
+        return affected
+
+    def _check_phase(self, phase: str, faults: tuple[str, ...]) -> set[str]:
+        data = self.evidence["phases"][phase]
+        addresses = self.resolver_lab.addresses
+        affected = self._affected(faults)
         reasons = set()
         for row in data["direct"]:
             negative = AUTHORITY in faults and (row["server"], row["name"]) == (
@@ -293,7 +320,7 @@ forward-zone:
                 fault = affected.get((row["server"], row["name"]))
                 if bool(fault) != row["missed"] or (fault and row["rcode"] != "NXDOMAIN"):
                     reasons.add(f"{phase}:{row['server']}:{row['name']}:unexpected_answer")
-                if fault == CACHE and not (row["soa_ttl"] or 0) > 0:
+                if fault in self.cached_causes and not (row["soa_ttl"] or 0) > 0:
                     reasons.add(f"{phase}:missing_negative_ttl")
             exchanges = window["upstream"]
             for resolver in self.resolvers.values():
@@ -305,7 +332,7 @@ forward-zone:
                     for row in exchanges
                     if row["resolver"] == addresses[resolver] and row["name"] == name
                 ]
-                if fault == CACHE and traffic:
+                if fault in self.cached_causes and traffic:
                     reasons.add(f"{phase}:cached_answer_queried_upstream")
                 if fault == AUTHORITY and not any(
                     row["authority"] == addresses[self.secondary] and row["rcode"] == "NXDOMAIN"
@@ -318,7 +345,7 @@ forward-zone:
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
         """Admit only observed negative answers with the expected source and recovery."""
-        faults = FAULTS[self.kind]
+        faults = self.faults[self.kind]
         reasons = self._check_phase("baseline", ()) | self._check_phase(phase, faults)
         if recovery is not None:
             reasons |= self._check_phase("recovery", ())
