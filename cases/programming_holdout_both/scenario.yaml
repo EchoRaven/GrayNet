@@ -1,0 +1,40 @@
+schema_version: 1
+id: programming-holdout-both
+title: Catalog endpoint update both
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: ord-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 3
+  spines:
+  - 2
+  - 1
+fault:
+  kind: paired_forwarding_gaps
+ground_truth:
+  anomaly: true
+  component: ord-s2
+  component_aliases:
+  - sjc-s1
+  mechanism: routing
+  diagnosis: The endpoint updates exposed two forwarding gaps. ORD SYN packets sent
+    to the readmitted SJC service address stopped at ord-s2 when they selected it.
+    Replies to the readmitted ORD client address stopped at sjc-s1 when they selected
+    it. Both spines learned the relevant routes in BGP, but their stopped forwarding
+    processes did not install the routes. Established addresses and alternate paths
+    provide working comparisons. When the forward gap was corrected, reply failures
+    continued until sjc-s1 installed the client route.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

@@ -1,0 +1,37 @@
+schema_version: 1
+id: programming-holdout-return
+title: Catalog endpoint update return
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_programming/incident.md
+environment: ../../environments/multisite_programming/environment.md
+workload:
+  kind: http_fabric
+  profile: programming
+  client: ord-client1
+  server: sjc-catalog
+  server_ip: 10.83.34.2
+  placement: 3
+  spines:
+  - 2
+  - 1
+fault:
+  kind: client_forwarding_gap
+ground_truth:
+  anomaly: true
+  component: sjc-s1
+  component_aliases: []
+  mechanism: routing
+  diagnosis: After the ORD client address was readmitted, sjc-s1 learned the route
+    in BGP but its stopped forwarding process did not install it in the kernel. The
+    server received requests from the readmitted client address but SYN-ACK replies
+    that used sjc-s1 did not reach it. Other reply paths and the established client
+    addresses worked.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
