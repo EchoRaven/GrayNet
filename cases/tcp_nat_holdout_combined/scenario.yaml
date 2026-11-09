@@ -1,0 +1,40 @@
+schema_version: 1
+id: tcp-nat-holdout-combined
+title: API uploads through two translators
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_tcp_nat/incident.md
+environment: ../../environments/multisite_tcp_nat/environment.md
+workload:
+  kind: tcp_nat_fabric
+  client: ord-client1
+  server: sjc-api
+  server_ip: 10.83.33.2
+  placement: 3
+  handoffs: 2
+  drop_index: 0
+fault:
+  kind: mixed_tcp_replies
+ground_truth:
+  anomaly: true
+  component: ord-api
+  component_aliases:
+  - ord-catalog
+  - iad-api
+  - sjc-api
+  mechanism: routing
+  diagnosis: ord-client1 opened both virtual connections through ord-api. The upload
+    bodies moved through ord-catalog. Replies still used ord-api, whose tracker did
+    not see the uploaded bytes. The reply for iad-api reached the client with its
+    backend source address. The client reset that unexpected connection and closed
+    the socket at iad-api. Replies from sjc-api stopped at the return translator and
+    those uploads timed out. GETs and direct clients worked. Permissive tracking restored
+    both uploads even when the forward path still changed.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0
