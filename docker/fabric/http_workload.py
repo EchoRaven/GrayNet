@@ -26,6 +26,7 @@ class Service(BaseHTTPRequestHandler):
                 delay = 0
             time.sleep(delay / 1000)
             body = PAYLOAD
+        processing_ms = round((time.monotonic() - started) * 1000, 2)
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -39,7 +40,7 @@ class Service(BaseHTTPRequestHandler):
                     json.dumps(
                         {
                             "id": request_id,
-                            "processing_ms": round((time.monotonic() - started) * 1000, 2),
+                            "processing_ms": processing_ms,
                         }
                     )
                     + "\n"

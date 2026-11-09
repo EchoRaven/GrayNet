@@ -12,6 +12,7 @@ from typing import Any
 from graynet.environments.base import Phase
 from graynet.environments.containerlab import ContainerlabBackend
 from graynet.environments.fabric_capture import attach_paths, capture_connections
+from graynet.environments.fabric_congestion import Congestion, queue_counters
 from graynet.evaluation.validation import ValidationReport
 from graynet.runtime.commands import CommandError, run_process
 from graynet.scenarios.definitions import CaseDefinition
@@ -54,6 +55,9 @@ class FabricBackend(ContainerlabBackend):
         }
         self.racks = {host.rack for host in self.hosts.values()}
         self.spines = set(self.network.policy.routers) - self.racks
+        self.links = [link["endpoints"] for link in self.network.topology["topology"]["links"]]
+        self.prefix = None
+        self.congestion = None
         if (
             len(self.spines) < 2
             or len({host.rack for host in self.clients.values()}) < 2
@@ -71,6 +75,28 @@ class FabricBackend(ContainerlabBackend):
         self.target = case.fault.get("node")
         if self.kind == "spine_loss":
             valid = set(case.fault) == {"kind", "node"} and self.target in self.spines
+        elif self.kind == "prefix_loss":
+            if not isinstance(case.fault.get("prefix"), str):
+                raise ValueError("prefix loss requires a destination prefix")
+            self.prefix = IPv4Network(case.fault["prefix"])
+            valid = (
+                set(case.fault) == {"kind", "node", "prefix"}
+                and self.target in self.racks
+                and {
+                    host.rack
+                    for host in self.replicas.values()
+                    if self.prefix.overlaps(IPv4Network(f"{host.address}/24", strict=False))
+                }
+                == {self.target}
+                and all(
+                    IPv4Network(f"{host.address}/24", strict=False) == self.prefix
+                    for host in self.replicas.values()
+                    if host.rack == self.target
+                )
+            )
+        elif self.kind == "shared_congestion":
+            self.congestion = Congestion.from_case(self)
+            valid = True
         elif self.kind == "slow_replica":
             delay = case.fault.get("delay_ms")
             valid = (
@@ -129,7 +155,13 @@ class FabricBackend(ContainerlabBackend):
             for node in sorted(self.racks)
         }
         for node, table in routes.items():
-            installed = {row.get("dst") for row in table if row.get("protocol") == "bgp"}
+            installed = {
+                row["dst"]
+                for row in table
+                if row.get("protocol") == "bgp"
+                and {hop.get("gateway") for hop in row.get("nexthops", [])}
+                == set(self.network.bgp_peers[node])
+            }
             expected = {
                 str(IPv4Network(f"{host.address}/24", strict=False))
                 for host in self.hosts.values()
@@ -137,7 +169,7 @@ class FabricBackend(ContainerlabBackend):
             }
             if not expected <= installed:
                 raise CommandError(
-                    f"missing remote rack routes on {node}: {sorted(expected - installed)}"
+                    f"missing equal-cost routes on {node}: {sorted(expected - installed)}"
                 )
         return {"bgp": bgp, "routes": routes}
 
@@ -188,6 +220,7 @@ class FabricBackend(ContainerlabBackend):
 
     def _window(self) -> dict:
         batches = {node: self._batch(node) for node in self.clients}
+        queues_before = self._queues()
         with capture_connections(self.namespaces) as captures:
             with ThreadPoolExecutor(max_workers=len(batches)) as pool:
                 futures = [
@@ -195,14 +228,44 @@ class FabricBackend(ContainerlabBackend):
                 ]
                 rows = [row for future in futures for row in future.result()]
         attach_paths(rows, captures)
-        return {"requests": rows, "captures": captures, "routing": self._routing()}
+        queues_after = self._queues()
+        return {
+            "requests": rows,
+            "captures": captures,
+            "routing": self._routing(),
+            "queues": {
+                link: {
+                    field: value - queues_before[link][field]
+                    for field, value in after.items()
+                    if field not in {"backlog", "qlen"}
+                }
+                | {"backlog_bytes": after["backlog"], "backlog_packets": after["qlen"]}
+                for link, after in queues_after.items()
+                if link in queues_before
+            },
+        }
+
+    def _queues(self) -> dict:
+        return {
+            f"{node}:{interface}": values
+            for node in self.namespaces
+            for interface, values in queue_counters(
+                self._ns(node, "tc", "-j", "-s", "qdisc", "show"),
+                self.network.policy.interfaces[node],
+            ).items()
+        }
 
     def inject(self, case: CaseDefinition) -> None:
         if self.kind == "none":
             return
-        self.active = True
-        if self.kind == "spine_loss":
+        if self.kind in ("spine_loss", "prefix_loss"):
             self._ns(self.target, "nft", "add", "table", "inet", FAULT_TABLE)
+            self.active = True
+            match = (
+                ("tcp", "dport", str(SERVICE_PORTS["api"]))
+                if self.kind == "spine_loss"
+                else ("ip", "daddr", str(self.prefix))
+            )
             self._ns(
                 self.target,
                 "nft",
@@ -221,14 +284,15 @@ class FabricBackend(ContainerlabBackend):
                 "inet",
                 FAULT_TABLE,
                 "forward",
-                "tcp",
-                "dport",
-                "8080",
+                *match,
                 "counter",
                 "drop",
             )
         elif self.kind == "slow_replica":
+            self.active = True
             self._set_delay(case.fault["delay_ms"])
+        elif self.congestion is not None:
+            self.evidence["cross_traffic"] = self.congestion.start(self)
 
     def _set_delay(self, delay_ms: int) -> None:
         self._docker(
@@ -243,10 +307,12 @@ class FabricBackend(ContainerlabBackend):
     def recover(self, case: CaseDefinition) -> None:
         if not self.active:
             return
-        if self.kind == "spine_loss":
+        if self.kind in ("spine_loss", "prefix_loss"):
             self._ns(self.target, "nft", "delete", "table", "inet", FAULT_TABLE)
         elif self.kind == "slow_replica":
             self._set_delay(0)
+        elif self.congestion is not None:
+            self.congestion.stop(self)
         self.active = False
 
     def teardown(self, case: CaseDefinition) -> None:
@@ -255,6 +321,16 @@ class FabricBackend(ContainerlabBackend):
 
     def measure(self, case: CaseDefinition, phase: Phase) -> list[float]:
         return self._measure_phase(phase)
+
+    def start_agent_window(self, case: CaseDefinition) -> None:
+        """Record routing when the operator starts inspecting the incident samples."""
+        self.evidence["investigation"] = {"routing_before": self._routing()}
+
+    def finish_agent_window(self, case: CaseDefinition, baseline: tuple[float, ...]) -> None:
+        """Check that routing and the active workload persist during diagnosis."""
+        self.evidence["investigation"]["routing_after"] = self._routing()
+        if self.congestion is not None and not self.congestion.running(self):
+            raise CommandError("cross traffic ended during diagnosis")
 
     def _measure_phase(self, phase: str) -> list[float]:
         evidence = self.evidence["phases"][phase] = {"windows": []}
@@ -265,7 +341,7 @@ class FabricBackend(ContainerlabBackend):
             if not good:
                 raise CommandError("no successful baseline requests")
             self.limit_ms = max(SLO_FLOOR_MS, 3 * percentile95(good))
-        if self.active and self.kind == "spine_loss":
+        if self.active and self.kind in ("spine_loss", "prefix_loss"):
             evidence["injector_counter"] = self._ns(
                 self.target, "nft", "list", "table", "inet", FAULT_TABLE
             )
@@ -287,11 +363,33 @@ class FabricBackend(ContainerlabBackend):
             for row in window["requests"]
         ]
 
+    def expected_scope(self) -> tuple[str, ...] | None:
+        """Return the private traffic scope for diagnosis scoring."""
+        if self.kind == "spine_loss":
+            return ("service:api", f"forward-via:{self.target}")
+        if self.kind == "slow_replica":
+            return (f"replica:{self.target}",)
+        if self.kind == "prefix_loss":
+            return (f"destination-prefix:{self.prefix}",)
+        if self.congestion is not None:
+            return (f"return-via:{self.target}:{self.congestion.interface}",)
+        return None
+
     def _affected(self, row: dict) -> bool:
         if self.kind == "spine_loss":
             return row["service"] == "api" and self.target in ingress_spines(row, self.spines)
         if self.kind == "slow_replica":
             return row["replica"] == self.target
+        if self.kind == "prefix_loss":
+            return row["replica_rack"] == self.target
+        if self.congestion is not None:
+            return any(
+                hit["device"] == self.congestion.node
+                and hit["interface"] == self.congestion.interface
+                and hit["leg"] == "return"
+                and hit["direction"] == "Out"
+                for hit in row["path_observations"]
+            )
         return False
 
     def validate(self, baseline, incident, recovery=None, *, phase="incident") -> ValidationReport:
@@ -306,7 +404,10 @@ class FabricBackend(ContainerlabBackend):
                 reasons.append(f"{name}:unobserved_or_ambiguous_forward_path")
             if set().union(*(ingress_spines(row, self.spines) for row in traffic)) != self.spines:
                 reasons.append(f"{name}:incomplete_spine_coverage")
-        for name, windows in (("baseline", baseline), ("recovery", recovery)):
+        healthy_phases = [("baseline", baseline), ("recovery", recovery)]
+        if self.kind == "none":
+            healthy_phases.append((phase, incident))
+        for name, windows in healthy_phases:
             if windows is not None and any(value > spec.recovery_tolerance for value in windows):
                 reasons.append(f"{name}:service_not_healthy")
         affected = [row for row in rows if self._affected(row)]
@@ -321,24 +422,42 @@ class FabricBackend(ContainerlabBackend):
             qualifying = [value for value in incident if value >= spec.threshold]
             if len(qualifying) / len(incident) < spec.min_affected_fraction or not affected:
                 reasons.append(f"{phase}:insufficient_service_impact")
+            minimum_impact = 0.55 if self.congestion is not None else 0.8
             if (
                 affected
-                and sum(missed(row, self.limit_ms) for row in affected) / len(affected) < 0.8
+                and sum(missed(row, self.limit_ms) for row in affected) / len(affected)
+                < minimum_impact
             ):
                 reasons.append(f"{phase}:insufficient_target_impact")
-        if self.kind == "spine_loss":
+        if self.kind in ("spine_loss", "prefix_loss"):
             if len({(row["client_rack"], row["replica_rack"]) for row in affected}) < 2 or any(
-                hit["device"] == self.target
-                and hit["leg"] == "forward"
-                and hit["direction"] == "Out"
+                {
+                    hit["direction"]
+                    for hit in row["path_observations"]
+                    if hit["device"] == self.target and hit["leg"] == "forward"
+                }
+                != {"In"}
                 for row in affected
-                for hit in row["path_observations"]
             ):
-                reasons.append(f"{phase}:spine_drop_not_localized_to_multiple_rack_pairs")
+                reasons.append(f"{phase}:forwarding_drop_not_localized_to_multiple_rack_pairs")
             if not re.search(
                 r"counter packets [1-9]\d*", self.evidence["phases"][phase]["injector_counter"]
             ):
-                reasons.append(f"{phase}:spine_injector_recorded_no_drops")
+                reasons.append(f"{phase}:forwarding_injector_recorded_no_drops")
+        if self.congestion is not None:
+            link = f"{self.congestion.node}:{self.congestion.interface}"
+            windows = self.evidence["phases"][phase]["windows"]
+            if any(
+                window["queues"].get(link, {}).get("drops", 0) == 0
+                or window["queues"].get(link, {}).get("overlimits", 0) == 0
+                for window in windows
+            ):
+                reasons.append(f"{phase}:competing_traffic_did_not_fill_the_queue")
+            if {row["service"] for row in affected if missed(row, self.limit_ms)} != {
+                "api",
+                "catalog",
+            }:
+                reasons.append(f"{phase}:shared_impact_not_observed")
         if self.kind == "slow_replica":
             logs = self.evidence["phases"][phase]["replica_logs"][self.target]
             processing = [logs[row["id"]] for row in affected if row["id"] in logs]
