@@ -23,6 +23,7 @@ from graynet.environments.fabric_pool import POOL_PROFILE
 from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
+from graynet.scenarios.definitions import FABRIC_WORKLOADS
 
 
 def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
@@ -41,7 +42,7 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if hashlib.sha256(content.encode()).hexdigest() != archive[0]["sha256"]:
         raise ValueError("archived fabric scenario hash does not match")
     scenario = yaml.safe_load(content)
-    if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] != "http_fabric":
+    if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
     if scenario["workload"].get("profile") == POOL_PROFILE:

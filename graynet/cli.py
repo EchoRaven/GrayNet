@@ -314,7 +314,7 @@ def main() -> int:
         case = load_case(args.directory)
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
-    fabric = case.workload.get("kind") == "http_fabric"
+    fabric = case.is_fabric
     if args.command == "walk-fabric-case" and not fabric:
         parser.error("walk-fabric-case requires an HTTP fabric case")
     if args.command == "run-case" and case.partial_path is not None:

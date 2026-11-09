@@ -9,6 +9,8 @@ import yaml
 
 from graynet.paths import REPOSITORY_ROOT
 
+FABRIC_WORKLOADS = frozenset({"http_fabric", "dns_fabric"})
+
 
 class CaseFormatError(ValueError):
     """A case definition is incomplete or internally inconsistent."""
@@ -65,6 +67,11 @@ class CaseDefinition:
     network: str | None = None
     environment_path: Path | None = None
     partial_path: PartialPathSpec | None = None
+
+    @property
+    def is_fabric(self) -> bool:
+        """Return whether the case uses the live fabric runner."""
+        return self.workload.get("kind") in FABRIC_WORKLOADS
 
 
 def _object(value: Any, field: str) -> dict[str, Any]:

@@ -160,7 +160,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     if not path.is_relative_to(root / "environments") or not path.is_file():
         raise ValueError("network profile does not exist inside environments/")
     profile = yaml.safe_load(path.read_text(encoding="utf-8"))
-    fabric = case.workload.get("kind") == "http_fabric"
+    fabric = case.is_fabric
     required = {
         "schema_version",
         "managed_nodes",

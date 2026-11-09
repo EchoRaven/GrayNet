@@ -143,7 +143,7 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
     if actual != hostname or head != revision or dirty:
         raise ValueError("the lab hostname or clean checkout does not match the controller")
     case = load_case(directory)
-    if case.workload.get("kind") != "http_fabric":
+    if not case.is_fabric:
         raise ValueError("the SSH worker requires a fabric case")
     artifacts = RunArtifacts.create(
         case.case_id,
