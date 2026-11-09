@@ -492,3 +492,43 @@ sudo docker build -t graynet-http-body:previous docker/http-body
 sudo docker build -t graynet-http-body:fixed \
   --build-arg REVISION=f41c288d1f3a31c6aeed62add5585f62a4a1204d docker/http-body
 ```
+
+## Failed checks and removal of working capacity
+
+The health-feedback cases use the three-site fabric. A separate supervisor
+checks catalog replicas and updates HAProxy membership. The replicas have
+four, one, and one connection slots. Every measurement window sends the same
+24 requests, and each request should complete within 800 ms.
+
+In the affected case, the supervisor's source-site spines learn a check
+address through BGP but do not install its forwarding route. The ordinary
+service address still works. Failed checks cause the supervisor to exclude
+the functioning four-slot replica. The remaining replicas queue the workload,
+and requests exceed the latency requirement.
+
+Admission checks compare repeated healthy and incident measurements. They
+require established BGP sessions, a measured forwarding gap, working direct
+service requests, failed supervisor checks, and actual load-balancer queues.
+Recovery first restores membership while leaving the checking path broken.
+It then enables exclusion again before restoring forwarding. Public tools
+expose request measurements, health-check records, membership, queue
+statistics, direct probes, routing history, and captured TCP headers.
+
+The case follows the capacity-removal mechanism in the
+[AWS October 2025 incident report](https://aws.amazon.com/message/101925/).
+AWS reported delayed network propagation, incorrect health failures,
+automatic availability-zone failover, and insufficient remaining capacity.
+The lab uses FRR and HAProxy instead of AWS's internal systems. It reproduces
+a persistent checking-path gap and membership exclusion. It does not
+reproduce DNS failover, AWS fleet size, or overload of the health-check
+subsystem itself.
+
+Pull the pinned helper image on the lab VM before running these cases.
+
+```sh
+sudo docker pull haproxy:3.0-alpine@sha256:1c15903c50d5510dcc01de755049e7015a6dd3f35bb2dc4582e888116cb71d8f
+```
+
+The initial pair is `health_control` and `health_exclusion`. The holdout and
+repeat pairs change the supervisor and high-capacity replica sites. Each
+matched pair shares its incident report, workload, environment, and tools.
