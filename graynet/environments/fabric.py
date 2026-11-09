@@ -245,7 +245,7 @@ class FabricBackend(ContainerlabBackend):
         return requests
 
     def _request(self, node: str, batch: list[dict]) -> list[dict]:
-        pacing = ("--spacing", "0.034") if self.edge is not None else ()
+        pacing = ("--spacing", "0.044") if self.edge is not None else ()
         raw = self._docker(
             node,
             "python3",

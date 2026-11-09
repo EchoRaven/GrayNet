@@ -170,7 +170,7 @@ its own traffic. [Backup path incident](https://blog.cloudflare.com/cloudflare-i
 The burst case uses 64 consecutive ingress byte counts from the public
 Millisampler data. The fixture gives the source file, checksum, field, and
 starting index. The sender scales the byte counts to fit the lab and uses
-four milliseconds per sample. The smooth comparison sends the same planned
+six milliseconds per sample. The smooth comparison sends the same planned
 volume over the same period. [Millisampler data](https://github.com/facebookresearch/Millisampler-data) ·
 [Replay fixture](../environments/fabric_edge/burst_profile.json)
 
@@ -178,8 +178,9 @@ For each case, the benchmark measures a quiet baseline, an earlier interval
 with bulk traffic, the incident, and recovery. The agent can compare the
 baseline, earlier, and incident intervals. The `route_history` view reports
 candidate and selected BGP paths for one router. The `queue_history` view
-reports per-window counters, including offered bulk traffic and transmitted traffic. The `queue_timeline` tool returns timestamps for
-one window so the agent can compare queue behavior with request times.
+reports per-window counters for offered and transmitted traffic.
+The `queue_timeline` tool returns timestamps for one window so the agent can
+compare queue behavior with request times.
 The judge requires evidence that connects the initiating event to the
 congestion and service impact.
 

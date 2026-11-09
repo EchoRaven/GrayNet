@@ -24,8 +24,8 @@ SITE_PREFIX = "10.70.1.0/24"
 STREAM = "/opt/graynet/edge_traffic.py"
 STREAM_PID = "/tmp/graynet-edge-traffic.pid"
 BULK_PORT = "5201"
-BIN_SECONDS = 0.004
-BURST_MEAN_MBPS = 26
+BIN_SECONDS = 0.006
+BURST_MEAN_MBPS = 24
 BURST_FIXTURE = "burst_profile.json"
 
 
