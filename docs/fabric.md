@@ -468,3 +468,27 @@ translation and reset behavior reported in the Kubernetes investigation.
 It uses a controlled path change to give the first translator an
 incomplete view of the upload.
 [Kubernetes investigation](https://v1-32.docs.kubernetes.io/blog/2019/03/29/kube-proxy-subtleties-debugging-an-intermittent-connection-reset/)
+
+## Incomplete HTTP responses with status 200
+
+The replicas run Hyper from the upstream source before and after its
+buffer flush fix. Each client requests small and large bodies with GET
+and POST. In the affected case, one replica closes large POST responses
+before sending the declared body. GET responses, small POST responses,
+and the other replicas provide comparisons.
+
+The evaluator compares the client's received bytes with actual server
+socket writes and connection termination packets. It also repeats the
+workload after restoring the fixed library. The handler leaves the
+incoming POST body unread and uses non-vectored writes. A small socket
+send buffer makes the flush condition reproducible in this lab.
+[Cloudflare investigation](https://blog.cloudflare.com/hyper-bug/),
+[upstream fix](https://github.com/hyperium/hyper/pull/4018)
+
+Build both images on the lab VM.
+
+```sh
+sudo docker build -t graynet-http-body:previous docker/http-body
+sudo docker build -t graynet-http-body:fixed \
+  --build-arg REVISION=f41c288d1f3a31c6aeed62add5585f62a4a1204d docker/http-body
+```

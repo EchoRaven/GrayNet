@@ -3,6 +3,8 @@
 from collections import defaultdict
 from statistics import median
 
+from graynet.environments.fabric_http_body import DEADLINE_MS as BODY_DEADLINE_MS
+from graynet.environments.fabric_http_body import HttpBodyBackend
 from graynet.environments.fabric_tcp_close import DEADLINE_MS, TcpCloseBackend, misses
 from graynet.environments.fabric_tcp_nat import TcpNatBackend
 from graynet.tools.network import NetworkTools
@@ -15,12 +17,15 @@ MAX_HEADERS = 80
 class TransportTools(NetworkTools):
     """Return filtered operational records without showing fault controls."""
 
-    def __init__(self, backend: TcpCloseBackend | TcpNatBackend) -> None:
+    def __init__(self, backend: TcpCloseBackend | TcpNatBackend | HttpBodyBackend) -> None:
         self.backend = backend
-        if isinstance(backend, TcpNatBackend):
+        self.deadline_ms = BODY_DEADLINE_MS if isinstance(backend, HttpBodyBackend) else DEADLINE_MS
+        if isinstance(backend, (TcpNatBackend, HttpBodyBackend)):
             self.clients = backend.clients
             self.replicas = backend.replicas
             self.groups = (*GROUPS, "client_replica_method")
+            if isinstance(backend, HttpBodyBackend):
+                self.groups = (*self.groups, "client_replica_method_size")
         else:
             self.clients = (backend.previous, backend.current, *backend.observers)
             self.replicas = (backend.service, backend.alternate)
@@ -86,6 +91,17 @@ class TransportTools(NetworkTools):
                     },
                 },
             ),
+            (
+                "socket_calls",
+                "Read recorded server socket write and shutdown calls for a client port.",
+                {
+                    "phase": phase,
+                    "window": window,
+                    "replica": replica,
+                    "client": {"enum": list(self.clients)},
+                    "client_port": {"type": "integer", "minimum": 1, "maximum": 65535},
+                },
+            ),
         )
         return [
             {
@@ -102,6 +118,7 @@ class TransportTools(NetworkTools):
             for name, description, fields in specs
             if name != "socket_states" or isinstance(self.backend, TcpCloseBackend)
             if name != "translation_counters" or isinstance(self.backend, TcpNatBackend)
+            if name != "socket_calls" or isinstance(self.backend, HttpBodyBackend)
         ]
 
     def call(self, name: str, arguments: dict) -> dict:
@@ -132,7 +149,7 @@ class TransportTools(NetworkTools):
                 inventory.update(
                     translators=list(backend.translators), service_addresses=backend.virtual
                 )
-            else:
+            elif isinstance(backend, TcpCloseBackend):
                 inventory.update(gateway=backend.previous, shared_address=backend.address)
             return inventory
         windows = backend.evidence["phases"][arguments["phase"]]["windows"]
@@ -150,12 +167,22 @@ class TransportTools(NetworkTools):
         if name == "connection_samples":
             rows = [
                 row
-                for row in (*window["previous"], *window["requests"])
+                for row in (*window.get("previous", ()), *window["requests"])
                 if row["client"] == arguments["client"] and row["replica"] == replica
             ]
             return {**arguments, "requests": rows}
         if name == "socket_states":
             return {**arguments, "sockets": window["sockets"][replica]}
+        if name == "socket_calls":
+            peer = backend.hosts[arguments["client"]].address
+            return {
+                **arguments,
+                "calls": [
+                    row
+                    for row in window["socket_calls"][replica]
+                    if row["peer"] == peer and row["peer_port"] == arguments["client_port"]
+                ],
+            }
         addresses = {backend.hosts[replica].address}
         if isinstance(backend, TcpNatBackend):
             addresses.add(backend.virtual[replica])
@@ -177,21 +204,25 @@ class TransportTools(NetworkTools):
             buckets = defaultdict(list)
             for row in window["requests"]:
                 key = "all" if group_by == "all" else f"{row['client']}/{row['replica']}"
-                if group_by == "client_replica_method":
+                if group_by in ("client_replica_method", "client_replica_method_size"):
                     key += f"/{row['method']}"
+                if group_by == "client_replica_method_size":
+                    key += f"/{row['bytes']}"
                 buckets[key].append(row)
             for key, rows in buckets.items():
                 groups[key].append(
                     {
                         "requests": len(rows),
-                        "misses": sum(map(misses, rows)),
+                        "misses": sum(row["missed"] for row in rows)
+                        if isinstance(self.backend, HttpBodyBackend)
+                        else sum(map(misses, rows)),
                         "median_ms": median(row["latency_ms"] for row in rows),
                     }
                 )
         return {
             "phase": phase,
             "group_by": group_by,
-            "deadline_ms": DEADLINE_MS,
+            "deadline_ms": self.deadline_ms,
             "allowed_miss_fraction": self.backend.case.validation.threshold,
             "windows_to_violate": len(windows),
             "groups": dict(groups),

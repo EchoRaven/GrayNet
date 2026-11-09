@@ -7,6 +7,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.control_walkthrough import diagnose_control
 from graynet.agents.dns_cache_walkthrough import diagnose_dns_cache
 from graynet.agents.dns_walkthrough import diagnose_dns
+from graynet.agents.http_body_walkthrough import diagnose_http_body
 from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.agents.programming_walkthrough import diagnose_programming
 from graynet.agents.replication_walkthrough import diagnose_replication
@@ -68,6 +69,8 @@ class FabricWalkthrough:
             return replace(diagnose_programming(call, inventory), evidence=self._references())
         if "translation_counters" in tools:
             return replace(diagnose_tcp_nat(call, inventory), evidence=self._references())
+        if "socket_calls" in tools:
+            return replace(diagnose_http_body(call, inventory), evidence=self._references())
         if "packet_headers" in tools:
             return replace(diagnose_tcp_close(call, inventory), evidence=self._references())
         if "resolver_upstream" in tools:
