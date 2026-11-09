@@ -109,7 +109,7 @@ class FabricBackend(ContainerlabBackend):
         self.edge = None
         self.multisite = None
         if case.network == MULTISITE_NETWORK:
-            self.multisite = MultisiteIncident(self)
+            self.multisite = self._multisite_incident()
             valid = True
         elif self.kind == "spine_loss":
             valid = set(case.fault) == {"kind", "node"} and self.target in self.spines
@@ -156,6 +156,9 @@ class FabricBackend(ContainerlabBackend):
         self.limit_ms: float | None = None
         self.sequence = 0
         self.active = False
+
+    def _multisite_incident(self) -> MultisiteIncident:
+        return MultisiteIncident(self)
 
     def deploy(self, case: CaseDefinition) -> None:
         if self.edge is None:

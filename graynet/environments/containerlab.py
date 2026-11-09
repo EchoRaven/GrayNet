@@ -845,8 +845,11 @@ def create_backend(case: CaseDefinition) -> ContainerlabBackend:
         return DnsFabricBackend(case)
     if case.workload.get("kind") == "http_fabric":
         from graynet.environments.fabric import FabricBackend
+        from graynet.environments.fabric_control import ControlPlaneBackend, is_control_case
         from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 
+        if is_control_case(case):
+            return ControlPlaneBackend(case)
         if is_pool_case(case):
             return PoolFabricBackend(case)
         return FabricBackend(case)

@@ -43,13 +43,13 @@ MIN_PATH_COVERAGE = 0.80
 class MultisiteIncident:
     """Apply and independently verify the two incident mechanisms."""
 
-    def __init__(self, backend: "FabricBackend"):
+    def __init__(self, backend: "FabricBackend", *, allowed_faults: frozenset[str] = FAULTS):
         self.backend = backend
         case = backend.case
         placement = case.workload.get("placement")
         if type(placement) is not int or not 0 <= placement < len(PLACEMENTS):
             raise ValueError("multisite workload needs a valid placement")
-        if case.fault != {"kind": backend.kind} or backend.kind not in FAULTS:
+        if case.fault != {"kind": backend.kind} or backend.kind not in allowed_faults:
             raise ValueError("invalid multisite fault")
         self.clients, self.services = PLACEMENTS[placement]
         self.replica = f"{self.services}-api"
@@ -103,7 +103,6 @@ class MultisiteIncident:
         )
         self.asn = json.loads(raw)["as"]
         self._wait_for_path()
-        source = self.backend.hosts[self.sender].address
         destination = self.backend.hosts[self.receiver].address
         self.backend._docker(
             self.receiver, "python3", STREAM, "receive", destination, detached=True
@@ -115,8 +114,14 @@ class MultisiteIncident:
             time.sleep(0.1)
         else:
             raise CommandError("multisite background receiver did not bind its socket")
+        self.start_transfer(self.sender)
+
+    def start_transfer(self, sender: str) -> None:
+        """Start a background transfer to the shared receiver."""
+        source = self.backend.hosts[sender].address
+        destination = self.backend.hosts[self.receiver].address
         self.backend._docker(
-            self.sender,
+            sender,
             "python3",
             STREAM,
             "send",
@@ -127,16 +132,16 @@ class MultisiteIncident:
             detached=True,
         )
         for _ in range(30):
-            if self.stream_running():
+            if self.stream_running(sender):
                 return
             time.sleep(0.1)
         raise CommandError("multisite background transfer did not start")
 
-    def stream_running(self) -> bool:
+    def stream_running(self, sender: str | None = None) -> bool:
         """Confirm the background sender has not exited."""
         return (
             self.backend._docker(
-                self.sender,
+                sender or self.sender,
                 "sh",
                 "-c",
                 f'test -r {STREAM_PID} && kill -0 "$(cat {STREAM_PID})" && echo running || true',
