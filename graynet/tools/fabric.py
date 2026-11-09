@@ -58,7 +58,9 @@ class FabricTools(NetworkTools):
             ),
             (
                 "trace_requests",
-                "Find observed TCP handshakes and processing for request IDs from incident metrics.",
+                "Find TCP handshakes and server processing for request IDs from any measurement phase."
+                if self.backend.edge is not None
+                else "Find observed TCP handshakes and processing for request IDs from incident metrics.",
                 {
                     "request_ids": {
                         "type": "array",
@@ -197,6 +199,8 @@ class FabricTools(NetworkTools):
             or len(set(request_ids)) != len(request_ids)
         ):
             raise ValueError("provide distinct request IDs within the trace limit")
+        if self.backend.edge is not None:
+            return self._trace_history(request_ids)
         data = self.backend.evidence["phases"]["incident"]
         rows = {row["id"]: row for row in self.backend.rows("incident")}
         if not set(request_ids) <= rows.keys():
@@ -210,6 +214,27 @@ class FabricTools(NetworkTools):
                 }
                 for key in request_ids
             ],
+        }
+
+    def _trace_history(self, request_ids: list[str]) -> dict:
+        wanted = set(request_ids)
+        requests = {}
+        for name in EDGE_PHASES:
+            phase = self.backend.evidence["phases"][name]
+            for index, window in enumerate(phase["windows"], 1):
+                for row in window["requests"]:
+                    if row["id"] in wanted:
+                        requests[row["id"]] = {
+                            **self._public_request(row),
+                            "phase": name,
+                            "window": index,
+                            "processing_ms": phase["replica_logs"][row["replica"]].get(row["id"]),
+                        }
+        if requests.keys() != wanted:
+            raise ValueError("one or more request IDs were not observed in the measurement phases")
+        return {
+            "deadline_ms": self.backend.limit_ms,
+            "requests": [requests[key] for key in request_ids],
         }
 
     def _probe(self, client: str, replica: str, count: int) -> dict:
@@ -284,9 +309,15 @@ class FabricTools(NetworkTools):
                         {
                             link: {
                                 **window["queues"][link],
-                                "mean_mbps": round(
+                                "transmitted_mbps": round(
                                     8e-6
                                     * window["queues"][link]["bytes"]
+                                    / (window["end_time"] - window["start_time"]),
+                                    2,
+                                ),
+                                "offered_bulk_mbps": round(
+                                    8e-6
+                                    * window["bulk_bytes"][link]
                                     / (window["end_time"] - window["start_time"]),
                                     2,
                                 ),

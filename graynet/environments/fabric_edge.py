@@ -23,6 +23,7 @@ EDGE_LINKS = {"spine1": 45, "spine2": 80}
 SITE_PREFIX = "10.70.1.0/24"
 STREAM = "/opt/graynet/edge_traffic.py"
 STREAM_PID = "/tmp/graynet-edge-traffic.pid"
+BULK_PORT = "5201"
 BIN_SECONDS = 0.004
 BURST_MEAN_MBPS = 26
 BURST_FIXTURE = "burst_profile.json"
@@ -87,6 +88,27 @@ class FabricEdgeIncident:
                 "8kb",
                 "limit",
                 "128kb",
+            )
+            self.backend._ns(node, "tc", "qdisc", "add", "dev", "eth1", "clsact")
+            self.backend._ns(
+                node,
+                "tc",
+                "filter",
+                "add",
+                "dev",
+                "eth1",
+                "egress",
+                "protocol",
+                "ip",
+                "pref",
+                "10",
+                "flower",
+                "ip_proto",
+                "udp",
+                "dst_port",
+                BULK_PORT,
+                "action",
+                "pass",
             )
         self.backend._docker(
             "client1", "python3", STREAM, "receive", self.destination, detached=True
@@ -220,6 +242,23 @@ class FabricEdgeIncident:
             for node in sorted(self.backend.namespaces)
         }
 
+    def bulk_counters(self) -> dict[str, int]:
+        """Count traffic offered to each queue before the shaper drops packets."""
+        counters = {}
+        for node in EDGE_LINKS:
+            filters = json.loads(
+                self.backend._ns(
+                    node, "tc", "-j", "-s", "filter", "show", "dev", "eth1", "egress", "pref", "10"
+                )
+            )
+            actions = [
+                action for item in filters for action in item.get("options", {}).get("actions", [])
+            ]
+            if len(actions) != 1:
+                raise CommandError(f"missing bulk traffic counter on {node}:eth1")
+            counters[f"{node}:eth1"] = actions[0]["stats"]["bytes"]
+        return counters
+
     def affected(self, row: dict) -> bool:
         """Identify the traffic cohort without using its measured outcome."""
         return row["client_rack"] == "leaf1" and (
@@ -281,6 +320,8 @@ class FabricEdgeIncident:
                 "65201 65101"
             }:
                 reasons.append("incident:prefix_withdrawal_did_not_shift_return_path")
+            if any(route["peer"] == "172.30.3.6" for route in new["leaf3"][SITE_PREFIX]):
+                reasons.append("incident:primary_peer_still_advertises_prefix")
             if not any(
                 window["queues"]["spine2:eth1"]["drops"] > 0 for window in earlier["windows"]
             ):
@@ -297,7 +338,7 @@ class FabricEdgeIncident:
             ):
                 reasons.append("incident:leaked_path_not_selected")
         else:
-            if old != new:
+            if _selected_paths(old) != _selected_paths(new):
                 reasons.append("incident:routes_changed_during_bursts")
             if (
                 sum(
@@ -312,8 +353,16 @@ class FabricEdgeIncident:
             for value in earlier["miss_fractions"]
         ):
             reasons.append("earlier:comparison_workload_degraded")
-        if recovered and self.backend.evidence["phases"]["recovery"]["selected_routes"] != old:
-            reasons.append("recovery:earlier_paths_not_restored")
+        first_link = "spine1:eth1" if self.kind == "burst_congestion" else "spine2:eth1"
+        if not _bulk_used(earlier, first_link) or not _bulk_used(phase, queue):
+            reasons.append("incident:bulk_traffic_not_observed_on_expected_path")
+        earlier_rate, incident_rate = map(_bulk_rate, (earlier, phase))
+        if not earlier_rate or abs(incident_rate - earlier_rate) > 0.20 * earlier_rate:
+            reasons.append("incident:offered_bulk_rate_changed")
+        if recovered:
+            restored = self.backend.evidence["phases"]["recovery"]["selected_routes"]
+            if _selected_paths(restored) != _selected_paths(old):
+                reasons.append("recovery:earlier_paths_not_restored")
         return reasons
 
     @staticmethod
@@ -326,3 +375,27 @@ class FabricEdgeIncident:
 def _queue_filled_and_drained(samples: list[dict]) -> bool:
     levels = [sample["backlog_bytes"] for sample in samples]
     return any(before > 0 and after == 0 for before, after in zip(levels, levels[1:], strict=False))
+
+
+def _selected_paths(snapshot: dict) -> set[tuple]:
+    return {
+        (node, prefix, route["as_path"], tuple(sorted(route["next_hops"])))
+        for node, table in snapshot.items()
+        for prefix, routes in table.items()
+        for route in routes
+        if route["selected"]
+    }
+
+
+def _bulk_used(phase: dict, link: str) -> bool:
+    return all(
+        window["bulk_bytes"][link] > 0
+        and not any(count for other, count in window["bulk_bytes"].items() if other != link)
+        for window in phase["windows"]
+    )
+
+
+def _bulk_rate(phase: dict) -> float:
+    return sum(sum(window["bulk_bytes"].values()) for window in phase["windows"]) / sum(
+        window["end_time"] - window["start_time"] for window in phase["windows"]
+    )

@@ -273,6 +273,7 @@ class FabricBackend(ContainerlabBackend):
             node: self._batch(node, replicas=tuple(self.replicas), count=8) for node in self.clients
         }
         started = time.time()
+        bulk_before = self.edge.bulk_counters() if self.edge is not None else {}
         queues_before = self._queues()
         monitor = self.edge.sample_queues() if self.edge is not None else nullcontext({})
         with capture_packets(self.namespaces, HTTP_HANDSHAKES) as captures, monitor as samples:
@@ -283,13 +284,21 @@ class FabricBackend(ContainerlabBackend):
                 rows = [row for future in futures for row in future.result()]
         attach_paths(rows, captures)
         queues_after = self._queues()
+        bulk_after = self.edge.bulk_counters() if self.edge is not None else {}
         ended = time.time()
         return {
             "requests": rows,
             "captures": captures,
             "routing": self._routing(),
             **(
-                {"queue_samples": samples, "start_time": started, "end_time": ended}
+                {
+                    "queue_samples": samples,
+                    "start_time": started,
+                    "end_time": ended,
+                    "bulk_bytes": {
+                        link: count - bulk_before[link] for link, count in bulk_after.items()
+                    },
+                }
                 if self.edge is not None
                 else {}
             ),

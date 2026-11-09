@@ -144,3 +144,44 @@ For live runs, the checklist mark and verdict are in `result.json` under
 `run.evaluation`. The full judgment is in `evaluator/judge/`. The rule-based
 checks are in `evaluator/fabric-score.json`. The evidence used to admit the
 case is in `evaluator/evidence.json`.
+## Edge incidents
+
+The cases in `environments/fabric_edge` use the same HTTP workload and alert.
+Two transit routers carry traffic between the client sites and service racks.
+The transit routers have a BGP peering link. Both links into the first client
+site have fixed capacities throughout the run. The link from `spine1` carries
+45 Mb/s and the link from `spine2` carries 80 Mb/s.
+
+| Case directory | What changes | What the evaluator checks |
+| --- | --- | --- |
+| `edge_backup_congestion` | Bulk traffic congests the primary path. A prefix withdrawal moves traffic onto the smaller backup. | BGP stays established. The selected route changes, congestion moves to the backup, and HTTP misses increase. |
+| `edge_route_leak` | A transit router exports a client prefix to its peer. The peer prefers the new path and sends existing bulk traffic onto the smaller link. | The original prefix owner remains the same. The new AS path is selected and queues fill. Restoring the original policy recovers service while the bulk sender runs. |
+| `edge_short_bursts` | The sender replaces smooth traffic with short bursts at the same planned mean rate. | Routes stay stable and the queue fills and drains. Enough windows show service impact. Returning to smooth traffic recovers service. |
+
+The backup case uses the event sequence in Cloudflare's August 2025 report.
+The route leak uses the relationship between the route origin, the router that
+exported it, and the peer that accepted it from the January 2026 report. The
+FRR policy uses lab prefixes and AS numbers. The observed production BGP
+updates show the original AS at the end of the leaked path. The lab generates
+its own traffic. [Backup path incident](https://blog.cloudflare.com/cloudflare-incident-on-august-21-2025) ·
+[Route leak report](https://blog.cloudflare.com/route-leak-incident-january-22-2026) ·
+[Public BGP updates](https://stat.ripe.net/data/bgplay/data.json?resource=2a03%3A2880%3Af17c%3A%3A%2F48&starttime=2026-01-22T20%3A24%3A00&endtime=2026-01-22T20%3A55%3A00)
+
+The burst case uses 64 consecutive ingress byte counts from the public
+Millisampler data. The fixture gives the source file, checksum, field, and
+starting index. The sender scales the byte counts to fit the lab and uses
+four milliseconds per sample. The smooth comparison sends the same planned
+volume over the same period. [Millisampler data](https://github.com/facebookresearch/Millisampler-data) ·
+[Replay fixture](../environments/fabric_edge/burst_profile.json)
+
+For each case, the benchmark measures a quiet baseline, an earlier interval
+with bulk traffic, the incident, and recovery. The agent can compare the
+baseline, earlier, and incident intervals. The `route_history` view reports
+candidate and selected BGP paths for one router. The `queue_history` view
+reports per-window counters, including offered bulk traffic and transmitted traffic. The `queue_timeline` tool returns timestamps for
+one window so the agent can compare queue behavior with request times.
+The judge requires evidence that connects the initiating event to the
+congestion and service impact.
+
+Use the live command above with an edge case directory. Rebuild the workload
+image on the VM first. The image includes the traffic sender.

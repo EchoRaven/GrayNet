@@ -120,7 +120,8 @@ class FabricCodex:
             time_context = (
                 "\nCompare the earlier and current intervals as well as the healthy reference. "
                 "Scope can include client-rack:<router> and replica-rack:<router>. "
-                "Use the device histories when explaining what changed and when.\n"
+                "Use the device histories when explaining what changed and when. "
+                "The network inventory provides context and cannot be cited as evidence.\n"
             )
             mechanism = "Name the mechanism supported by the evidence."
         prompt = f"""{public["incident"].strip()}
