@@ -355,3 +355,28 @@ sudo docker pull postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b
 ```
 
 Use the live run command above with a database case directory.
+
+## Forwarding updates for readmitted addresses
+
+The catalog client and server each use an established address and a
+secondary address. The lab withdraws and readmits the secondary
+routes in sequence. During selected updates, it pauses the process
+that installs routes in the kernel. BGP sessions stay established.
+
+| Case directory | What the evaluator measures |
+| --- | --- |
+| `programming_control` | Both readmitted routes reach the kernel and all traffic works. |
+| `programming_forward` | Some SYN packets to the readmitted service address stop at one spine. |
+| `programming_return` | Some SYN-ACK replies to the readmitted client address stop at one spine. |
+| `programming_both` | Both gaps occur. Reply failures continue after the forward route recovers. |
+
+The evaluator compares the same address pairs before the updates,
+during the incident, and after recovery. It checks that each affected
+address pair also has successful connections through the other spine.
+The tools show which direction reached each device and whether the
+device learned and installed the relevant route.
+
+The lab models how existing routes can remain usable while new
+forwarding updates fail. It uses FRR and Linux to model this behavior
+from the May 2024 Google Cloud networking incident.
+[Google Cloud incident report](https://status.cloud.google.com/incidents/xVSEV3kVaJBmS7SZbnre)

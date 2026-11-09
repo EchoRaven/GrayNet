@@ -7,6 +7,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.agents.control_walkthrough import diagnose_control
 from graynet.agents.dns_walkthrough import diagnose_dns
 from graynet.agents.multisite_walkthrough import diagnose_multisite
+from graynet.agents.programming_walkthrough import diagnose_programming
 from graynet.agents.replication_walkthrough import diagnose_replication
 from graynet.evaluation.fabric_diagnosis import service_impact, traffic_findings
 from graynet.tools.broker import ToolBroker
@@ -60,6 +61,8 @@ class FabricWalkthrough:
 
         if "control_history" in tools:
             return replace(diagnose_control(call, inventory), evidence=self._references())
+        if "forwarding_history" in tools:
+            return replace(diagnose_programming(call, inventory), evidence=self._references())
         if "trace_dns" in tools:
             answer = diagnose_dns(call, inventory)
             return replace(answer, evidence=self._references())

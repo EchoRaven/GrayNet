@@ -362,20 +362,30 @@ class ProgrammingBackend(FabricBackend):
                 reasons.add(f"{name}:{node}:unexpected_forwarding_process")
             for leg, endpoint in ((FORWARD, self.new_service), (RETURN, self.new_client)):
                 routes = state["routes"][endpoint.prefix]
-                if not routes["bgp"] or bool(routes["kernel"]) == (
-                    leg in active and node == self.programmers[leg]
-                ):
+                if not any(route["selected"] for route in routes["bgp"]) or bool(
+                    routes["kernel"]
+                ) == (leg in active and node == self.programmers[leg]):
                     reasons.add(f"{name}:{node}:{endpoint.prefix}:unexpected_route")
+        isolated_pairs = {
+            FORWARD: (self.new_client.legacy, self.new_service.address),
+            RETURN: (self.new_client.address, self.new_service.legacy),
+        }
         for window in data["windows"]:
             counts = dict.fromkeys(active, 0)
+            comparisons = dict.fromkeys(active, 0)
             for row in window["requests"]:
                 blocked = self._blocking_legs(row, active)
                 if bool(blocked) != missed(row, DEADLINE_MS):
                     reasons.add(f"{name}:{row['address_pair']}:unexplained_outcome")
-                for leg in blocked:
-                    counts[leg] += 1
+                pair = (row["source"], row["destination"])
+                for leg in active:
+                    if pair == isolated_pairs[leg]:
+                        counts[leg] += leg in blocked
+                        comparisons[leg] += not missed(row, DEADLINE_MS)
             if any(count < MIN_GAP_EXAMPLES for count in counts.values()):
                 reasons.add(f"{name}:missing_directional_failures")
+            if any(not count for count in comparisons.values()):
+                reasons.add(f"{name}:missing_successful_comparisons")
         if data["impact"]["service_violation"] != bool(active):
             reasons.add(f"{name}:unexpected_service_impact")
         return reasons

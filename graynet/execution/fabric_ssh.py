@@ -25,6 +25,7 @@ from graynet.environments.fabric_dns import DNS_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
 from graynet.environments.fabric_pool import is_pool_case
+from graynet.environments.fabric_programming import is_programming_case
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.evaluation.fabric_judge import fabric_judge_identity
 from graynet.evaluation.integrity import audit_observations
@@ -362,11 +363,13 @@ def run_live_fabric(
             multisite=case.network == MULTISITE_NETWORK
             and not is_pool_case(case)
             and not is_control_case(case)
+            and not is_programming_case(case)
             and case.workload.get("kind") not in (DNS_WORKLOAD, REPLICA_WORKLOAD),
             pool=is_pool_case(case),
             dns=case.workload.get("kind") == DNS_WORKLOAD,
             control=is_control_case(case),
             replication=case.workload.get("kind") == REPLICA_WORKLOAD,
+            programming=is_programming_case(case),
         )
         evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
     else:

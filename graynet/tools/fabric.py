@@ -9,6 +9,7 @@ from graynet.environments.fabric_control import ControlPlaneBackend
 from graynet.environments.fabric_dns import DnsFabricBackend
 from graynet.environments.fabric_edge import EDGE_LINKS
 from graynet.environments.fabric_pool import PoolFabricBackend
+from graynet.environments.fabric_programming import ProgrammingBackend
 from graynet.environments.fabric_replication import ReplicaFabricBackend
 from graynet.tools.fabric_dns import DnsFabricTools
 from graynet.tools.fabric_pool import PoolFabricTools
@@ -451,6 +452,10 @@ def create_fabric_tools(
         from graynet.tools.fabric_control import ControlPlaneTools
 
         return ControlPlaneTools(backend)
+    if isinstance(backend, ProgrammingBackend):
+        from graynet.tools.fabric_programming import ProgrammingTools
+
+        return ProgrammingTools(backend)
     if isinstance(backend, FabricBackend):
         return FabricTools(backend)
     raise TypeError("expected a fabric backend")

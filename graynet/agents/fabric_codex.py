@@ -119,11 +119,21 @@ class FabricCodex:
         dns = "dns_probe" in tool_names
         control = "control_history" in tool_names
         replication = "database_status" in tool_names
+        programming = "forwarding_history" in tool_names
         investigation = (
             "Inspect affected and healthy request traces and router state. Use at least one fresh "
             "http_probe to test your interpretation. Choose the client and replica based on the evidence."
         )
-        if replication:
+        if programming:
+            investigation = (
+                "Compare the failed and successful TCP attempts. Use packet and route records "
+                "to explain what changed and which traffic it affected."
+            )
+            time_context = (
+                "\nThe network inventory provides context and cannot be cited as evidence.\n"
+            )
+            mechanism = "Name each supported component and mechanism, or use null if uncertain."
+        elif replication:
             investigation = (
                 "Compare operation results by frontend. Use the recorded database and network "
                 "observations to establish what changed and when."
@@ -179,7 +189,7 @@ class FabricCodex:
             mechanism = "Name the mechanism supported by the evidence."
         scope = (
             "Use affected_traffic to list the scope of each supported cause."
-            if multisite or pool or dns or control or replication
+            if multisite or pool or dns or control or replication or programming
             else "Express affected_traffic with one or more predicates that apply together. Use\n"
             "service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or\n"
             "return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix."
