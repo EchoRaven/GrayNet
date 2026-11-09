@@ -24,6 +24,18 @@ class FlowDiagnosis:
     evidence: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class FabricDiagnosis:
+    """Record separate conclusions about a fabric incident."""
+
+    detected: bool | None
+    affected_traffic: tuple[str, ...] | None
+    component: str | None
+    mechanism: str | None
+    explanation: str
+    evidence: tuple[str, ...]
+
+
 def validate_submission(answer: Diagnosis) -> None:
     """Every driver must satisfy the same answer contract."""
     if not isinstance(answer, Diagnosis) or type(answer.detected) is not bool:
@@ -49,7 +61,28 @@ def validate_flow_submission(answer: FlowDiagnosis) -> None:
     _validate_evidence_fields(answer)
 
 
-def _validate_evidence_fields(answer: Diagnosis | FlowDiagnosis) -> None:
+def validate_fabric_submission(answer: FabricDiagnosis) -> None:
+    """Allow an unknown value for each conclusion independently."""
+    if not isinstance(answer, FabricDiagnosis) or (
+        answer.detected is not None and type(answer.detected) is not bool
+    ):
+        raise ValueError("fabric diagnosis needs a boolean or unknown service state")
+    if any(
+        label is not None and (not isinstance(label, str) or not label.strip())
+        for label in (answer.component, answer.mechanism)
+    ):
+        raise ValueError("component and mechanism must be nonempty strings or null")
+    if answer.affected_traffic is not None and (
+        not isinstance(answer.affected_traffic, tuple)
+        or not answer.affected_traffic
+        or any(not isinstance(label, str) or not label.strip() for label in answer.affected_traffic)
+        or len(set(answer.affected_traffic)) != len(answer.affected_traffic)
+    ):
+        raise ValueError("traffic scope must contain distinct nonempty labels or be null")
+    _validate_evidence_fields(answer)
+
+
+def _validate_evidence_fields(answer: Diagnosis | FlowDiagnosis | FabricDiagnosis) -> None:
     if not isinstance(answer.explanation, str) or not answer.explanation.strip():
         raise ValueError("agent must explain its diagnosis")
     if (
@@ -63,4 +96,4 @@ def _validate_evidence_fields(answer: Diagnosis | FlowDiagnosis) -> None:
 class Agent(Protocol):
     """An agent receives the public incident report; tools are configured out of band."""
 
-    def diagnose(self, incident: str) -> Diagnosis | FlowDiagnosis: ...
+    def diagnose(self, incident: str) -> Diagnosis | FlowDiagnosis | FabricDiagnosis: ...

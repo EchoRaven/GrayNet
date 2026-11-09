@@ -1,0 +1,191 @@
+"""Public, bounded observations for the HTTP fabric."""
+
+from dataclasses import asdict
+from typing import Any
+
+from graynet.environments.fabric import FabricBackend, missed, percentile95
+from graynet.tools.network import NetworkTools
+
+GROUPS = ("service", "client_rack", "replica_rack", "replica")
+PHASES = ("baseline", "incident")
+MAX_TRACES = 12
+SAMPLE_REQUESTS = 6
+
+
+def _examples(rows: list[dict]) -> list[str]:
+    by_pair = {(row["client_rack"], row["replica"]): row["id"] for row in rows}
+    return list(by_pair.values())[:SAMPLE_REQUESTS]
+
+
+class FabricTools(NetworkTools):
+    """Expose workload and device observations without exposing fault controls."""
+
+    def __init__(self, backend: FabricBackend):
+        self.backend = backend
+        super().__init__(
+            backend.case.environment,
+            lab_name=backend.LAB_NAME,
+            workload_lock=backend.workload_lock,
+            policy=backend.network.policy,
+        )
+
+    def definitions(self) -> list[dict[str, Any]]:
+        """Describe the public input for each tool."""
+        node = {"type": "string", "enum": sorted(self.policy.interfaces)}
+        views = [
+            "show_routes",
+            "show_bgp",
+            "show_interfaces",
+            "queue_activity",
+        ]
+        specs = [
+            ("network_inventory", "List devices, links, and services.", {}),
+            (
+                "request_metrics",
+                "Compare HTTP latency, timeouts, and service requirements over measured windows.",
+                {"phase": {"enum": list(PHASES)}, "group_by": {"enum": ["all", *GROUPS]}},
+            ),
+            (
+                "trace_requests",
+                "Find observed TCP handshakes and service processing for selected request IDs.",
+                {
+                    "request_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "minItems": 1,
+                        "maxItems": MAX_TRACES,
+                        "uniqueItems": True,
+                    }
+                },
+            ),
+            (
+                "device_observations",
+                "Inspect routes, BGP peers, or interface counters on a managed device.",
+                {"node": node, "view": {"enum": views}},
+            ),
+        ]
+        return [
+            {
+                "name": name,
+                "description": description,
+                "inputSchema": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": list(properties),
+                    "additionalProperties": False,
+                },
+            }
+            for name, description, properties in specs
+        ]
+
+    def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Execute only the fabric's published read-only operations."""
+        if not isinstance(arguments, dict):
+            raise ValueError("tool arguments must be an object")
+        if name == "network_inventory" and not arguments:
+            return {
+                "context": self.inventory,
+                "hosts": {name: asdict(host) for name, host in self.backend.hosts.items()},
+                "spines": sorted(self.backend.spines),
+                "links": self.backend.links,
+            }
+        if name == "request_metrics" and set(arguments) == {"phase", "group_by"}:
+            phase, group = arguments["phase"], arguments["group_by"]
+            if phase not in PHASES or group not in ("all", *GROUPS):
+                raise ValueError("unknown request phase or grouping")
+            return self._metrics(phase, group)
+        if name == "trace_requests" and set(arguments) == {"request_ids"}:
+            return self._traces(arguments["request_ids"])
+        if name == "device_observations" and set(arguments) == {"node", "view"}:
+            return self._device(arguments["node"], arguments["view"])
+        raise ValueError("unknown tool or unexpected arguments")
+
+    def _metrics(self, phase: str, group: str) -> dict:
+        windows = self.backend.evidence["phases"][phase]["windows"]
+        limit = self.backend.limit_ms
+        groups = {}
+        for window in windows:
+            buckets: dict[str, list[dict]] = {}
+            for row in window["requests"]:
+                buckets.setdefault("all" if group == "all" else row[group], []).append(row)
+            for key, rows in sorted(buckets.items()):
+                failures = [row for row in rows if missed(row, limit)]
+                successful = [row for row in rows if row["status"] == "ok"]
+                good = [row for row in successful if not missed(row, limit)]
+                groups.setdefault(key, []).append(
+                    {
+                        "requests": len(rows),
+                        "misses": len(failures),
+                        "timeouts": sum(row["status"] == "timeout" for row in rows),
+                        "completed_p95_ms": percentile95([row["latency_ms"] for row in successful])
+                        if successful
+                        else None,
+                        "miss_examples": _examples(failures),
+                        "healthy_examples": _examples(good),
+                    }
+                )
+        return {
+            "phase": phase,
+            "group_by": group,
+            "deadline_ms": limit,
+            "allowed_miss_fraction": self.backend.case.validation.threshold,
+            "groups": groups,
+        }
+
+    def _traces(self, request_ids: list[str]) -> dict:
+        if (
+            not isinstance(request_ids, list)
+            or not 1 <= len(request_ids) <= MAX_TRACES
+            or any(not isinstance(item, str) or len(item) > 16 for item in request_ids)
+            or len(set(request_ids)) != len(request_ids)
+        ):
+            raise ValueError("provide distinct request IDs within the trace limit")
+        data = self.backend.evidence["phases"]["incident"]
+        rows = {row["id"]: row for row in self.backend.rows("incident")}
+        if not set(request_ids) <= rows.keys():
+            raise ValueError("one or more request IDs were not observed during the incident")
+        return {
+            "requests": [
+                {
+                    **rows[key],
+                    "path_observations": [
+                        {field: value for field, value in observation.items() if field != "time"}
+                        for observation in rows[key]["path_observations"]
+                    ],
+                    "processing_ms": data["replica_logs"][rows[key]["replica"]].get(key),
+                }
+                for key in request_ids
+            ]
+        }
+
+    def _device(self, node: str, view: str) -> dict:
+        if not isinstance(node, str) or node not in self.policy.interfaces:
+            raise ValueError("node is not a managed device")
+        if view == "show_routes":
+            argv = (
+                ["vtysh", "-c", "show ip route json"]
+                if node in self.policy.routers
+                else ["ip", "-j", "route", "show"]
+            )
+        elif view == "show_bgp":
+            if node not in self.policy.routers:
+                raise ValueError("BGP observations require a router")
+            argv = ["vtysh", "-c", "show bgp ipv4 unicast summary json"]
+        elif view == "show_interfaces":
+            argv = ["ip", "-j", "-s", "link", "show"]
+        elif view == "queue_activity":
+            interfaces = self.policy.interfaces[node]
+            return {
+                "node": node,
+                "windows": [
+                    {
+                        key: counters
+                        for key, counters in window["queues"].items()
+                        if key in {f"{node}:{interface}" for interface in interfaces}
+                    }
+                    for window in self.backend.evidence["phases"]["incident"]["windows"]
+                ],
+            }
+        else:
+            raise ValueError("unknown device view")
+        return super().call("run_command", {"node": node, "argv": argv})

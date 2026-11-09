@@ -311,6 +311,14 @@ def normalize_trajectory(
         )
         attach_broker(step, index, provider_completed=False)
 
+    if scripted and metadata.get("submission") is not None:
+        append(
+            "agent",
+            json.dumps(metadata["submission"], indent=2),
+            extra={"kind": "diagnosis"},
+            llm_call_count=0,
+        )
+
     if not steps:
         append("system", "No agent interaction was recorded.", extra={"kind": "empty_recording"})
 

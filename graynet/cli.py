@@ -93,6 +93,7 @@ def main() -> int:
     audit.add_argument("--output", type=Path)
     for command, help_text in (
         ("validate-case", "validate a live Containerlab scenario on Linux"),
+        ("walk-fabric-case", "run a model-free HTTP fabric investigation"),
         ("run-case", "evaluate an agent on a live network case"),
     ):
         live = commands.add_parser(command, help=help_text)
@@ -107,6 +108,7 @@ def main() -> int:
             "--run-dir",
             dest="output",
             type=Path,
+            required=command == "walk-fabric-case",
             help="new directory for this run (not a JSON filename)",
         )
         if command == "run-case":
@@ -256,6 +258,11 @@ def main() -> int:
         case = load_case(args.directory)
     except (CaseFormatError, OSError) as exc:
         parser.exit(1, f"invalid case: {exc}\n")
+    fabric = case.workload.get("kind") == "http_fabric"
+    if args.command == "walk-fabric-case" and not fabric:
+        parser.error("walk-fabric-case requires an HTTP fabric case")
+    if args.command == "run-case" and fabric:
+        parser.error("HTTP fabric cases currently use walk-fabric-case for model-free diagnosis")
     if args.command == "run-case" and case.partial_path is not None:
         parser.error("partial path cases use run-probe-experiment for the flow answer contract")
     if getattr(args, "fault_seed", None) is not None:
@@ -308,6 +315,7 @@ def main() -> int:
     agent_metadata = {}
     driver = None
     backend = None
+    fabric_score = None
     try:
         backend = create_backend(case)
         if args.command == "run-case":
@@ -364,12 +372,32 @@ def main() -> int:
             result = run_case(case, backend, driver, evaluator=evaluator)
             trace = driver.trace
             agent_metadata = driver.metadata
+        elif args.command == "walk-fabric-case":
+            from graynet.execution.fabric_walkthrough import run_fabric_walkthrough
+
+            artifacts.stage("evaluation")
+            result, agent_metadata, trace, fabric_score = run_fabric_walkthrough(
+                case, backend, artifacts
+            )
         else:
             artifacts.stage("evaluation")
             result = validate_case(case, backend)
         artifacts.finish(
             {
-                "run": asdict(result),
+                "run": {
+                    **asdict(result),
+                    **(
+                        {
+                            "evaluation": {
+                                "mode": "fabric_diagnosis",
+                                "status": "completed" if fabric_score is not None else "not_run",
+                            },
+                            "fabric_evaluation": fabric_score,
+                        }
+                        if args.command == "walk-fabric-case"
+                        else {}
+                    ),
+                },
                 "ground_truth": asdict(case.ground_truth),
                 "agent": agent_metadata,
                 "evidence": backend.evidence,
@@ -394,13 +422,25 @@ def main() -> int:
             result.validation.recovery_median,
         )
         if all(value is not None for value in medians):
-            print(
-                f"baseline={medians[0]:.2f} incident={medians[1]:.2f} recovery={medians[2]:.2f} Mbps"
-            )
+            if fabric:
+                print(
+                    f"request misses: baseline={medians[0]:.1%} "
+                    f"incident={medians[1]:.1%} recovery={medians[2]:.1%}"
+                )
+            else:
+                print(
+                    f"baseline={medians[0]:.2f} incident={medians[1]:.2f} recovery={medians[2]:.2f} Mbps"
+                )
         if result.validation.reasons:
             print("validation reasons: " + ", ".join(result.validation.reasons))
     if result.error:
         print(f"backend error: {result.error}")
+    if args.command == "walk-fabric-case":
+        print(f"walkthrough: {result.agent_status}")
+        if result.agent_error:
+            print(f"walkthrough error: {result.agent_error}")
+        if fabric_score is not None:
+            print(json.dumps(fabric_score))
     if args.command == "run-case":
         print(
             f"{agent_metadata.get('driver')} agent: {result.agent_status}, classification={result.classification}"
@@ -423,7 +463,7 @@ def main() -> int:
         if result.status == "valid"
         and (
             args.command == "validate-case"
-            or args.command == "run-case"
+            or args.command in ("run-case", "walk-fabric-case")
             and result.agent_status == "completed"
             and (result.evaluation is None or result.evaluation.status != "error")
         )

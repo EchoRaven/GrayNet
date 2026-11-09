@@ -48,6 +48,10 @@ The [partial path cases](docs/partial-path.md) use a separate network with
 two active service flows. See the guide for case checks and the paired
 comparison of fixed and selectable throughput probes.
 
+The [multi-rack HTTP fabric](docs/fabric.md) uses four racks, redundant spines,
+and replicated services. Its cases include recorded investigations that use
+request metrics, packet observations, and router telemetry.
+
 The original cases use the operator's report in `environments/two_path/incident.md`.
 The driver supplies general investigation instructions.
 To use a different report, specify an `incident:` path in the case manifest.

@@ -6,7 +6,9 @@ from typing import Literal
 from graynet.agents.base import (
     Agent,
     Diagnosis,
+    FabricDiagnosis,
     FlowDiagnosis,
+    validate_fabric_submission,
     validate_flow_submission,
     validate_submission,
 )
@@ -33,7 +35,7 @@ class CaseRun:
     error: str | None
     cleanup_errors: tuple[str, ...]
     agent_status: Literal["not_run", "completed", "error"]
-    agent_answer: Diagnosis | FlowDiagnosis | None
+    agent_answer: Diagnosis | FlowDiagnosis | FabricDiagnosis | None
     agent_error: str | None
     classification: ClassificationScore | None
     evaluation: EvaluationResult | None = None
@@ -59,7 +61,7 @@ def run_case(
     error: str | None = None
     cleanup_errors: list[str] = []
     agent_status: Literal["not_run", "completed", "error"] = "not_run"
-    agent_answer: Diagnosis | FlowDiagnosis | None = None
+    agent_answer: Diagnosis | FlowDiagnosis | FabricDiagnosis | None = None
     agent_error: str | None = None
     deployment_attempted = False
     injection_attempted = False
@@ -71,8 +73,9 @@ def run_case(
             case.validation, baseline, incident, recovery
         ),
     )
-    if case.partial_path is not None and evaluator is not None:
-        raise ValueError("partial path cases need the flow diagnosis evaluator")
+    fabric = case.workload.get("kind") == "http_fabric"
+    if (case.partial_path is not None or fabric) and evaluator is not None:
+        raise ValueError("this case requires its own diagnosis evaluator")
 
     try:
         deployment_attempted = True
@@ -89,10 +92,12 @@ def run_case(
                 start_window(case)
             try:
                 agent_answer = agent.diagnose(case.incident)
-                if case.partial_path is None:
-                    validate_submission(agent_answer)
-                else:
+                if fabric:
+                    validate_fabric_submission(agent_answer)
+                elif case.partial_path is not None:
                     validate_flow_submission(agent_answer)
+                else:
+                    validate_submission(agent_answer)
                 if not audit_evidence(agent_answer, getattr(agent, "trace", []))["passed"]:
                     raise ValueError(
                         "agent cites missing, duplicate, or non-network observation IDs"
@@ -150,7 +155,7 @@ def run_case(
         evaluation = EvaluationResult(
             "semantic", "not_run", evaluator.identity, evaluator.identity_sha256
         )
-    elif case.partial_path is None:
+    elif case.partial_path is None and not fabric:
         evaluation = classification_evaluation()
     if status == "valid" and agent_status == "completed" and isinstance(agent_answer, Diagnosis):
         try:
