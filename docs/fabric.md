@@ -91,4 +91,5 @@ finally check the device observations before recording a conclusion.
 The full run also contains the agent's ATIF trajectory in
 `agent/trajectory.json` and a rendered view in `agent/trajectory.md`.
 The private score is in `evaluator/fabric-score.json`. The evidence used to
-admit the case is in `evaluator/evidence.json`.
+admit the case is in `evaluator/evidence.json`. The general `summarize` command
+counts fabric walkthroughs separately from other agent evaluations.

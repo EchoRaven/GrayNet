@@ -6,6 +6,7 @@ from graynet.agents.base import FabricDiagnosis
 from graynet.environments.containerlab import create_backend
 from graynet.environments.fabric_capture import attach_paths
 from graynet.evaluation.fabric_diagnosis import score_fabric_diagnosis
+from graynet.evaluation.reporting import summarize
 from graynet.scenarios.definitions import load_case
 from graynet.tools.fabric import FabricTools
 
@@ -97,3 +98,11 @@ def test_fabric_mixed_service_windows_do_not_support_a_definite_answer():
         expected_mechanism="delay",
     )
     assert result.service_impact == "unsupported"
+
+
+def test_fabric_score_stays_out_of_legacy_classification_rates():
+    report = summarize(
+        [{"run": {"status": "valid", "agent_status": "completed", "fabric_evaluation": {}}}]
+    )
+    assert report["excluded"]["fabric_walkthrough"] == 1
+    assert report["agents"] == []
