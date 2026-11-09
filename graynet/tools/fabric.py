@@ -12,6 +12,7 @@ MAX_TRACES = 12
 MAX_PROBE_REQUESTS = 6
 MAX_HTTP_PROBES = 8
 SAMPLE_REQUESTS = 6
+MAX_QUEUE_SAMPLES = 200
 
 
 def _examples(rows: list[dict]) -> list[str]:
@@ -41,12 +42,16 @@ class FabricTools(NetworkTools):
             "show_interfaces",
             "queue_activity",
         ]
+        phases = list(PHASES)
+        if self.backend.edge is not None:
+            phases.insert(1, "earlier")
+            views.extend(("route_history", "queue_history"))
         specs = [
             ("network_inventory", "List devices, links, and services.", {}),
             (
                 "request_metrics",
                 "Compare HTTP latency, timeouts, and service requirements over measured windows.",
-                {"phase": {"enum": list(PHASES)}, "group_by": {"enum": ["all", *GROUPS]}},
+                {"phase": {"enum": phases}, "group_by": {"enum": ["all", *GROUPS]}},
             ),
             (
                 "trace_requests",
@@ -73,7 +78,7 @@ class FabricTools(NetworkTools):
             ),
             (
                 "device_observations",
-                "Inspect routes, BGP peers, or interface counters on a managed device.",
+                "Inspect routes, BGP peers, interface counters, or recorded device telemetry.",
                 {"node": node, "view": {"enum": views}},
             ),
         ]
@@ -105,7 +110,9 @@ class FabricTools(NetworkTools):
             }
         if name == "request_metrics" and set(arguments) == {"phase", "group_by"}:
             phase, group = arguments["phase"], arguments["group_by"]
-            if phase not in PHASES or group not in ("all", *GROUPS):
+            if (phase not in PHASES and not (phase == "earlier" and self.backend.edge)) or (
+                group not in ("all", *GROUPS)
+            ):
                 raise ValueError("unknown request phase or grouping")
             return self._metrics(phase, group)
         if name == "trace_requests" and set(arguments) == {"request_ids"}:
@@ -224,6 +231,34 @@ class FabricTools(NetworkTools):
                     }
                     for window in self.backend.evidence["phases"]["incident"]["windows"]
                 ],
+            }
+        elif view == "route_history" and self.backend.edge is not None:
+            if node not in self.policy.routers:
+                raise ValueError("route history requires a router")
+            return {
+                "node": node,
+                "phases": {
+                    phase: self.backend.evidence["phases"][phase]["selected_routes"][node]
+                    for phase in ("baseline", "earlier", "incident")
+                },
+            }
+        elif view == "queue_history" and self.backend.edge is not None:
+            return {
+                "node": node,
+                "phases": {
+                    phase: [
+                        {
+                            link: {
+                                "counters": window["queues"][link],
+                                "samples": samples[:MAX_QUEUE_SAMPLES],
+                            }
+                            for link, samples in window["queue_samples"].items()
+                            if link.startswith(f"{node}:")
+                        }
+                        for window in self.backend.evidence["phases"][phase]["windows"]
+                    ]
+                    for phase in ("baseline", "earlier", "incident")
+                },
             }
         else:
             raise ValueError("unknown device view")

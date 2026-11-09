@@ -1,0 +1,26 @@
+schema_version: 1
+id: edge-backup-congestion
+title: Backup path overload following a prefix withdrawal
+topology: ../../environments/fabric_edge/topology.clab.yml
+network: fabric_edge
+workload:
+  kind: http_fabric
+  client: client1
+  server: api1
+  server_ip: 10.70.3.2
+fault:
+  kind: backup_congestion
+ground_truth:
+  anomaly: true
+  component: spine1:eth1
+  mechanism: routing
+  diagnosis: >-
+    The traffic surge first filled the path from spine2 to leaf1. spine2 then withdrew the leaf1 prefix from leaf3 while their BGP session stayed up. Traffic from leaf3 shifted onto spine1, whose lower-capacity eth1 toward leaf1 became the new bottleneck. Both services toward leaf1 were affected.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.035
+  min_affected_fraction: 0.67

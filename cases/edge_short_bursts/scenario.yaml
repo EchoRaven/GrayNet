@@ -1,0 +1,26 @@
+schema_version: 1
+id: edge-short-bursts
+title: Short traffic bursts at a shared site queue
+topology: ../../environments/fabric_edge/topology.clab.yml
+network: fabric_edge
+workload:
+  kind: http_fabric
+  client: client1
+  server: api1
+  server_ip: 10.70.3.2
+fault:
+  kind: burst_congestion
+ground_truth:
+  anomaly: true
+  component: spine1:eth1
+  mechanism: congestion
+  diagnosis: >-
+    Recurring bursts from the leaf4 service rack filled the spine1:eth1 queue toward leaf1. Requests slowed when the queue grew or dropped packets. Average load was below link capacity and a smooth stream at the same mean rate stayed healthy. Routes and server processing remained stable.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.035
+  min_affected_fraction: 0.67

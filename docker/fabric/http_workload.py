@@ -54,7 +54,7 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def request(row, timeout):
+def request(row, timeout, release=None):
     """Make one measured request on a new, identifiable TCP connection."""
     connection = http.client.HTTPConnection(
         row["destination"],
@@ -62,6 +62,9 @@ def request(row, timeout):
         timeout=timeout,
         source_address=(row["source"], row["source_port"]),
     )
+    if release is not None:
+        time.sleep(max(0, release - time.monotonic()))
+        row = {**row, "started_at": round(time.time(), 4)}
     started = time.monotonic()
     received = 0
     status = "ok"
@@ -94,13 +97,25 @@ def main():
     batch = commands.add_parser("batch")
     batch.add_argument("requests")
     batch.add_argument("timeout", type=float)
+    batch.add_argument("--spacing", type=float)
     args = parser.parse_args()
     if args.command == "serve":
         with Server((args.address, args.port), Service) as server:
             server.serve_forever()
     else:
+        requests = json.loads(args.requests)
         with ThreadPoolExecutor(max_workers=8) as pool:
-            rows = list(pool.map(lambda row: request(row, args.timeout), json.loads(args.requests)))
+            started = time.monotonic()
+            pending = [
+                pool.submit(
+                    request,
+                    row,
+                    args.timeout,
+                    started + index * args.spacing if args.spacing is not None else None,
+                )
+                for index, row in enumerate(requests)
+            ]
+            rows = [future.result() for future in pending]
         print(json.dumps(rows))
 
 

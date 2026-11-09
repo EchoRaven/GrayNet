@@ -1,0 +1,26 @@
+schema_version: 1
+id: edge-route-leak
+title: Leaked route attracts bulk traffic onto a shared link
+topology: ../../environments/fabric_edge/topology.clab.yml
+network: fabric_edge
+workload:
+  kind: http_fabric
+  client: client1
+  server: api1
+  server_ip: 10.70.3.2
+fault:
+  kind: route_leak_congestion
+ground_truth:
+  anomaly: true
+  component: spine1:eth1
+  mechanism: routing
+  diagnosis: >-
+    spine1 exported the leaf1 prefix to spine2 over the transit peering link. spine2 preferred the imported route over the direct path without a change in origin or a session loss. Existing bulk traffic shifted through spine1 and filled spine1:eth1 toward leaf1 without a demand increase.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.035
+  min_affected_fraction: 0.67

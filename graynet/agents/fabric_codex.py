@@ -111,6 +111,16 @@ class FabricCodex:
         write_json(inputs / "context.json", public)
         schema = inputs / "diagnosis.schema.json"
         write_json(schema, fabric_answer_schema(self.max_calls))
+        time_context = ""
+        if any(
+            "route_history" in tool["inputSchema"]["properties"].get("view", {}).get("enum", [])
+            for tool in public["tools"]
+        ):
+            time_context = (
+                "\nCompare the earlier and current intervals as well as the healthy reference. "
+                "Scope can include client-rack:<router> and replica-rack:<router>. "
+                "Use the device histories when explaining what changed and when.\n"
+            )
         prompt = f"""{public["incident"].strip()}
 
 {public["environment"].strip()}
@@ -118,13 +128,13 @@ class FabricCodex:
 You are investigating a live lab using the network MCP tools. Compare baseline and incident request
 metrics. Inspect affected and healthy request traces and router state. Use at least one fresh
 http_probe to test your interpretation. Choose the client and replica based on the evidence.
-
+{time_context}
 Return a structured diagnosis. Set detected to whether the measured service requirement was
 violated. Express affected_traffic with one or more predicates that apply together. Use
 service:<name>, forward-via:<router>, replica:<host>, destination-prefix:<CIDR>, or
 return-via:<router>:<interface> as appropriate. Cite the route table for an exact prefix.
-Use a router, replica, or router:interface for component. Use packet_loss, delay, or congestion
-where supported. Use null for any conclusion that is uncertain or does not apply.
+Use a router, replica, or router:interface for component. Name the mechanism supported by the
+evidence. Use null for any conclusion that is uncertain or does not apply.
 
 Put your reasoning in explanation. The evidence array contains only distinct bare IDs
 such as ["obs-0002", "obs-0003"]. Cite successful observations that support your claims.
