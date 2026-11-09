@@ -841,7 +841,10 @@ def create_backend(case: CaseDefinition) -> ContainerlabBackend:
     """Select the workload implementation for the case's network profile."""
     if case.workload.get("kind") == "http_fabric":
         from graynet.environments.fabric import FabricBackend
+        from graynet.environments.fabric_pool import PoolFabricBackend, is_pool_case
 
+        if is_pool_case(case):
+            return PoolFabricBackend(case)
         return FabricBackend(case)
     if case.partial_path is not None:
         from graynet.environments.partial_path import PartialPathBackend
