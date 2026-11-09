@@ -1,0 +1,31 @@
+schema_version: 1
+id: dns-cache-cached
+title: Service discovery after a DNS update
+topology: ../../environments/multisite/topology.clab.yml
+network: multisite
+incident: ../../environments/multisite_dns_cache/incident.md
+environment: ../../environments/multisite_dns_cache/environment.md
+workload:
+  kind: dns_cache_fabric
+  client: iad-client1
+  server: iad-catalog
+  server_ip: 10.83.14.2
+  placement: 0
+  layout: shared
+fault:
+  kind: retained_negative_answer
+ground_truth:
+  anomaly: true
+  component: iad-catalog
+  component_aliases: []
+  mechanism: dns
+  diagnosis: >-
+    IAD's resolver received NXDOMAIN for catalog.svc.graynet.test. while the record was absent. Both authorities restored it. IAD's resolver still returned a cached negative reply and made no upstream query for that name. Other resolver and name pairs remained healthy.
+validation:
+  metric: request_miss_fraction
+  effect: degraded
+  direction: increase
+  threshold: 0.05
+  min_samples: 3
+  recovery_tolerance: 0.04
+  min_affected_fraction: 1.0

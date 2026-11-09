@@ -9,7 +9,7 @@ import yaml
 
 from graynet.paths import REPOSITORY_ROOT
 
-FABRIC_WORKLOADS = frozenset({"http_fabric", "dns_fabric", "replica_fabric"})
+FABRIC_WORKLOADS = frozenset({"http_fabric", "dns_fabric", "dns_cache_fabric", "replica_fabric"})
 
 
 class CaseFormatError(ValueError):
