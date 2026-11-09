@@ -18,6 +18,7 @@ FABRIC_WORKLOADS = frozenset(
         "replica_fabric",
         "tcp_close_fabric",
         "tcp_nat_fabric",
+        "http_body_fabric",
     }
 )
 
