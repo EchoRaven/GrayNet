@@ -146,7 +146,11 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
             "latency_ms": 10 if status == "ok" else 450,
             "status": status,
             "processing_ms": None,
-            "path_observations": [{"device": rack, "leg": "forward", "direction": "In"}],
+            "path_observations": [
+                {"device": "spine1", "leg": "forward", "direction": "In"},
+                {"device": "spine1", "leg": "forward", "direction": "Out"},
+                {"device": rack, "leg": "forward", "direction": "In"},
+            ],
         }
 
     baseline = _metrics("baseline", [0, 0, 0], "obs-0001")
@@ -159,9 +163,9 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
             "deadline_ms": 30,
             "requests": [
                 request("api1", "api", "leaf1", "10.70.3.2", "leaf3", "timeout"),
-                request("aux1", "catalog", "leaf2", "10.70.3.18", "leaf3", "timeout"),
+                request("aux1", "catalog", "leaf1", "10.70.3.18", "leaf3", "timeout"),
                 request("api2", "api", "leaf1", "10.70.4.2", "leaf4", "ok"),
-                request("aux2", "catalog", "leaf2", "10.70.4.18", "leaf4", "ok"),
+                request("aux2", "catalog", "leaf1", "10.70.4.18", "leaf4", "ok"),
             ],
         },
     }
@@ -169,7 +173,7 @@ def test_prefix_route_only_controls_credit_for_the_exact_scope(tool):
         "tool": "device_observations",
         "status": "completed",
         "observation_id": "obs-0004",
-        "arguments": {"node": "leaf1", "view": "show_routes"},
+        "arguments": {"node": "spine1", "view": "show_routes"},
         "result": {"exit_code": 0, "stdout": '{"10.70.3.0/24": [{}]}'},
     }
     trace = [baseline, incident, packets, routes]

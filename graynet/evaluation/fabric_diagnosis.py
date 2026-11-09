@@ -83,14 +83,14 @@ def egress_links(row: dict) -> set[str]:
 def _observed_prefix(trace: list[dict], failed: list[dict], healthy: list[dict]) -> str | None:
     destinations = {IPv4Address(row["destination"]) for row in failed}
     comparisons = {IPv4Address(row["destination"]) for row in healthy}
-    source_racks = {row["client_rack"] for row in failed}
+    observed_routers = set().union(*(observed_devices(row, "forward", "In") for row in failed))
     networks = {
         IPv4Network(prefix)
         for entry in trace
         if entry["tool"] == "device_observations"
         and entry["arguments"]["view"] == "show_routes"
         and entry["result"].get("exit_code") == 0
-        and entry["arguments"]["node"] in source_racks
+        and entry["arguments"]["node"] in observed_routers
         for prefix in json.loads(entry["result"]["stdout"])
     }
     candidates = [
@@ -114,25 +114,27 @@ def _forwarding_findings(
             terminal.setdefault(node, []).append(row)
     findings = []
     for node, rows in terminal.items():
-        if len({row["client_rack"] for row in rows}) < 2 or not any(
-            row["service"] in {item["service"] for item in rows} for row in healthy
-        ):
-            continue
+        client_racks = {row["client_rack"] for row in rows}
+        services = {row["service"] for row in rows}
         if {row["replica_rack"] for row in rows} == {node}:
-            if len({row["service"] for row in rows}) >= 2:
-                prefix = _observed_prefix(trace, rows, healthy)
+            comparisons = {
+                row["service"]
+                for row in healthy
+                if row["client_rack"] in client_racks and row["replica_rack"] != node
+            }
+            if len(rows) >= 2 and services & comparisons:
+                prefix = _observed_prefix(trace, rows, healthy) if len(services) >= 2 else None
                 destination = f"prefix {prefix}" if prefix else f"rack {node}"
                 findings.append(
                     FabricFinding(
                         (f"destination-prefix:{prefix}",) if prefix else None,
                         node,
                         "packet_loss",
-                        f"Requests to {destination} across both services reached {node}, "
+                        f"Repeated requests to {destination} reached {node}, "
                         "but their SYN packets were not observed leaving it.",
                     )
                 )
-        elif len({row["replica_rack"] for row in rows}) >= 2:
-            services = {row["service"] for row in rows}
+        elif len(client_racks) >= 2 and len({row["replica_rack"] for row in rows}) >= 2:
             if len(services) == 1 and any(
                 row["service"] in services and node not in observed_devices(row, "forward", "In")
                 for row in healthy

@@ -50,7 +50,7 @@ class FabricTools(NetworkTools):
             ),
             (
                 "trace_requests",
-                "Find observed TCP handshakes and service processing for selected request IDs.",
+                "Find observed TCP handshakes and processing for request IDs from incident metrics.",
                 {
                     "request_ids": {
                         "type": "array",
