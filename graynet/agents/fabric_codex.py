@@ -220,7 +220,7 @@ You have {self.timeout} seconds and {self.max_calls} network tool calls.
             ],
             "mcp_servers.network.required": True,
             "mcp_servers.network.tool_timeout_sec": 35,
-            "mcp_servers.network.default_tools_approval_mode": "auto",
+            "mcp_servers.network.default_tools_approval_mode": "approve",
             "mcp_servers.network.enabled_tools": [tool["name"] for tool in public["tools"]],
         }
         if self.effort is not None:

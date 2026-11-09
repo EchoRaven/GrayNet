@@ -81,6 +81,7 @@ class FabricTools(NetworkTools):
             {
                 "name": name,
                 "description": description,
+                "annotations": {"readOnlyHint": name != "http_probe"},
                 "inputSchema": {
                     "type": "object",
                     "properties": properties,
