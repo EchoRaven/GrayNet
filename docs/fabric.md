@@ -184,5 +184,10 @@ compare queue behavior with request times.
 The judge requires evidence that connects the initiating event to the
 congestion and service impact.
 
+An edge case needs at least 5% deadline misses in three of five incident
+windows. The earlier smooth interval and recovery must meet the median
+service requirement. The burst case also requires the queue to stop dropping
+packets when the sender switches back to smooth traffic.
+
 Use the live command above with an edge case directory. Rebuild the workload
 image on the VM first. The image includes the traffic sender.

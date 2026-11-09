@@ -513,7 +513,14 @@ class FabricBackend(ContainerlabBackend):
         if self.kind == "none":
             healthy_phases.append((phase, incident))
         for name, windows in healthy_phases:
-            if windows is not None and any(value > spec.recovery_tolerance for value in windows):
+            if windows is None:
+                continue
+            limit = (
+                statistics.median(windows)
+                if self.edge is not None and name == "recovery"
+                else max(windows)
+            )
+            if limit > spec.recovery_tolerance:
                 reasons.append(f"{name}:service_not_healthy")
         affected = [row for row in rows if self._affected(row)]
         unaffected = [row for row in rows if not self._affected(row)]

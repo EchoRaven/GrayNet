@@ -354,11 +354,14 @@ class FabricEdgeIncident:
                 < 2
             ):
                 reasons.append("incident:queue_did_not_fill_and_drain")
-        if self.kind != "backup_congestion" and any(
-            value > self.backend.case.validation.recovery_tolerance
-            for value in earlier["miss_fractions"]
+        if (
+            self.kind != "backup_congestion"
+            and statistics.median(earlier["miss_fractions"])
+            > self.backend.case.validation.recovery_tolerance
         ):
             reasons.append("earlier:comparison_workload_degraded")
+        if self.kind == "burst_congestion" and _drops_on(earlier, queue):
+            reasons.append("earlier:smooth_traffic_dropped_packets")
         first_link = "spine1:eth1" if self.kind == "burst_congestion" else "spine2:eth1"
         if not _bulk_used(earlier, first_link) or not _bulk_used(phase, queue):
             reasons.append("incident:bulk_traffic_not_observed_on_expected_path")
@@ -374,6 +377,8 @@ class FabricEdgeIncident:
                 or not _same_rate(earlier_rate, _bulk_rate(recovery))
             ):
                 reasons.append("recovery:comparison_bulk_traffic_not_restored")
+            if self.kind == "burst_congestion" and _drops_on(recovery, queue):
+                reasons.append("recovery:smooth_traffic_dropped_packets")
         return reasons
 
     @staticmethod
@@ -414,3 +419,7 @@ def _bulk_rate(phase: dict) -> float:
 
 def _same_rate(reference: float, measured: float) -> bool:
     return reference > 0 and abs(measured - reference) <= 0.20 * reference
+
+
+def _drops_on(phase: dict, link: str) -> int:
+    return sum(window["queues"][link]["drops"] for window in phase["windows"])
