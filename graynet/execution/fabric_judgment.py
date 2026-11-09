@@ -13,6 +13,8 @@ from graynet.artifacts.records import path_component, validate_result_record, wr
 from graynet.environments.fabric import expected_fabric_scope
 from graynet.environments.fabric_control import CONTROL_PROFILE
 from graynet.environments.fabric_dns import DNS_WORKLOAD, HIJACK, LEAK, OVERLAP
+from graynet.environments.fabric_dns_cache import FAULTS as DNS_CACHE_FAULTS
+from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
 from graynet.environments.fabric_edge import EDGE_KINDS
 from graynet.environments.fabric_multisite import (
     APPLICATION_FAULT,
@@ -51,6 +53,12 @@ def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
     if scenario["id"] != run["case_id"] or scenario["workload"]["kind"] not in FABRIC_WORKLOADS:
         raise ValueError("archived scenario does not match the fabric run")
     kind = scenario["fault"]["kind"]
+    if scenario["workload"]["kind"] == DNS_CACHE_WORKLOAD:
+        return {
+            **truth,
+            "service_violation": impact,
+            "dns_cache_faults": DNS_CACHE_FAULTS[kind],
+        }
     if scenario["workload"].get("profile") == PROGRAMMING_PROFILE:
         return {
             **truth,

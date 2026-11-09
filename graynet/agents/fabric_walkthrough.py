@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from graynet.agents.base import FabricDiagnosis
 from graynet.agents.control_walkthrough import diagnose_control
+from graynet.agents.dns_cache_walkthrough import diagnose_dns_cache
 from graynet.agents.dns_walkthrough import diagnose_dns
 from graynet.agents.multisite_walkthrough import diagnose_multisite
 from graynet.agents.programming_walkthrough import diagnose_programming
@@ -63,6 +64,8 @@ class FabricWalkthrough:
             return replace(diagnose_control(call, inventory), evidence=self._references())
         if "forwarding_history" in tools:
             return replace(diagnose_programming(call, inventory), evidence=self._references())
+        if "resolver_upstream" in tools:
+            return replace(diagnose_dns_cache(call, inventory), evidence=self._references())
         if "trace_dns" in tools:
             answer = diagnose_dns(call, inventory)
             return replace(answer, evidence=self._references())

@@ -7,11 +7,13 @@ from typing import Any
 from graynet.environments.fabric import FabricBackend, missed, percentile95
 from graynet.environments.fabric_control import ControlPlaneBackend
 from graynet.environments.fabric_dns import DnsFabricBackend
+from graynet.environments.fabric_dns_cache import DnsCacheBackend
 from graynet.environments.fabric_edge import EDGE_LINKS
 from graynet.environments.fabric_pool import PoolFabricBackend
 from graynet.environments.fabric_programming import ProgrammingBackend
 from graynet.environments.fabric_replication import ReplicaFabricBackend
 from graynet.tools.fabric_dns import DnsFabricTools
+from graynet.tools.fabric_dns_cache import DnsCacheTools
 from graynet.tools.fabric_pool import PoolFabricTools
 from graynet.tools.fabric_replication import ReplicaFabricTools
 from graynet.tools.network import NetworkTools
@@ -439,13 +441,19 @@ class FabricTools(NetworkTools):
 
 
 def create_fabric_tools(
-    backend: FabricBackend | PoolFabricBackend | DnsFabricBackend | ReplicaFabricBackend,
+    backend: FabricBackend
+    | PoolFabricBackend
+    | DnsFabricBackend
+    | DnsCacheBackend
+    | ReplicaFabricBackend,
 ) -> NetworkTools:
     """Select the public observation contract for the active fabric."""
     if isinstance(backend, PoolFabricBackend):
         return PoolFabricTools(backend)
     if isinstance(backend, DnsFabricBackend):
         return DnsFabricTools(backend)
+    if isinstance(backend, DnsCacheBackend):
+        return DnsCacheTools(backend)
     if isinstance(backend, ReplicaFabricBackend):
         return ReplicaFabricTools(backend)
     if isinstance(backend, ControlPlaneBackend):

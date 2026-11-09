@@ -380,3 +380,30 @@ The lab models how existing routes can remain usable while new
 forwarding updates fail. It uses FRR and Linux to model this behavior
 from the May 2024 Google Cloud networking incident.
 [Google Cloud incident report](https://status.cloud.google.com/incidents/xVSEV3kVaJBmS7SZbnre)
+
+## Negative DNS answers after an update
+
+The three sites run Unbound resolvers. Two authorities publish the same
+service names during baseline. Each resolver forwards queries for a
+zone to its configured authority. The evaluator compares client
+responses, direct authority responses, and packets between them.
+
+| Case directory | What the evaluator measures |
+| --- | --- |
+| `dns_cache_control` | All lookups succeed. |
+| `dns_cache_cached` | One resolver keeps answering NXDOMAIN for catalog after both authorities restore the record. |
+| `dns_cache_authority` | One authority still lacks inventory. Resolvers that query it receive fresh NXDOMAIN replies. |
+| `dns_cache_both` | Both effects occur. Restoring inventory leaves the cached catalog reply in place. |
+
+The lab uses a short lifetime for positive catalog records and a longer
+lifetime for negative catalog replies. The inventory zone uses a zero
+lifetime so the evaluator can observe fresh upstream queries. The case
+models the effects of incomplete DNS data and cached negative answers
+described in GitHub's July 2026 report.
+[GitHub incident report](https://github.blog/news-insights/company-news/github-availability-report-july-2026/)
+
+Build the resolver image on the lab VM after building the fabric image.
+
+```sh
+sudo docker build -t graynet-fabric-cache:0.1 docker/fabric-cache
+```

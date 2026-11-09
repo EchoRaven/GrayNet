@@ -113,14 +113,15 @@ remote-control:
             ],
         )
         deadline = time.monotonic() + 8
+        last_error = None
         while time.monotonic() < deadline:
             try:
                 if "is running" in self.control(node, "status"):
                     return
-            except CommandError:
-                # The control socket is not open until Unbound has started.
-                time.sleep(0.2)
-        raise CommandError(f"Unbound did not start on {node}")
+            except CommandError as exc:
+                last_error = exc
+            time.sleep(0.2)
+        raise CommandError(f"Unbound did not start on {node}") from last_error
 
     def control(self, node: str, *arguments: str) -> str:
         """Apply an evaluator-only operation to an owned Unbound process."""
