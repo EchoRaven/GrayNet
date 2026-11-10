@@ -157,3 +157,71 @@ def test_interrupted_validation_retains_partial_network_evidence(monkeypatch, tm
         "baseline"
     ] == [10]
     assert not (directory / "result.json").exists()
+
+
+@pytest.mark.parametrize("explicit_auth", [True, False])
+def test_fabric_cli_passes_portable_runtime_settings(monkeypatch, tmp_path, explicit_auth):
+    case = load_case(Path(__file__).resolve().parents[1] / "cases/fabric_control")
+    monkeypatch.setattr("graynet.cli.load_case", lambda path: case)
+    auth = tmp_path / "evaluation/auth.json"
+    monkeypatch.setenv(
+        "GRAYNET_AUTH_FILE", str(tmp_path / "other/auth.json" if explicit_auth else auth)
+    )
+    judges = []
+    runs = []
+
+    class Judge:
+        def __init__(self, **options):
+            judges.append(options)
+
+        def preflight(self):
+            pass
+
+    def execute(case, artifacts, **options):
+        runs.append(options)
+        result = {
+            "case_id": case.case_id,
+            "status": "valid",
+            "agent_status": "completed",
+            "error": None,
+            "agent_error": None,
+            "cleanup_errors": [],
+            "evaluation": {"status": "completed", "judgment": {"score": 100, "passed": True}},
+        }
+        artifacts.finish({"run": result, "agent": {}, "ground_truth": {}})
+        return result
+
+    monkeypatch.setattr("graynet.evaluation.codex_model.LocalCodexJudgmentModel", Judge)
+    monkeypatch.setattr("graynet.execution.fabric_ssh.run_live_fabric", execute)
+    output = tmp_path / "run"
+    arguments = [
+        "graynet",
+        "run-case",
+        "case",
+        "--output",
+        str(output),
+    ]
+    arguments.extend(
+        [
+            "--lab-ssh",
+            "research-lab",
+            "--lab-checkout",
+            "/srv/graynet",
+            "--lab-hostname",
+            "lab.example.org",
+            "--lab-python",
+            "/opt/runtime/bin/python",
+            "--lab-output-root",
+            "/srv/experiment-records",
+        ]
+    )
+    if explicit_auth:
+        arguments.extend(["--auth-file", str(auth)])
+    monkeypatch.setattr(sys, "argv", arguments)
+    assert main() == 0
+    assert judges[0]["auth_file"] == runs[0]["auth_file"] == auth
+    assert runs[0]["lab_python"] == "/opt/runtime/bin/python"
+    assert runs[0]["output_root"] == Path("/srv/experiment-records")
+    assert str(auth) not in "".join(
+        path.read_text() for path in output.rglob("*") if path.is_file()
+    )

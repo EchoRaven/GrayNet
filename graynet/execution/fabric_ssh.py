@@ -110,7 +110,7 @@ def send_frame(pipe: BinaryIO, value: dict) -> None:
 
 
 class SSHInvestigator:
-    """Give the controller public observations while the VM owns the case."""
+    """Give the controller public observations while the lab owns the case."""
 
     def __init__(self, tools: NetworkTools, timeout: int, max_calls: int) -> None:
         self.tools = tools
@@ -146,8 +146,15 @@ class SSHInvestigator:
             return parse_fabric_answer(request.get("answer"))
 
 
-def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls: int) -> None:
-    """Own deployment, admission, diagnosis scoring, and recovery on the VM."""
+def serve(
+    directory: Path,
+    revision: str,
+    hostname: str,
+    timeout: int,
+    max_calls: int,
+    output_root: Path | None = None,
+) -> None:
+    """Own deployment, admission, diagnosis scoring, and recovery on the lab."""
     actual = run_process(["hostname", "-f"], timeout=5).stdout.strip()
     head = run_process(["git", "rev-parse", "HEAD"], timeout=5).stdout.strip()
     dirty = run_process(["git", "status", "--porcelain"], timeout=5).stdout
@@ -159,7 +166,7 @@ def serve(directory: Path, revision: str, hostname: str, timeout: int, max_calls
     artifacts = RunArtifacts.create(
         case.case_id,
         "run-case",
-        root=REPOSITORY_ROOT.parent / "graynet-runs" / "live-fabric",
+        root=output_root or REPOSITORY_ROOT.parent / "graynet-runs" / "live-fabric",
         requested={"lab_hostname": actual, "lab_revision": head},
     )
     backend = create_backend(case)
@@ -220,12 +227,19 @@ def ssh_command(
     revision: str,
     timeout: int,
     max_calls: int,
+    *,
+    lab_python: str = ".venv/bin/python",
+    output_root: Path | None = None,
 ) -> list[str]:
     """Build a strict SSH command without agent forwarding or local auth state."""
     if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", host) is None:
         raise ValueError("--lab-ssh must be an SSH host name or alias")
     if not checkout.is_absolute():
         raise ValueError("--lab-checkout must be an absolute path")
+    if not lab_python.strip() or lab_python.startswith("-"):
+        raise ValueError("--lab-python must be an executable name or path")
+    if output_root is not None and not output_root.is_absolute():
+        raise ValueError("--lab-output-root must be an absolute path")
     worker = shlex.join(
         [
             "flock",
@@ -233,7 +247,8 @@ def ssh_command(
             "/tmp/graynet-fabric-live.lock",
             "sudo",
             "-n",
-            ".venv/bin/python",
+            "--",
+            lab_python,
             "-m",
             "graynet.execution.fabric_ssh",
             str(directory),
@@ -241,6 +256,7 @@ def ssh_command(
             hostname,
             str(timeout),
             str(max_calls),
+            *(["--output-root", str(output_root)] if output_root is not None else []),
         ]
     )
     return ["ssh", *SSH_OPTIONS, host, f"cd {shlex.quote(str(checkout))} && exec {worker}"]
@@ -258,8 +274,11 @@ def run_live_fabric(
     effort: str | None,
     timeout: int,
     max_calls: int,
+    auth_file: Path | None = None,
+    lab_python: str = ".venv/bin/python",
+    output_root: Path | None = None,
 ) -> dict:
-    """Run Codex locally with an MCP bridge to the live fabric on the VM."""
+    """Run Codex locally with an MCP bridge to the live fabric on the lab."""
     if not 1 <= timeout <= 600 or not 1 <= max_calls <= 128:
         raise ValueError("fabric runs allow 1 to 600 seconds and 1 to 128 tool calls")
     revision = run_process(["git", "-C", str(REPOSITORY_ROOT), "rev-parse", "HEAD"]).stdout.strip()
@@ -273,6 +292,8 @@ def run_live_fabric(
         revision,
         timeout,
         max_calls,
+        lab_python=lab_python,
+        output_root=output_root,
     )
     ssh_env = {
         key: os.environ[key]
@@ -288,6 +309,7 @@ def run_live_fabric(
             effort=effort,
             timeout=timeout,
             max_calls=max_calls,
+            auth_file=auth_file,
         )
         artifacts.stage("preflight")
         driver.preflight()
@@ -339,7 +361,7 @@ def run_live_fabric(
                     )
                     frame = reader.receive(CLEANUP_SECONDS, MAX_RESULT_FRAME)
                 if frame.get("type") != "result":
-                    raise ValueError("expected final evidence from the fabric VM")
+                    raise ValueError("expected final evidence from the fabric lab")
             finally:
                 process.stdin.close()
                 try:
@@ -416,5 +438,13 @@ if __name__ == "__main__":
     parser.add_argument("hostname")
     parser.add_argument("timeout", type=int)
     parser.add_argument("max_calls", type=int)
+    parser.add_argument("--output-root", type=Path)
     args = parser.parse_args()
-    serve(args.directory, args.revision, args.hostname, args.timeout, args.max_calls)
+    serve(
+        args.directory,
+        args.revision,
+        args.hostname,
+        args.timeout,
+        args.max_calls,
+        args.output_root,
+    )
