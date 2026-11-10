@@ -76,37 +76,78 @@ case uses the impact and evidence questions. To pass, the agent must show that
 service met the requirement and avoid claiming a fault without evidence.
 The scripted walkthrough uses the rule-based checks.
 
-## Run Codex against a live lab
+## Run a complete fabric evaluation
 
-Use the same clean source revision on the controller and the Linux lab.
-Build the workload image on the lab as described below. Codex runs on the
-controller with its evaluation login in `~/.codex-eval`. The lab handles
-deployment, tool calls, case validation, and cleanup. The MCP bridge sends
-tool requests over a strict SSH connection with forwarding disabled. After
-cleanup, the controller runs the checklist judge without tools. By default it
-uses `gpt-6-astra` with medium reasoning effort.
+Run GrayNet on a Linux host with Docker and Containerlab. The network, agent,
+tools, judge, and results all run on that host. The command is the same on a
+local machine and a VM. If you use a VM, connect to it and run the command
+there. GrayNet does not need SSH for this workflow.
+
+Install the Python dependencies with `uv sync --locked` and build the workload
+images described below. Install the current driver's CLI on the same host,
+where the user running GrayNet can find it on `PATH`. Supply the evaluation
+login's `auth.json` with `--auth-file`, or set `GRAYNET_AUTH_FILE`.
+Use an absolute path with `sudo`, which can remove environment variables.
+The fabric driver requires a ChatGPT OAuth login. It uses the directory
+containing that file as its account directory, with no default-account or
+API-key fallback.
+
+Run this command from the repository root on the Linux host:
+
+```sh
+sudo .venv/bin/python -m graynet run-case cases/fabric_prefix1 \
+  --auth-file /absolute/path/to/evaluation/auth.json \
+  --output ../graynet-runs/prefix-example
+```
+
+The runner checks authentication before deploying the network. It measures a
+healthy baseline, injects the fault, and checks the resulting service impact.
+The agent then queries bounded network tools through a local MCP socket.
+After recovery and cleanup, the judge scores the diagnosis without access to
+network tools. By default, the judge uses `gpt-6-astra` with medium reasoning
+effort. The output directory contains the run record, evidence, diagnosis,
+judge verdict, and ATIF trajectory. A host lock prevents simultaneous fabric
+deployments. Fresh probe results stay separate from case-admission measurements.
+
+### Optional remote execution
+
+Use the remote adapter only when you want to keep the agent and judge on a
+controller while running the network on a separate host. The native command
+above does not use this adapter. For the remote adapter, use the same clean
+source revision on both hosts and build the workload images on the lab host.
 
 ```sh
 .venv/bin/python -m graynet run-case cases/fabric_prefix1 \
-  --lab-ssh pial-graynet \
-  --lab-hostname ms0927.utah.cloudlab.us \
-  --lab-checkout /users/Pial/CS538/GrayNet \
-  --output /Users/pial/Projects/CS538/graynet-runs/live-prefix-example
+  --lab-ssh lab-host \
+  --lab-hostname lab.example.org \
+  --lab-checkout /srv/graynet \
+  --auth-file /absolute/path/to/evaluation/auth.json \
+  --output ../graynet-runs/live-prefix-example
 ```
 
-Run the command on the controller. The local output contains the score,
-observations, and ATIF trajectory. The lab also saves a run record under
-`graynet-runs/live-fabric` beside its checkout. Fresh probe results stay
-separate from the measurements used to admit a case.
+Replace the example SSH alias, verified hostname, checkout path, and login path
+with your own values. Run the command on the controller. The adapter sends MCP
+tool requests over SSH with forwarding disabled, while the lab handles network
+deployment, case validation, and cleanup.
+
+The remote Python defaults to `.venv/bin/python` relative to the checkout.
+Use `--lab-python` to select another executable, such as
+`/srv/graynet-env/bin/python`. Use `--lab-output-root /srv/graynet-results`
+to choose an absolute directory for remote run records.
+
+The controller output contains the score, observations, and ATIF trajectory.
+By default, the lab also saves a run record under `graynet-runs/live-fabric`
+beside its checkout.
 
 ## Grade saved runs
 
-Run `judge-fabric` on the controller with the same evaluation login. Pass the
+Run `judge-fabric` with the evaluation login. Pass the
 original run directories and a new output directory. The command uses saved
 diagnoses and observations, so it does not start a lab or rerun agents.
 
 ```sh
 .venv/bin/python -m graynet judge-fabric /path/to/run-one /path/to/run-two \
+  --auth-file /absolute/path/to/evaluation/auth.json \
   --output /path/to/grades
 ```
 
@@ -122,9 +163,9 @@ GrayNet checkout. Use a new output directory for every attempt.
 ```sh
 sudo docker build -t graynet-fabric-host:0.1 docker/fabric
 sudo .venv/bin/python -m graynet walk-fabric-case cases/fabric_spine1 \
-  --output /users/Pial/CS538/graynet-runs/fabric-spine1-example
+  --output ../graynet-runs/fabric-spine1-example
 .venv/bin/python -m graynet check-trajectory \
-  /users/Pial/CS538/graynet-runs/fabric-spine1-example/agent/trajectory.json
+  ../graynet-runs/fabric-spine1-example/agent/trajectory.json
 ```
 
 Use `validate-case` to run the validation phases on their own.
@@ -190,7 +231,7 @@ service requirement. The burst case also requires the queue to stop dropping
 packets when the sender switches back to smooth traffic.
 
 Use the live command above with an edge case directory. Rebuild the workload
-image on the VM first. The image includes the traffic sender.
+image on the Linux host first. The image includes the traffic sender.
 
 ## Three-site incidents
 
@@ -228,7 +269,7 @@ trace requests from both phases, inspect the selected routes and queues,
 and query application stage counters with `service_workers`. The
 checklist scores each cause separately and requires evidence for its
 location, mechanism, and scope. Use the same live run command with one of
-the case directories above. Rebuild the workload image on the VM first.
+the case directories above. Rebuild the workload image on the Linux host first.
 
 ## Connection pool incidents
 
@@ -258,7 +299,7 @@ and connection ports, and compare the routes and queues across intervals.
 The tools return observed paths and measurements. The rubric requires a
 diagnosis that explains which query group was affected, where responses
 concentrated, and why that load continued after capacity recovered.
-Rebuild the workload image on the VM before running these cases.
+Rebuild the workload image on the Linux host before running these cases.
 
 ## Anycast DNS route changes
 
@@ -348,7 +389,7 @@ to model how a network interruption can change database placement and
 leave copies with different write histories. GitHub used MySQL and
 Orchestrator during the 2018 incident. [GitHub incident report](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)
 
-On the VM, install the pinned PostgreSQL image.
+On the Linux host, install the pinned PostgreSQL image.
 
 ```sh
 sudo docker pull postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
@@ -402,7 +443,7 @@ models the effects of incomplete DNS data and cached negative answers
 described in GitHub's July 2026 report.
 [GitHub incident report](https://github.blog/news-insights/company-news/github-availability-report-july-2026/)
 
-Build the resolver image on the lab VM after building the fabric image.
+Build the resolver image on the Linux host after building the fabric image.
 
 ```sh
 sudo docker build -t graynet-fabric-cache:0.1 docker/fabric-cache
@@ -422,7 +463,7 @@ checks the signed proof and captures queries between the resolver and
 authority. In the combined case, clearing the reply for the exact name
 must leave the signed denial in place.
 
-Build the signed DNS image on the lab VM after building the resolver image.
+Build the signed DNS image on the Linux host after building the resolver image.
 
 ```sh
 sudo docker build -t graynet-fabric-dnssec:0.1 docker/fabric-dnssec
@@ -485,7 +526,7 @@ send buffer makes the flush condition reproducible in this lab.
 [Cloudflare investigation](https://blog.cloudflare.com/hyper-bug/),
 [upstream fix](https://github.com/hyperium/hyper/pull/4018)
 
-Build both images on the lab VM.
+Build both images on the Linux host.
 
 ```sh
 sudo docker build -t graynet-http-body:previous docker/http-body
@@ -523,7 +564,7 @@ a persistent checking-path gap and membership exclusion. It does not
 reproduce DNS failover, AWS fleet size, or overload of the health-check
 subsystem itself.
 
-Pull the pinned helper image on the lab VM before running these cases.
+Pull the pinned helper image on the Linux host before running these cases.
 
 ```sh
 sudo docker pull haproxy:3.0-alpine@sha256:1c15903c50d5510dcc01de755049e7015a6dd3f35bb2dc4582e888116cb71d8f

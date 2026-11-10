@@ -91,15 +91,27 @@ The host also needs Python 3.11 or later, PyYAML, and Pydantic v2.
 
 Run `uv sync --locked` on Linux to install the locked Python dependencies.
 Use the Linux environment's Python for the commands below.
-If Linux and macOS share the checkout, create a separate Linux environment.
-For example, use `UV_PROJECT_ENVIRONMENT=/opt/graynet-runtime/venv uv sync --locked`.
-Do not use a macOS virtual environment on Linux.
+Create the Python environment on the host where the commands will run.
+If you choose a different environment location, use its Python executable
+instead of `.venv/bin/python`.
 
 ### Current driver example
 
 The commands below use the currently implemented driver.
 Supply its CLI login credentials as an `auth.json` file.
 This driver supports subscription and API-key authentication.
+Select the file with `--auth-file` or `GRAYNET_AUTH_FILE`. Evaluation commands
+do not fall back to the default CLI account or an inherited `CODEX_HOME`.
+An explicit command-line path takes precedence over the environment variable.
+When using `sudo`, pass `--auth-file` explicitly because `sudo` can remove
+environment variables.
+
+Fabric evaluations run entirely on the current Linux host. The network,
+agent, tools, judge, and results stay on that host. A local machine and a VM
+use the same command. SSH is only needed if you choose the optional remote
+adapter. Fabric evaluations require a ChatGPT OAuth evaluation login and the
+driver CLI installed on the host. See the
+[fabric execution guide](docs/fabric.md#run-a-complete-fabric-evaluation).
 
 Run these commands from the repository root:
 
@@ -127,7 +139,7 @@ It does not establish that an explanation is correct.
 
 ## Agent access
 
-The current agent runtime uses a separate container with a non-root user and a read-only root filesystem.
+For the original cases, the agent runtime uses a separate container with a non-root user and a read-only root filesystem.
 It receives the incident report, operational context, and network tools.
 It cannot access the repository, answer key, evaluator, injector, Docker socket,
 or host session history.
@@ -244,7 +256,7 @@ Route and socket views exclude management traffic.
 Known private markers in returned observations invalidate an episode.
 This guard does not cover every possible shortcut.
 
-The controller collects CPU telemetry outside the affected container.
+The runner collects CPU telemetry outside the affected container.
 Thus, endpoint contention cannot starve the telemetry command.
 `healthy_reference` returns five measured healthy observations under the same workload.
 It reports loaded TCP RTT and idle ping RTT separately.

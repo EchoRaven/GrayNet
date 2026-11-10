@@ -21,8 +21,23 @@ The driver registry includes one built-in adapter.
 Additional packages can register a factory under the `graynet.drivers` entry-point group.
 A factory receives `DriverContext` and `DriverConfig` and returns a managed driver.
 The driver must implement `preflight()` and `diagnose()` and expose metadata and a trace.
-Execution code does not import a vendor-specific driver.
+Single-service runs select their adapter through this registry.
+Fabric runs currently use the built-in adapter directly.
 Every driver must satisfy the same submission and evidence-provenance checks.
+
+## Execution location
+
+GrayNet runs entirely on the Linux machine where the command starts.
+`execution/fabric.py` runs the fabric network, agent, tool broker, judge, and
+artifact storage on that machine. The agent calls the broker through a local
+Unix socket. The judge runs after network recovery and teardown.
+Neither the native runner nor the network backends need SSH or a VM.
+
+A VM uses the same setup and command as a physical Linux machine. You can use
+SSH to enter a VM and start GrayNet there, without using GrayNet's remote adapter.
+`execution/fabric_ssh.py` is an optional adapter for a separate controller and lab.
+The CLI selects it only when `--lab-ssh` is supplied. Both execution paths use
+the same result format and case-specific diagnosis rubric.
 
 ## Case files and public inputs
 
@@ -198,7 +213,8 @@ The evaluator stores its exact prompt, response schema, raw completion, usage, a
 Failed or malformed model responses are evaluator errors, not incorrect agent diagnoses.
 The evaluator never falls back to label agreement.
 
-`run-case` requires an explicit judge model unless classification-only mode is selected.
+Single-service `run-case` requires an explicit judge model unless classification-only mode is selected.
+Fabric runs use their documented default judge unless another model is supplied.
 Version 2 experiment plans freeze the evaluation settings across all agents.
 Old version 1 plans are classification-only; historical records are not rescored.
 Static case audits remain visibility and answer-contract checks, not semantic judges.
@@ -209,7 +225,7 @@ The [primary-path congestion case](../cases/primary_congestion/README.md) uses F
 It checks both BGP peers, preferred routes, ping reachability, cross-traffic delivery,
 throughput degradation, queue counters, and recovery.
 
-`run-case --agent codex` starts Codex CLI in a disposable container.
+For single-service cases, `run-case --agent codex` starts Codex CLI in a disposable container.
 The agent runs as a non-root user.
 The container has a read-only root filesystem and public mounts.
 It drops all capabilities and blocks privilege gain.
@@ -225,6 +241,15 @@ Its internal-only Docker network reaches model and authentication hosts through 
 It has no general internet route.
 The driver checks runtime container policy before it sends the prompt.
 `audit-agent-isolation` tests common shortcuts against the actual container and broker.
+
+Fabric runs use a local CLI process with a temporary workspace instead of the
+single-service agent container. The CLI uses a read-only sandbox with shell,
+web, and other general features disabled. The driver rejects command execution,
+file changes, and calls outside the configured network MCP tools.
+The driver and judge use an explicitly selected OAuth evaluation account.
+Their subprocess environments exclude inherited API keys and endpoint overrides.
+The judge has no MCP tools. The container isolation audit above applies to the
+single-service driver, not to the local fabric CLI process.
 
 ## Run records and trajectories
 
