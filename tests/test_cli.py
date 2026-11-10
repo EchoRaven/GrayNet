@@ -131,6 +131,7 @@ def test_cli_checks_valid_atif_and_rejects_the_previous_custom_schema(monkeypatc
 
 
 def test_semantic_evaluation_requires_an_explicit_judge_before_any_execution(monkeypatch):
+    monkeypatch.setattr("graynet.cli.load_case", lambda path: CASE)
     monkeypatch.setattr(sys, "argv", ["graynet", "run-case", "case"])
     with pytest.raises(SystemExit) as error:
         main()
@@ -160,7 +161,8 @@ def test_interrupted_validation_retains_partial_network_evidence(monkeypatch, tm
 
 
 @pytest.mark.parametrize("explicit_auth", [True, False])
-def test_fabric_cli_passes_portable_runtime_settings(monkeypatch, tmp_path, explicit_auth):
+@pytest.mark.parametrize("remote", [True, False])
+def test_fabric_cli_passes_portable_runtime_settings(monkeypatch, tmp_path, explicit_auth, remote):
     case = load_case(Path(__file__).resolve().parents[1] / "cases/fabric_control")
     monkeypatch.setattr("graynet.cli.load_case", lambda path: case)
     auth = tmp_path / "evaluation/auth.json"
@@ -191,8 +193,16 @@ def test_fabric_cli_passes_portable_runtime_settings(monkeypatch, tmp_path, expl
         artifacts.finish({"run": result, "agent": {}, "ground_truth": {}})
         return result
 
+    def unexpected_runner(*args, **kwargs):
+        pytest.fail("CLI selected the wrong execution location")
+
     monkeypatch.setattr("graynet.evaluation.codex_model.LocalCodexJudgmentModel", Judge)
-    monkeypatch.setattr("graynet.execution.fabric_ssh.run_live_fabric", execute)
+    monkeypatch.setattr(
+        "graynet.execution.fabric_ssh.run_live_fabric", execute if remote else unexpected_runner
+    )
+    monkeypatch.setattr(
+        "graynet.execution.fabric.run_local_fabric", unexpected_runner if remote else execute
+    )
     output = tmp_path / "run"
     arguments = [
         "graynet",
@@ -201,27 +211,51 @@ def test_fabric_cli_passes_portable_runtime_settings(monkeypatch, tmp_path, expl
         "--output",
         str(output),
     ]
-    arguments.extend(
-        [
-            "--lab-ssh",
-            "research-lab",
-            "--lab-checkout",
-            "/srv/graynet",
-            "--lab-hostname",
-            "lab.example.org",
-            "--lab-python",
-            "/opt/runtime/bin/python",
-            "--lab-output-root",
-            "/srv/experiment-records",
-        ]
-    )
+    if remote:
+        arguments.extend(
+            [
+                "--lab-ssh",
+                "research-lab",
+                "--lab-checkout",
+                "/srv/graynet",
+                "--lab-hostname",
+                "lab.example.org",
+                "--lab-python",
+                "/opt/runtime/bin/python",
+                "--lab-output-root",
+                "/srv/experiment-records",
+            ]
+        )
     if explicit_auth:
         arguments.extend(["--auth-file", str(auth)])
     monkeypatch.setattr(sys, "argv", arguments)
     assert main() == 0
     assert judges[0]["auth_file"] == runs[0]["auth_file"] == auth
-    assert runs[0]["lab_python"] == "/opt/runtime/bin/python"
-    assert runs[0]["output_root"] == Path("/srv/experiment-records")
+    if remote:
+        assert runs[0]["lab_python"] == "/opt/runtime/bin/python"
+        assert runs[0]["output_root"] == Path("/srv/experiment-records")
+    else:
+        assert "host" not in runs[0] and "lab_python" not in runs[0]
     assert str(auth) not in "".join(
         path.read_text() for path in output.rglob("*") if path.is_file()
     )
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--lab-ssh", "lab-host"],
+        ["--lab-checkout", "/srv/graynet"],
+        ["--lab-hostname", "lab.example.org"],
+        ["--lab-python", "/opt/runtime/bin/python"],
+        ["--lab-output-root", "/srv/results"],
+    ],
+)
+def test_fabric_cli_rejects_incomplete_remote_settings(monkeypatch, capsys, options):
+    case = load_case(Path(__file__).resolve().parents[1] / "cases/fabric_control")
+    monkeypatch.setattr("graynet.cli.load_case", lambda path: case)
+    monkeypatch.setattr(sys, "argv", ["graynet", "run-case", "case", *options])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "remote" in capsys.readouterr().err

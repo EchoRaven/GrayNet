@@ -1,4 +1,4 @@
-"""Run the fabric on a Linux SSH host and keep Codex authentication local."""
+"""Optional remote fabric adapter that keeps agent authentication on the controller."""
 
 import argparse
 import json
@@ -18,32 +18,13 @@ from typing import BinaryIO
 from graynet.agents.base import FabricDiagnosis
 from graynet.agents.fabric_codex import FabricCodex, parse_fabric_answer
 from graynet.artifacts.records import RunArtifacts, write_json
-from graynet.artifacts.trajectory import save_trajectory
 from graynet.environments.containerlab import create_backend
-from graynet.environments.fabric_control import is_control_case
-from graynet.environments.fabric_dns import DNS_WORKLOAD
-from graynet.environments.fabric_dns_cache import WORKLOAD as DNS_CACHE_WORKLOAD
-from graynet.environments.fabric_dnssec_cache import WORKLOAD as DNSSEC_CACHE_WORKLOAD
-from graynet.environments.fabric_edge import EDGE_KINDS
-from graynet.environments.fabric_health import is_health_case
-from graynet.environments.fabric_health_queue import is_health_queue_case
-from graynet.environments.fabric_http_body import WORKLOAD as HTTP_BODY_WORKLOAD
-from graynet.environments.fabric_multisite import NETWORK as MULTISITE_NETWORK
-from graynet.environments.fabric_pool import is_pool_case
-from graynet.environments.fabric_programming import is_programming_case
-from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
-from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
-from graynet.environments.fabric_tcp_nat import WORKLOAD as TCP_NAT_WORKLOAD
-from graynet.evaluation.fabric_judge import fabric_judge_identity
-from graynet.evaluation.integrity import audit_observations
-from graynet.evaluation.judge import EvaluationResult, identity_digest
 from graynet.evaluation.models import JudgmentModel
-from graynet.execution.fabric_judgment import judge_fabric_record
-from graynet.execution.fabric_walkthrough import fabric_score
+from graynet.execution.fabric import FABRIC_LOCK, fabric_record, finish_fabric_run
 from graynet.execution.runner import run_case
 from graynet.paths import REPOSITORY_ROOT
 from graynet.runtime.commands import run_process
-from graynet.scenarios.definitions import OPERATIONS_WORKLOAD, CaseDefinition, load_case
+from graynet.scenarios.definitions import CaseDefinition, load_case
 from graynet.tools.broker import ToolBroker, start_mcp_socket
 from graynet.tools.fabric import create_fabric_tools
 from graynet.tools.network import NetworkTools
@@ -175,27 +156,22 @@ def serve(
     try:
         artifacts.stage("evaluation")
         result = run_case(case, backend, investigator)
-        score = fabric_score(case, backend, result, investigator.trace)
-        record = {
-            "run": {
-                **asdict(result),
-                "evaluation": {
-                    "mode": "fabric_diagnosis",
-                    "status": "completed" if score is not None else "not_run",
-                },
-                "fabric_evaluation": score,
-            },
-            "ground_truth": asdict(case.ground_truth),
-            "agent": {
-                "driver": "codex",
-                "uses_model": True,
+        record = fabric_record(
+            case,
+            backend,
+            result,
+            investigator.trace,
+            {
                 **investigator.metadata,
-                "status": result.agent_status,
+                "execution": "ssh",
                 "lab_hostname": actual,
                 "lab_revision": head,
-                "visibility_audit": audit_observations(investigator.trace),
             },
-            "evidence": backend.evidence,
+        )
+        score = record["run"]["fabric_evaluation"]
+        record["run"]["evaluation"] = {
+            "mode": "fabric_diagnosis",
+            "status": "completed" if score is not None else "not_run",
         }
         if score is not None:
             write_json(artifacts.evaluator / "fabric-score.json", score)
@@ -244,7 +220,7 @@ def ssh_command(
         [
             "flock",
             "-n",
-            "/tmp/graynet-fabric-live.lock",
+            str(FABRIC_LOCK),
             "sudo",
             "-n",
             "--",
@@ -374,61 +350,9 @@ def run_live_fabric(
 
     record, trace = frame["record"], frame["trace"]
     record["agent"]["remote_artifacts"] = frame["remote_artifacts"]
-    score = record["run"]["fabric_evaluation"]
-    if score is not None:
-        write_json(artifacts.evaluator / "fabric-score.json", score)
-        context = json.loads(
-            (artifacts.agent / "input" / "context.json").read_text(encoding="utf-8")
-        )
-        write_json(
-            artifacts.directory / "review" / "packet.json", {**context, "observations": trace}
-        )
-    if (artifacts.agent / "logs" / "events.jsonl").is_file():
-        save_trajectory(artifacts.agent, trace=trace, metadata=record["agent"])
-    if score is None:
-        identity = fabric_judge_identity(
-            judge,
-            causal=case.fault["kind"] in EDGE_KINDS,
-            multisite=case.network == MULTISITE_NETWORK
-            and not is_pool_case(case)
-            and not is_control_case(case)
-            and not is_programming_case(case)
-            and not is_health_case(case)
-            and not is_health_queue_case(case)
-            and case.workload.get("kind")
-            not in (
-                DNS_WORKLOAD,
-                DNS_CACHE_WORKLOAD,
-                DNSSEC_CACHE_WORKLOAD,
-                REPLICA_WORKLOAD,
-                TCP_CLOSE_WORKLOAD,
-                TCP_NAT_WORKLOAD,
-                HTTP_BODY_WORKLOAD,
-                OPERATIONS_WORKLOAD,
-            ),
-            pool=is_pool_case(case),
-            dns=case.workload.get("kind") == DNS_WORKLOAD,
-            control=is_control_case(case),
-            replication=case.workload.get("kind") == REPLICA_WORKLOAD,
-            programming=is_programming_case(case),
-            dns_cache=case.workload.get("kind") == DNS_CACHE_WORKLOAD,
-            dnssec_cache=case.workload.get("kind") == DNSSEC_CACHE_WORKLOAD,
-            tcp_close=case.workload.get("kind") == TCP_CLOSE_WORKLOAD,
-            tcp_nat=case.workload.get("kind") == TCP_NAT_WORKLOAD,
-            http_body=case.workload.get("kind") == HTTP_BODY_WORKLOAD,
-            health=is_health_case(case),
-            health_queue=is_health_queue_case(case),
-            operations=case.workload.get("kind") == OPERATIONS_WORKLOAD,
-        )
-        evaluation = EvaluationResult("semantic", "not_run", identity, identity_digest(identity))
-    else:
-        artifacts.stage("judgment")
-        evaluation = judge_fabric_record(
-            judge, artifacts.evaluator / "judge", record, context, trace
-        )
-    record["run"]["evaluation"] = asdict(evaluation)
-    artifacts.finish(record, trace=trace)
-    return record["run"]
+    context_file = artifacts.agent / "input" / "context.json"
+    context = json.loads(context_file.read_text(encoding="utf-8")) if context_file.exists() else {}
+    return finish_fabric_run(case, artifacts, record, trace, judge, context)
 
 
 if __name__ == "__main__":

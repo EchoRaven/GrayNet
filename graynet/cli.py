@@ -157,7 +157,9 @@ def main() -> int:
             )
             live.add_argument("--timeout", type=int, default=300, help="agent deadline in seconds")
             live.add_argument("--max-tool-calls", type=int, default=64)
-            live.add_argument("--lab-ssh", help="SSH host or alias for a live fabric run")
+            live.add_argument(
+                "--lab-ssh", help="optional remote fabric host; omitted runs everything here"
+            )
             live.add_argument("--lab-checkout", type=Path, help="absolute checkout path on the lab")
             live.add_argument("--lab-hostname", help="expected hostname reported by the lab")
             live.add_argument(
@@ -183,16 +185,6 @@ def main() -> int:
             live.add_argument("--judge-timeout", type=int, default=120)
             _add_auth_argument(live)
     args = parser.parse_args()
-    if (
-        args.command == "run-case"
-        and not any((args.lab_ssh, args.lab_checkout, args.lab_hostname))
-        and args.evaluation != "classification"
-        and not args.judge_model
-    ):
-        parser.error(
-            "semantic evaluation needs --judge-model; use --evaluation classification for label "
-            "metrics, or supply the SSH lab options for a fabric run"
-        )
     if args.command in ("plan-probe-experiment", "run-probe-experiment"):
         from graynet.execution.probe_experiment import plan_probe_experiment, run_probe_experiment
 
@@ -337,14 +329,22 @@ def main() -> int:
     if args.command == "run-case":
         lab = (args.lab_ssh, args.lab_checkout, args.lab_hostname)
         if fabric:
-            if not all(lab):
-                parser.error("fabric runs require --lab-ssh, --lab-checkout, and --lab-hostname")
+            if any(lab) and not all(lab):
+                parser.error(
+                    "remote fabric runs need --lab-ssh, --lab-checkout, and --lab-hostname"
+                )
+            if not args.lab_ssh and (
+                args.lab_python != ".venv/bin/python" or args.lab_output_root is not None
+            ):
+                parser.error("remote Python and output options require --lab-ssh")
             if args.evaluation == "classification":
                 parser.error("fabric runs use the semantic rubric and local Codex evaluation login")
         else:
             if any(lab):
                 parser.error("SSH lab options apply only to fabric cases")
             args.evaluation = args.evaluation or "semantic"
+            if args.evaluation == "semantic" and not args.judge_model:
+                parser.error("semantic evaluation needs --judge-model")
             args.judge_reasoning_effort = args.judge_reasoning_effort or "low"
         try:
             args.auth_file = resolve_auth_file(args.auth_file)
@@ -405,26 +405,34 @@ def main() -> int:
         parser.exit(1, f"cannot create run directory: {exc}\n")
     print(f"run directory: {artifacts.directory}", flush=True)
     if fabric and args.command == "run-case":
-        from graynet.execution.fabric_ssh import run_live_fabric
+        from graynet.execution.fabric import run_local_fabric
 
         try:
             artifacts.stage("preflight")
             judge = _local_fabric_judge(args)
-            live_result = run_live_fabric(
-                case,
-                artifacts,
-                judge=judge,
-                host=args.lab_ssh,
-                checkout=args.lab_checkout,
-                hostname=args.lab_hostname,
-                model=args.model,
-                effort=args.reasoning_effort,
-                timeout=args.timeout,
-                max_calls=args.max_tool_calls,
-                auth_file=args.auth_file,
-                lab_python=args.lab_python,
-                output_root=args.lab_output_root,
-            )
+            options = {
+                "judge": judge,
+                "model": args.model,
+                "effort": args.reasoning_effort,
+                "timeout": args.timeout,
+                "max_calls": args.max_tool_calls,
+                "auth_file": args.auth_file,
+            }
+            if args.lab_ssh:
+                from graynet.execution.fabric_ssh import run_live_fabric
+
+                live_result = run_live_fabric(
+                    case,
+                    artifacts,
+                    **options,
+                    host=args.lab_ssh,
+                    checkout=args.lab_checkout,
+                    hostname=args.lab_hostname,
+                    lab_python=args.lab_python,
+                    output_root=args.lab_output_root,
+                )
+            else:
+                live_result = run_local_fabric(case, artifacts, **options)
         except (Exception, KeyboardInterrupt) as exc:
             artifacts.fail(exc)
             parser.exit(

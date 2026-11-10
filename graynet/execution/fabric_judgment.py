@@ -36,10 +36,41 @@ from graynet.environments.fabric_replication import STALE_READ_CASES
 from graynet.environments.fabric_replication import WORKLOAD as REPLICA_WORKLOAD
 from graynet.environments.fabric_tcp_close import WORKLOAD as TCP_CLOSE_WORKLOAD
 from graynet.environments.fabric_tcp_nat import WORKLOAD as TCP_NAT_WORKLOAD
-from graynet.evaluation.fabric_judge import FabricJudgment, judge_fabric
+from graynet.evaluation.fabric_judge import FabricJudgment, fabric_judge_identity, judge_fabric
 from graynet.evaluation.judge import EvaluationResult
 from graynet.evaluation.models import JudgmentModel
-from graynet.scenarios.definitions import FABRIC_WORKLOADS, OPERATIONS_WORKLOAD
+from graynet.scenarios.definitions import FABRIC_WORKLOADS, OPERATIONS_WORKLOAD, CaseDefinition
+
+
+def fabric_evaluation_identity(model: JudgmentModel, case: CaseDefinition) -> dict:
+    """Select the same case rubric for local and remote execution."""
+    profile = case.workload.get("profile")
+    kind = case.workload["kind"]
+    profiles = {
+        POOL_PROFILE: "pool",
+        CONTROL_PROFILE: "control",
+        PROGRAMMING_PROFILE: "programming",
+        HEALTH_PROFILE: "health",
+        HEALTH_QUEUE_PROFILE: "health_queue",
+    }
+    workloads = {
+        DNS_WORKLOAD: "dns",
+        DNS_CACHE_WORKLOAD: "dns_cache",
+        DNSSEC_CACHE_WORKLOAD: "dnssec_cache",
+        REPLICA_WORKLOAD: "replication",
+        TCP_CLOSE_WORKLOAD: "tcp_close",
+        TCP_NAT_WORKLOAD: "tcp_nat",
+        HTTP_BODY_WORKLOAD: "http_body",
+        OPERATIONS_WORKLOAD: "operations",
+    }
+    options = {name: profile == value for value, name in profiles.items()}
+    options.update({name: kind == value for value, name in workloads.items()})
+    return fabric_judge_identity(
+        model,
+        causal=case.fault["kind"] in EDGE_KINDS,
+        multisite=case.network == MULTISITE_NETWORK and not any(options.values()),
+        **options,
+    )
 
 
 def recorded_reference(run: dict, truth: dict, evidence: dict) -> dict:
