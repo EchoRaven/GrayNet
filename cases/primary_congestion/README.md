@@ -22,8 +22,7 @@ Deployment files and injector controls remain on the host.
 ## Run on Linux
 
 Install the Linux dependencies and locked Python environment described in the repository README.
-The test host used an arm64 Ubuntu 24.04 OrbStack VM.
-It ran Containerlab 0.79.0, Docker 29.1.3, and FRR 10.4.1.
+Each run records its host software versions and container image identities.
 The shared topology and FRR configurations are in `environments/two_path/`.
 
 Run these commands from the repository root:

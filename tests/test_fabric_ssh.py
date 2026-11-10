@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,7 @@ def test_fabric_answer_accepts_empty_scope_as_unspecified():
 def test_ssh_command_checks_host_and_keeps_credentials_local():
     command = ssh_command(
         "lab",
-        Path("/users/local/test checkout"),
+        Path("/srv/test checkout"),
         "host.example",
         Path("cases/fabric_control"),
         "abc123",
@@ -69,7 +70,7 @@ def test_ssh_command_checks_host_and_keeps_credentials_local():
     assert "StrictHostKeyChecking=yes" in command
     assert "ForwardAgent=no" in command
     assert "ClearAllForwardings=yes" in command
-    assert "cd '/users/local/test checkout'" in command[-1]
+    assert "cd '/srv/test checkout'" in command[-1]
     assert "CODEX_HOME" not in command[-1]
     with pytest.raises(ValueError, match="host name or alias"):
         ssh_command("-F", Path("/root/graynet"), "host", Path("cases/control"), "abc123", 120, 32)
@@ -79,12 +80,13 @@ def test_local_fabric_preflight_accepts_only_evaluation_oauth_and_scrubs_environ
     tmp_path, monkeypatch
 ):
     home = tmp_path / "home"
-    account = home / ".codex-eval"
+    account = tmp_path / "accounts" / "evaluation"
     account.mkdir(parents=True)
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
+    monkeypatch.setenv("GRAYNET_AUTH_FILE", str(account / "auth.json"))
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     monkeypatch.setenv("OPENAI_DECISIONS_API_KEY", "test")
     monkeypatch.setenv("OPENAI_BASE_URL", "test")
@@ -113,3 +115,46 @@ def test_local_fabric_preflight_accepts_only_evaluation_oauth_and_scrubs_environ
     assert len(calls) == 2
     assert calls[0]["CODEX_HOME"] == str(account)
     assert set(calls[0]) == {"HOME", "CODEX_HOME", "PATH", "LANG", "TMPDIR"}
+
+
+def test_ssh_command_accepts_custom_python_and_output_locations():
+    command = ssh_command(
+        "research-lab",
+        Path("/srv/checkout with spaces"),
+        "lab.example.org",
+        Path("cases/fabric_control"),
+        "abc123",
+        120,
+        32,
+        lab_python="/opt/evaluation runtime/bin/python",
+        output_root=Path("/srv/experiment records"),
+    )
+    worker = shlex.split(command[-1].split(" && exec ", 1)[1])
+    assert worker[worker.index("sudo") + 1 : worker.index("-m")] == [
+        "-n",
+        "--",
+        "/opt/evaluation runtime/bin/python",
+    ]
+    assert worker[-2:] == ["--output-root", "/srv/experiment records"]
+
+
+@pytest.mark.parametrize(
+    "options, message",
+    [
+        ({"lab_python": ""}, "lab-python"),
+        ({"lab_python": "-c"}, "lab-python"),
+        ({"output_root": Path("relative/results")}, "lab-output-root"),
+    ],
+)
+def test_ssh_command_rejects_invalid_runtime_locations(options, message):
+    with pytest.raises(ValueError, match=message):
+        ssh_command(
+            "lab",
+            Path("/srv/graynet"),
+            "host",
+            Path("cases/control"),
+            "abc123",
+            120,
+            32,
+            **options,
+        )

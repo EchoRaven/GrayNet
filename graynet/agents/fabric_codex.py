@@ -47,7 +47,7 @@ def fabric_answer_schema(max_calls: int) -> dict:
 
 
 def parse_fabric_answer(value: object) -> FabricDiagnosis:
-    """Validate the same answer contract on both sides of the SSH connection."""
+    """Validate the structured answer contract for every execution location."""
     if not isinstance(value, dict) or set(value) != set(ANSWER_FIELDS):
         raise ValueError("expected a structured fabric diagnosis")
     scope, citations = value["affected_traffic"], value["evidence"]
@@ -68,7 +68,7 @@ def parse_fabric_answer(value: object) -> FabricDiagnosis:
 
 
 class FabricCodex:
-    """Use the evaluation account locally and send only MCP calls to the lab."""
+    """Run the evaluation account with access only to the bounded network tools."""
 
     def __init__(
         self,
@@ -79,6 +79,7 @@ class FabricCodex:
         effort: str | None,
         timeout: int,
         max_calls: int,
+        auth_file: Path | None = None,
     ) -> None:
         self.work = work
         self.artifacts = artifacts
@@ -86,6 +87,7 @@ class FabricCodex:
         self.max_calls = max_calls
         self.model = model
         self.effort = effort
+        self.auth_file = auth_file
         self.metadata = {
             "driver": "codex",
             "uses_model": True,
@@ -99,7 +101,7 @@ class FabricCodex:
 
     def preflight(self) -> None:
         """Check the local evaluation login before the lab deploys."""
-        self.runtime = prepare_local_codex(self.work)
+        self.runtime = prepare_local_codex(self.work, self.auth_file)
         self.metadata["codex_version"] = self.runtime.cli_version
 
     def diagnose(self, public: dict, endpoint: Path) -> FabricDiagnosis:

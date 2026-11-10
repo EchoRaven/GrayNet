@@ -6,6 +6,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from graynet.runtime.auth import resolve_auth_file
 from graynet.runtime.codex import CodexRuntimeError
 
 DISABLED_FEATURES = (
@@ -82,16 +83,16 @@ class LocalCodexRuntime:
         return [*command, "-"]
 
 
-def prepare_local_codex(work: Path) -> LocalCodexRuntime:
+def prepare_local_codex(work: Path, auth_file: Path | None = None) -> LocalCodexRuntime:
     """Check evaluation OAuth and whitelist the subprocess environment."""
     executable = shutil.which("codex")
     if executable is None:
         raise CodexRuntimeError("the local Codex CLI is unavailable")
-    account = Path.home() / ".codex-eval"
-    auth = account / "auth.json"
     try:
-        if account.is_symlink() or auth.is_symlink():
-            raise ValueError("the authentication file is a symlink")
+        auth = resolve_auth_file(auth_file)
+        account = auth.parent
+        if auth.name != "auth.json" or account.is_symlink() or auth.is_symlink():
+            raise ValueError("expected an auth.json file in a real account directory")
         record = json.loads(auth.read_text(encoding="utf-8"))
         if (
             not isinstance(record, dict)
@@ -102,7 +103,10 @@ def prepare_local_codex(work: Path) -> LocalCodexRuntime:
         ):
             raise ValueError("expected an OAuth login")
     except (OSError, ValueError) as exc:
-        raise CodexRuntimeError("the local Codex evaluation login is unavailable") from exc
+        raise CodexRuntimeError(
+            "the local Codex evaluation login is unavailable; set --auth-file or "
+            "GRAYNET_AUTH_FILE to a ChatGPT OAuth auth.json file"
+        ) from exc
 
     binary_dir = work / "bin"
     binary_dir.mkdir()

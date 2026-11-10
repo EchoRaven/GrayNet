@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from graynet.evaluation.models import Completion, CompletionError, CompletionInterrupted
+from graynet.runtime.auth import resolve_auth_file
 from graynet.runtime.catalog import preflight_model
 from graynet.runtime.codex import (
     IsolatedCodexSession,
@@ -107,16 +108,25 @@ class CodexJudgmentModel:
 class LocalCodexJudgmentModel:
     """Judge fabric evidence locally through the same evaluation OAuth boundary."""
 
-    def __init__(self, *, model: str, effort: str, timeout_seconds: int = 120) -> None:
+    def __init__(
+        self,
+        *,
+        model: str,
+        effort: str,
+        timeout_seconds: int = 120,
+        auth_file: Path | None = None,
+    ) -> None:
         if not model or not effort or not 1 <= timeout_seconds <= 600:
             raise ValueError("the judge requires a model, reasoning effort, and 1 to 600 seconds")
         self.model, self.effort, self.timeout_seconds = model, effort, timeout_seconds
+        self.auth_file = auth_file
         self._identity: dict[str, Any] | None = None
 
     def preflight(self) -> None:
         """Check the evaluation login before a live or saved-case evaluation."""
+        self.auth_file = resolve_auth_file(self.auth_file)
         with tempfile.TemporaryDirectory(prefix="gn-judge-", dir="/tmp") as temp:
-            runtime = prepare_local_codex(Path(temp))
+            runtime = prepare_local_codex(Path(temp), self.auth_file)
         self._identity = {
             "driver": "codex",
             "transport": "local-evaluation-oauth",
@@ -137,7 +147,7 @@ class LocalCodexJudgmentModel:
         identity = self.identity
         with tempfile.TemporaryDirectory(prefix="gn-judge-", dir="/tmp") as temp:
             work = Path(temp)
-            runtime = prepare_local_codex(work)
+            runtime = prepare_local_codex(work, self.auth_file)
             if runtime.cli_version != identity["cli_version"]:
                 raise ValueError("Codex CLI version changed after judge preflight")
             schema_path = work / "schema.json"
