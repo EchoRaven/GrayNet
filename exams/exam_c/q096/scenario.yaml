@@ -1,0 +1,75 @@
+schema_version: 1
+id: exam-c-q096
+title: Exam C question 96
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r10
+    interface: eth2
+    seed: 4408
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 30
+  - node: r05
+    interface: eth2
+    seed: 8390
+    kind: link_corrupt
+    corrupt_percent: 1
+  - node: r34
+    interface: eth1
+    seed: 5805
+    kind: link_corrupt
+    corrupt_percent: 2
+  - node: r20
+    interface: eth3
+    seed: 9487
+    kind: link_loss
+    loss_percent: 2
+  - node: r33
+    interface: eth1
+    seed: 4578
+    kind: link_loss
+    loss_percent: 1.5
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Packet reordering on r10:eth2
+    toward r16; out-of-order delivery triggers spurious retransmissions. (2) Bit corruption on r05:eth2
+    toward r20 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (3) Bit corruption on r34:eth1 toward r05 on the return
+    path, so it affects ACKs rather than data; damaged packets are discarded downstream without counting
+    as queue drops. (4) Packet loss on r20:eth3 toward r26 on the return path, so it affects ACKs rather
+    than data; drops rise without a queue backlog. (5) Packet loss on r33:eth1 toward r35 on the return
+    path, so it affects ACKs rather than data; drops rise without a queue backlog. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: r10:eth2
+  component_aliases:
+  - r16:eth1
+  - r05:eth2
+  - r20:eth1
+  - r34:eth1
+  - r05:eth4
+  - r20:eth3
+  - r26:eth1
+  - r33:eth1
+  - r35:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

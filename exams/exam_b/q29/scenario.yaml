@@ -1,0 +1,43 @@
+schema_version: 1
+id: exam-b-q29
+title: Exam B question 29
+topology: ../../../environments/mesh_n20/topology.clab.yml
+network: mesh_n20
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r04
+    interface: eth1
+    seed: 5827
+    kind: link_reorder
+    delay_ms: 30
+    reorder_percent: 50
+ground_truth:
+  diagnosis: One problem degrades the service. (1) Packet reordering on r04:eth1 toward r05; out-of-order
+    delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r04:eth1
+  component_aliases:
+  - r05:eth1
+  mechanism: delay
+  mechanism_aliases:
+  - packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

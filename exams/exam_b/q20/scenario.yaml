@@ -1,0 +1,64 @@
+schema_version: 1
+id: exam-b-q20
+title: Exam B question 20
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r05
+    interface: eth1
+    seed: 7702
+    kind: link_corrupt
+    corrupt_percent: 1
+  - node: user-client
+    interface: eth1
+    seed: 6551
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r03
+    interface: eth2
+    seed: 3644
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r04
+    interface: eth4
+    seed: 8320
+    kind: link_jitter
+    delay_ms: 10
+    jitter_ms: 8
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Bit corruption on r05:eth1
+    toward r03 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (2) Packet duplication on user-client:eth1 toward r09;
+    redundant copies consume capacity on the downstream shaped link. (3) Packet duplication on r03:eth2
+    toward r05; redundant copies consume capacity on the downstream shaped link. (4) Highly variable delay
+    (jitter) on r04:eth4 toward r10, which reorders segments and inflates RTT variance. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: r05:eth1
+  component_aliases:
+  - r03:eth2
+  - user-client:eth1
+  - r09:eth2
+  - r04:eth4
+  - r10:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

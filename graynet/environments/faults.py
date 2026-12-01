@@ -30,14 +30,34 @@ def positive(value: Any, name: str, maximum: float) -> float:
     return float(value)
 
 
+# Additional netem link impairments. Each value is (field, maximum); the
+# private injector applies them to one managed interface's egress.
+NETEM_IMPAIRMENTS: dict[str, tuple[tuple[str, float], ...]] = {
+    "link_jitter": (("delay_ms", 500), ("jitter_ms", 500)),
+    "link_reorder": (("delay_ms", 500), ("reorder_percent", 50)),
+    "link_corrupt": (("corrupt_percent", 20),),
+    "link_duplicate": (("duplicate_percent", 50),),
+    "link_rate_limit": (("rate_mbps", 10000),),
+}
+LINK_FAULTS = ("link_loss", "link_delay", *NETEM_IMPAIRMENTS)
+# Unresponsive UDP above a shaper's rate overflows it by thousands of packets per
+# measurement; a healthy TCP flow alone produces at most occasional drops.
+MIN_CONGESTION_DROPS = 100
+
+
 class FaultController:
-    def __init__(self, backend: "ContainerlabBackend") -> None:
+    def __init__(self, backend: "ContainerlabBackend", spec: dict[str, Any] | None = None) -> None:
         self.backend = backend
-        self.spec = backend.case.fault
+        self.spec = backend.case.fault if spec is None else spec
         self.kind = self.spec["kind"]
         self.active = False
         self.started = False
         self.rate = 0.0
+        default_pair = backend.network.background or {}
+        self.load_client = default_pair.get("client")
+        self.load_server_ip = default_pair.get("server_ip")
+        self.queue_ref: tuple[str, str] | None = None
+        self.track_queue = False  # Composite children record their target queue counters.
         allowed = {
             "none": {"kind"},
             "cross_traffic": {
@@ -52,6 +72,17 @@ class FaultController:
             "link_loss": {"kind", "node", "interface", "loss_percent", "seed", "duration_seconds"},
             "link_delay": {"kind", "node", "interface", "delay_ms", "duration_seconds"},
             "endpoint_overload": {"kind", "node", "workers", "duration_seconds"},
+            **{
+                kind: {
+                    "kind",
+                    "node",
+                    "interface",
+                    "seed",
+                    "duration_seconds",
+                    *(field for field, _ in fields),
+                }
+                for kind, fields in NETEM_IMPAIRMENTS.items()
+            },
         }
         if self.kind not in allowed or set(self.spec) - allowed[self.kind]:
             raise ValueError("unsupported fault primitive or unexpected injector fields")
@@ -59,14 +90,26 @@ class FaultController:
             if set(self.spec) != {"kind"}:
                 raise ValueError("healthy controls cannot contain injector parameters")
         elif self.kind == "cross_traffic":
-            if (self.spec.get("client"), self.spec.get("server"), self.spec.get("server_ip")) != (
-                backend.load_client,
-                backend.load_server,
-                backend.LOAD_SERVER_IP,
-            ):
+            endpoints = (
+                self.spec.get("client"),
+                self.spec.get("server"),
+                self.spec.get("server_ip"),
+            )
+            pairs = {
+                (pair["client"], pair["server"], pair["server_ip"]): pair
+                for pair in backend.network.background_pairs
+            }
+            if endpoints not in pairs:
                 raise ValueError(
                     "this backend only supports profile-defined cross traffic endpoints"
                 )
+            self.load_client, _, self.load_server_ip = endpoints
+            pair = pairs[endpoints]
+            # The shaped queue this traffic is meant to congest, when the profile names it.
+            if "queue" in pair:
+                self.queue_ref = (pair["queue"]["node"], pair["queue"]["interface"])
+            elif pair is backend.network.background:
+                self.queue_ref = (backend.queue_node, backend.queue_interface)
             self.rate = positive(self.spec.get("rate_mbps"), "rate_mbps", 10000)
         elif self.kind == "endpoint_overload":
             self.node = self.spec.get("node")
@@ -79,7 +122,7 @@ class FaultController:
                 raise ValueError("endpoint overload needs the service endpoint and 1..64 workers")
             if backend.case.workload.get("cpu_limit_cores") is None:
                 raise ValueError("endpoint contention needs a fixed CPU limit in all phases")
-        elif self.kind in ("link_loss", "link_delay"):
+        elif self.kind in LINK_FAULTS:
             self.node, self.interface = self.spec.get("node"), self.spec.get("interface")
             if (
                 self.node not in backend.network.policy.interfaces
@@ -88,23 +131,59 @@ class FaultController:
                 raise ValueError("link impairment needs an existing managed data-plane interface")
             if (self.node, self.interface) == (backend.queue_node, backend.queue_interface):
                 raise ValueError("do not replace the operational shaper with a fault injector")
-            self.value = positive(
-                self.spec.get("loss_percent" if self.kind == "link_loss" else "delay_ms"),
-                self.kind,
-                50 if self.kind == "link_loss" else 500,
-            )
+            if self.kind in NETEM_IMPAIRMENTS:
+                if backend.case.partial_path is not None:
+                    raise ValueError("partial path cases only support steady link loss")
+                self.values = {
+                    field: positive(self.spec.get(field), field, maximum)
+                    for field, maximum in NETEM_IMPAIRMENTS[self.kind]
+                }
+                self.value = next(iter(self.values.values()))
+            else:
+                self.value = positive(
+                    self.spec.get("loss_percent" if self.kind == "link_loss" else "delay_ms"),
+                    self.kind,
+                    50 if self.kind == "link_loss" else 500,
+                )
             self.seed = self.spec.get("seed", 11)
             if type(self.seed) is not int or not 0 <= self.seed < 2**32:
                 raise ValueError("fault seed must be an unsigned 32-bit integer")
         else:
             raise ValueError(f"unsupported fault primitive: {self.kind}")
 
+    def _load_running(self) -> bool:
+        return self.backend._load_running(self.load_client)
+
+    def netem_options(self) -> list[str]:
+        if self.kind == "link_loss":
+            return ["loss", "random", f"{self.value:g}%", "seed", str(self.seed)]
+        if self.kind == "link_delay":
+            return ["delay", f"{self.value:g}ms"]
+        values = self.values
+        options = {
+            "link_jitter": [
+                "delay",
+                f"{values.get('delay_ms', 0):g}ms",
+                f"{values.get('jitter_ms', 0):g}ms",
+            ],
+            "link_reorder": [
+                "delay",
+                f"{values.get('delay_ms', 0):g}ms",
+                "reorder",
+                f"{values.get('reorder_percent', 0):g}%",
+            ],
+            "link_corrupt": ["corrupt", f"{values.get('corrupt_percent', 0):g}%"],
+            "link_duplicate": ["duplicate", f"{values.get('duplicate_percent', 0):g}%"],
+            "link_rate_limit": ["rate", f"{values.get('rate_mbps', 0):g}mbit"],
+        }[self.kind]
+        return [*options, "seed", str(self.seed)]
+
     def verify(self, phase: str) -> None:
         expected = phase == "incident" and self.kind != "none"
         if self.kind == "cross_traffic" or self.kind == "none":
-            if self.backend._load_running() != expected:
+            if self._load_running() != expected:
                 raise RuntimeError(f"unexpected cross traffic state during {phase}")
-        elif self.kind in ("link_loss", "link_delay"):
+        elif self.kind in LINK_FAULTS:
             partial = self.backend.case.partial_path is not None
             raw = self.backend._docker(
                 self.node,
@@ -142,10 +221,10 @@ class FaultController:
         self.started = True  # Cleanup is necessary even if the command partially fails.
         if self.kind == "cross_traffic":
             self.backend._docker(
-                self.backend.load_client,
+                self.load_client,
                 "iperf3",
                 "-c",
-                self.backend.LOAD_SERVER_IP,
+                self.load_server_ip,
                 "-u",
                 "-b",
                 f"{self.rate:g}M",
@@ -166,11 +245,7 @@ class FaultController:
             if not uses_neutral_queue and existing.strip() and "qdisc noqueue" not in existing:
                 self.started = False
                 raise RuntimeError("refusing to replace an existing operational queue")
-            option = (
-                ["loss", "random", f"{self.value:g}%", "seed", str(self.seed)]
-                if self.kind == "link_loss"
-                else ["delay", f"{self.value:g}ms"]
-            )
+            option = self.netem_options()
             self.backend._docker(
                 self.node,
                 "tc",
@@ -190,12 +265,21 @@ class FaultController:
 
     def snapshot(self) -> dict[str, Any]:
         result: dict[str, Any] = {"kind": self.kind, "active": self.active}
-        if self.kind in ("link_loss", "link_delay"):
+        if self.kind in LINK_FAULTS:
             raw = self.backend._docker(
                 self.node, "tc", "-s", "qdisc", "show", "dev", self.interface
             )
             dropped = re.search(r"dropped (\d+)", raw)
             result.update(raw=raw.strip(), dropped=int(dropped.group(1)) if dropped else 0)
+        elif self.kind == "cross_traffic" and self.track_queue and self.queue_ref:
+            node, interface = self.queue_ref
+            raw = self.backend._docker(node, "tc", "-s", "qdisc", "show", "dev", interface)
+            counters = {key: re.search(rf"{key} (\d+)", raw) for key in ("dropped", "overlimits")}
+            result.update(
+                queue=f"{node}:{interface}",
+                raw=raw.strip(),
+                **{key: int(match.group(1)) if match else 0 for key, match in counters.items()},
+            )
         return result
 
     def stop(self) -> None:
@@ -206,7 +290,7 @@ class FaultController:
                 [
                     "docker",
                     "exec",
-                    self.backend._container(self.backend.load_client),
+                    self.backend._container(self.load_client),
                     "pkill",
                     "-x",
                     "iperf3",
@@ -250,8 +334,8 @@ class FaultController:
 class ScheduledTraffic(FaultController):
     """Clock-driven cross traffic with recorded actual transition times."""
 
-    def __init__(self, backend: "ContainerlabBackend") -> None:
-        super().__init__(backend)
+    def __init__(self, backend: "ContainerlabBackend", spec: dict[str, Any] | None = None) -> None:
+        super().__init__(backend, spec)
         pattern = self.spec["pattern"]
         self.pattern = pattern.get("kind")
         if self.pattern == "bursty" and set(pattern) == {"kind", "on_seconds", "off_seconds"}:
@@ -288,7 +372,7 @@ class ScheduledTraffic(FaultController):
                 [
                     "docker",
                     "exec",
-                    self.backend._container(self.backend.load_client),
+                    self.backend._container(self.load_client),
                     "pkill",
                     "-x",
                     "iperf3",
@@ -299,10 +383,10 @@ class ScheduledTraffic(FaultController):
                 raise RuntimeError("could not switch scheduled cross traffic")
             if rate:
                 self.backend._docker(
-                    self.backend.load_client,
+                    self.load_client,
                     "iperf3",
                     "-c",
-                    self.backend.LOAD_SERVER_IP,
+                    self.load_server_ip,
                     "-u",
                     "-b",
                     f"{rate:g}M",
@@ -318,7 +402,7 @@ class ScheduledTraffic(FaultController):
             )
 
     def start(self) -> None:
-        if self.backend._load_running():
+        if self._load_running():
             raise RuntimeError("cross traffic was already active before the scheduled episode")
         self._stop.clear()
         self._error = None
@@ -354,7 +438,7 @@ class ScheduledTraffic(FaultController):
         with self._lock:
             if self._error:
                 raise RuntimeError("fault scheduler failed: " + self._error)
-            if self.backend._load_running() != (phase == "incident" and self.level > 0):
+            if self._load_running() != (phase == "incident" and self.level > 0):
                 raise RuntimeError("scheduled traffic stopped or changed unexpectedly")
 
     def timeline(self) -> list[dict[str, Any]]:
@@ -391,7 +475,125 @@ class ScheduledTraffic(FaultController):
                 self.backend.evidence["scheduler_error"] = error
 
 
-def build_fault(backend: "ContainerlabBackend") -> FaultController:
+class CompositeFault:
+    """Several independent primitives active at the same time.
+
+    Children share the case's reserved fault duration. Each child keeps its own
+    verification, so one silently stopped cause invalidates the episode.
+    """
+
+    kind = "composite"
+
+    def __init__(self, backend: "ContainerlabBackend") -> None:
+        self.backend = backend
+        self.spec = backend.case.fault
+        self.rate = 0.0
+        self.active = self.started = False
+        if set(self.spec) - {"kind", "faults", "duration_seconds"}:
+            raise ValueError("a composite fault only contains kind, faults, and duration_seconds")
+        children = self.spec.get("faults")
+        # One child is allowed so single-fault exam questions get the same checks.
+        if not isinstance(children, list) or not 1 <= len(children) <= 8:
+            raise ValueError("a composite fault needs 1..8 child faults")
+        self.children: list[FaultController] = []
+        # Decoys are active but harmless by design; their effect is not required.
+        self.decoys: list[bool] = []
+        links, controllers, endpoints = set(), set(), 0
+        for child in children:
+            if (
+                not isinstance(child, dict)
+                or child.get("kind") in (None, "none", "composite")
+                or "duration_seconds" in child
+            ):
+                raise ValueError("composite children are primitives without their own duration")
+            decoy = child.get("decoy", False)
+            if type(decoy) is not bool:
+                raise ValueError("a composite child's decoy flag must be a boolean")
+            child = {key: value for key, value in child.items() if key != "decoy"}
+            pattern = child.get("pattern")
+            if pattern is not None and (
+                not isinstance(pattern, dict) or pattern.get("kind") != "bursty"
+            ):
+                raise ValueError("composite cross traffic may be sustained or bursty only")
+            controller = (ScheduledTraffic if pattern else FaultController)(backend, child)
+            if controller.kind in LINK_FAULTS:
+                target = (controller.node, controller.interface)
+                if target in links:
+                    raise ValueError("composite children cannot share an impaired interface")
+                links.add(target)
+            elif controller.kind == "cross_traffic":
+                if controller.load_client in controllers:
+                    raise ValueError("composite cross traffic needs distinct controller pairs")
+                controllers.add(controller.load_client)
+                if not decoy and controller.queue_ref is None:
+                    raise ValueError(
+                        "composite cross traffic needs a profile queue to verify congestion"
+                    )
+                controller.track_queue = controller.queue_ref is not None
+            elif controller.kind == "endpoint_overload":
+                endpoints += 1
+                if endpoints > 1:
+                    raise ValueError("a composite fault supports one endpoint overload")
+            self.children.append(controller)
+            self.decoys.append(decoy)
+
+    def verify(self, phase: str) -> None:
+        for child in self.children:
+            child.verify(phase)
+
+    def start(self) -> None:
+        self.verify("baseline")
+        self.started = True  # Teardown stops every started child.
+        for child in self.children:
+            child.start()
+        self.active = True
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "active": self.active,
+            "children": [child.snapshot() for child in self.children],
+        }
+
+    def check_incident(self, before: dict[str, Any], after: dict[str, Any]) -> None:
+        """Every non-decoy child must show its effect during the measurement.
+
+        Lossy links must drop packets, and cross traffic must push its target
+        shaper over its rate. Otherwise a listed cause was not actually present
+        and the reference diagnosis would be unfair.
+        """
+        for child, decoy, first, last in zip(
+            self.children, self.decoys, before["children"], after["children"], strict=True
+        ):
+            if decoy:
+                continue
+            if child.kind == "link_loss" and last["dropped"] <= first["dropped"]:
+                raise RuntimeError(
+                    f"no loss was observed on impaired interface {child.node}:{child.interface}"
+                )
+            if (
+                child.kind == "cross_traffic"
+                and last["dropped"] - first["dropped"] < MIN_CONGESTION_DROPS
+            ):
+                raise RuntimeError(f"cross traffic did not congest its queue {last['queue']}")
+
+    def stop(self) -> None:
+        if not self.started:
+            return
+        errors = []
+        for child in reversed(self.children):
+            try:
+                child.stop()
+            except Exception as exc:
+                errors.append(f"{type(exc).__name__}: {exc}")
+        self.active = self.started = False
+        if errors:
+            raise RuntimeError("composite fault cleanup failed: " + "; ".join(errors))
+
+
+def build_fault(backend: "ContainerlabBackend") -> FaultController | CompositeFault:
+    if backend.case.fault.get("kind") == "composite":
+        return CompositeFault(backend)
     if backend.case.fault.get("pattern"):
         return ScheduledTraffic(backend)
     return FaultController(backend)

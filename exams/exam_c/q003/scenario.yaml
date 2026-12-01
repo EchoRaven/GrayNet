@@ -1,0 +1,44 @@
+schema_version: 1
+id: exam-c-q003
+title: Exam C question 3
+topology: ../../../environments/two_path/topology.clab.yml
+network: two_path
+environment: ../../../environments/two_path/environment_exam.md
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: user-client
+    interface: eth1
+    seed: 6795
+    kind: link_reorder
+    delay_ms: 30
+    reorder_percent: 50
+ground_truth:
+  diagnosis: One problem degrades the service. (1) Packet reordering on user-client:eth1 toward r1; out-of-order
+    delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: user-client:eth1
+  component_aliases:
+  - r1:eth1
+  mechanism: delay
+  mechanism_aliases:
+  - packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

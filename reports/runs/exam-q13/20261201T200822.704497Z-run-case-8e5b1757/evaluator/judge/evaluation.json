@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "codex",
+      "model": "gpt-6-astra",
+      "reasoning_effort": "low",
+      "timeout_seconds": 120,
+      "image_id": "sha256:a5d7d532bbe37f90cfb5259fff68ac475e4a7047cc9a4160a23b41fdc8a62267",
+      "cli_version": "codex-cli 0.158.0"
+    }
+  },
+  "identity_sha256": "8faa8c4ed9ab81c766b6eff83b6a329f8cfec9803b4a97abf936f0b983a76f85",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated throughput measurements are about 37% below the matched healthy reference, exceeding the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0010",
+          "obs-0023",
+          "obs-0047"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The explanation identifies both duplication locations, r16:eth3 and r20:eth1. Paired counters show separate traffic increases at each, with negligible other ingress traffic.",
+        "evidence": [
+          "obs-0043",
+          "obs-0048",
+          "obs-0044",
+          "obs-0049"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It explains how two sources of duplicate packets waste downstream capacity and reduce useful throughput. The approximately 1.6-fold traffic expansion matches the measured reduction.",
+        "evidence": [
+          "obs-0026",
+          "obs-0043",
+          "obs-0048",
+          "obs-0044",
+          "obs-0049",
+          "obs-0050",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Counter deltas establish traffic amplification at both locations, DSACK corroborates duplication, and downstream forwarding and queue statistics support the capacity explanation. Loaded RTT and CPU claims are appropriately limited.",
+        "evidence": [
+          "obs-0001",
+          "obs-0026",
+          "obs-0043",
+          "obs-0044",
+          "obs-0048",
+          "obs-0049",
+          "obs-0050",
+          "obs-0051",
+          "obs-0025",
+          "obs-0032",
+          "obs-0033"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

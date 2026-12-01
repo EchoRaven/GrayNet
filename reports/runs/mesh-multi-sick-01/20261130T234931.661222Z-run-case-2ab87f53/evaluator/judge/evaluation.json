@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "codex",
+      "model": "gpt-6-astra",
+      "reasoning_effort": "low",
+      "timeout_seconds": 120,
+      "image_id": "sha256:a5d7d532bbe37f90cfb5259fff68ac475e4a7047cc9a4160a23b41fdc8a62267",
+      "cli_version": "codex-cli 0.158.0"
+    }
+  },
+  "identity_sha256": "8faa8c4ed9ab81c766b6eff83b6a329f8cfec9803b4a97abf936f0b983a76f85",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput measurements are approximately 91% below the matched healthy reference, clearly establishing degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0009",
+          "obs-0062",
+          "obs-0079",
+          "obs-0082"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The two identified loss interfaces are correct, but the diagnosis is incomplete: it omits the affected r39:eth2, r35:eth1, and r19:eth1 hops.",
+        "evidence": [
+          "obs-0058",
+          "obs-0059",
+          "obs-0080",
+          "obs-0081",
+          "obs-0083",
+          "obs-0084"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Packet loss and its TCP impact are correctly explained, but the required multiple-cause diagnosis omits delay jitter and both cross-traffic congestion problems. Lower mean RTT does not exclude jitter; TCP also reports reordering.",
+        "evidence": [
+          "obs-0001",
+          "obs-0070",
+          "obs-0082",
+          "obs-0083",
+          "obs-0084"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The reported claims are supported by matched throughput comparisons, route lookups, measured drop increases of 18 and 19, and TCP retransmissions with a small congestion window. The statement that congestion was not demonstrated at those two interfaces is appropriately limited. These observations do not establish the omitted causes.",
+        "evidence": [
+          "obs-0001",
+          "obs-0058",
+          "obs-0059",
+          "obs-0070",
+          "obs-0080",
+          "obs-0081",
+          "obs-0082",
+          "obs-0083",
+          "obs-0084"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

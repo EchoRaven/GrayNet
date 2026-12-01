@@ -1,0 +1,49 @@
+schema_version: 1
+id: exam-b-q32
+title: Exam B question 32
+topology: ../../../environments/mesh_n20/topology.clab.yml
+network: mesh_n20
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r16
+    interface: eth3
+    seed: 3765
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r16
+    interface: eth1
+    seed: 8906
+    kind: link_corrupt
+    corrupt_percent: 1.5
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet duplication on r16:eth3
+    toward r12; redundant copies consume capacity on the downstream shaped link. (2) Bit corruption on
+    r16:eth1 toward r02 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r16:eth3
+  component_aliases:
+  - r12:eth3
+  - r16:eth1
+  - r02:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

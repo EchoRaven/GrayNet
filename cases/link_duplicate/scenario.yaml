@@ -1,0 +1,44 @@
+schema_version: 1
+id: link-duplicate-01
+title: packet duplication at the client before the primary link
+topology: ../../environments/two_path/topology.clab.yml
+network: two_path
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_duplicate
+  node: user-client
+  interface: eth1
+  duplicate_percent: 50
+  seed: 11
+  duration_seconds: 180
+ground_truth:
+  diagnosis: >-
+    The user-client:eth1--r1:eth1 access link duplicates a large fraction of the
+    client's outgoing packets. Every duplicate must cross the 40 Mbps primary link,
+    so redundant copies consume its capacity, fill its queue, and crowd out useful
+    data; the server also receives duplicate segments. Useful throughput drops even
+    though there is no cross traffic, routing change, or endpoint CPU contention.
+    Evidence should show more packets entering the network than the service needs
+    (for example client transmit or primary-queue counts well above the delivered
+    data, or duplicate segments at the server) and localize the source to the
+    client access link rather than blaming the primary link itself.
+  anomaly: true
+  component: user-client:eth1
+  component_aliases: [r1:eth1]
+  mechanism: unknown
+  mechanism_aliases: [congestion]
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

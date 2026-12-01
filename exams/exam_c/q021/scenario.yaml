@@ -1,0 +1,68 @@
+schema_version: 1
+id: exam-c-q021
+title: Exam C question 21
+topology: ../../../environments/two_path/topology.clab.yml
+network: two_path
+environment: ../../../environments/two_path/environment_exam.md
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r2
+    interface: eth3
+    seed: 9205
+    kind: link_loss
+    loss_percent: 2
+  - node: user-client
+    interface: eth1
+    seed: 2715
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: user-server
+    interface: eth1
+    seed: 4933
+    kind: link_corrupt
+    corrupt_percent: 2
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 15
+      off_seconds: 15
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Packet loss on r2:eth3 toward
+    user-server; drops rise without a queue backlog. (2) Packet duplication on user-client:eth1 toward
+    r1; redundant copies consume capacity on the downstream shaped link. (3) Bit corruption on user-server:eth1
+    toward r2 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream
+    without counting as queue drops. (4) Cross traffic from an unmanaged traffic network congests the
+    shaped link r1:eth3 toward r2 periodically (bursty). A complete diagnosis identifies every cause,
+    its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules
+    are not required.
+  anomaly: true
+  component: r2:eth3
+  component_aliases:
+  - user-server:eth1
+  - user-client:eth1
+  - r1:eth1
+  - r1:eth3
+  - r2:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

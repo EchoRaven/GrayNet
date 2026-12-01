@@ -1,0 +1,41 @@
+schema_version: 1
+id: mesh-reorder-01
+title: Packet reordering on one backbone hop of the 40-router mesh
+topology: ../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_reorder
+  node: r16
+  interface: eth2
+  delay_ms: 8
+  reorder_percent: 30
+  seed: 23
+  duration_seconds: 240
+ground_truth:
+  diagnosis: >-
+    Packet reordering on the forward service hop r16:eth2 toward r22 delivers data
+    segments out of order. Duplicate ACKs trigger spurious fast retransmits and
+    window reductions, so throughput drops without interface drops, cross traffic,
+    or a routing change. Evidence should point to retransmissions or reordering
+    on this part of the path, not to congestion or a lossy link elsewhere.
+  anomaly: true
+  component: r16:eth2
+  component_aliases: [r22:eth2]
+  mechanism: delay
+  mechanism_aliases: [packet_loss]
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

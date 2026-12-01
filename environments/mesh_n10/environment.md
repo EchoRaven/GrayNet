@@ -1,0 +1,59 @@
+# Network operations context
+
+The managed network has 10 FRR routers (`r01` to `r10`) and two Linux hosts,
+`user-client` and `user-server`. The service sends TCP traffic from `10.1.0.2` to `10.2.0.2`.
+`user-client` attaches to `r09` and `user-server` attaches to `r02`.
+
+Under the standard single-flow workload, healthy throughput is normally approximately 40 Mbps.
+The service expects throughput to remain within 20% of its measured healthy reference under the same workload.
+Compare repeated samples to distinguish degradation from normal variation.
+Idle ping RTT is normally approximately 10 ms.
+The standard TCP workload can increase RTT and queue occupancy during normal operation.
+Backbone link capacities differ, and several unmanaged traffic networks share the backbone.
+Interface counters still show their traffic.
+
+Use `healthy_reference` to compare measurements under the same workload.
+Compare idle ping RTT with idle ping RTT, and loaded TCP RTT with loaded TCP RTT.
+Do not use idle RTT as a target for loaded latency.
+An established routing session or successful ping alone does not establish acceptable service performance.
+
+Every router is its own BGP autonomous system (AS 65001 for `r01` through AS 65010 for `r10`).
+Routers peer over eBGP on every backbone link. Best paths use the shortest AS path, and ties
+prefer the peer with the lowest router ID. The forward and return paths need not be the same.
+Multiple problems can be present at the same time. Report every cause you can support.
+
+## Backbone links
+
+| Endpoint | Address | Endpoint | Address |
+| --- | --- | --- | --- |
+| r01:eth1 | 10.200.0.1/30 | r03:eth1 | 10.200.0.2/30 |
+| r01:eth2 | 10.200.4.1/30 | r08:eth1 | 10.200.4.2/30 |
+| r02:eth1 | 10.200.8.1/30 | r10:eth1 | 10.200.8.2/30 |
+| r03:eth2 | 10.200.12.1/30 | r05:eth1 | 10.200.12.2/30 |
+| r03:eth3 | 10.200.16.1/30 | r08:eth2 | 10.200.16.2/30 |
+| r03:eth4 | 10.200.20.1/30 | r09:eth1 | 10.200.20.2/30 |
+| r04:eth1 | 10.200.24.1/30 | r05:eth2 | 10.200.24.2/30 |
+| r04:eth2 | 10.200.28.1/30 | r06:eth1 | 10.200.28.2/30 |
+| r04:eth3 | 10.200.32.1/30 | r07:eth1 | 10.200.32.2/30 |
+| r04:eth4 | 10.200.36.1/30 | r10:eth2 | 10.200.36.2/30 |
+| r05:eth3 | 10.200.40.1/30 | r07:eth2 | 10.200.40.2/30 |
+| r06:eth2 | 10.200.44.1/30 | r07:eth3 | 10.200.44.2/30 |
+| r06:eth3 | 10.200.48.1/30 | r10:eth3 | 10.200.48.2/30 |
+| r07:eth4 | 10.200.52.1/30 | r10:eth4 | 10.200.52.2/30 |
+
+## Edge attachments
+
+| Router interface | Address | Attached | Address |
+| --- | --- | --- | --- |
+| r09:eth2 | 10.1.0.1/24 | user-client:eth1 | 10.1.0.2/24 |
+| r02:eth2 | 10.2.0.1/24 | user-server:eth1 | 10.2.0.2/24 |
+| r05:eth4 | 10.3.0.1/24 | unmanaged traffic network | |
+| r04:eth5 | 10.4.0.1/24 | unmanaged traffic network | |
+| r09:eth3 | 10.3.1.1/24 | unmanaged traffic network | |
+| r03:eth5 | 10.4.1.1/24 | unmanaged traffic network | |
+
+Identify an affected component with a device/interface identifier, such as `r01:eth1`.
+You can also identify a link by its two endpoints.
+Do not change network configuration.
+This task is diagnosis only.
+Describe each mechanism in plain language and cite observations from the investigation.

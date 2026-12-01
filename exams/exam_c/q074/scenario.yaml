@@ -1,0 +1,74 @@
+schema_version: 1
+id: exam-c-q074
+title: Exam C question 74
+topology: ../../../environments/mesh_n20/topology.clab.yml
+network: mesh_n20
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r11
+    interface: eth4
+    seed: 8402
+    kind: link_corrupt
+    corrupt_percent: 1.5
+  - node: user-client
+    interface: eth1
+    seed: 81
+    kind: link_loss
+    loss_percent: 1
+  - node: r16
+    interface: eth1
+    seed: 3186
+    kind: link_loss
+    loss_percent: 2
+  - node: r04
+    interface: eth2
+    seed: 6693
+    kind: link_corrupt
+    corrupt_percent: 1.5
+  - node: r08
+    interface: eth2
+    seed: 6451
+    kind: link_loss
+    loss_percent: 2
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Bit corruption on r11:eth4
+    toward r20 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (2) Packet loss on user-client:eth1 toward r02; drops
+    rise without a queue backlog. (3) Packet loss on r16:eth1 toward r02 on the return path, so it affects
+    ACKs rather than data; drops rise without a queue backlog. (4) Bit corruption on r04:eth2 toward r08
+    on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream
+    without counting as queue drops. (5) Packet loss on r08:eth2 toward r11 on the return path, so it
+    affects ACKs rather than data; drops rise without a queue backlog. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r11:eth4
+  component_aliases:
+  - r20:eth1
+  - user-client:eth1
+  - r02:eth2
+  - r16:eth1
+  - r02:eth1
+  - r04:eth2
+  - r08:eth1
+  - r08:eth2
+  - r11:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

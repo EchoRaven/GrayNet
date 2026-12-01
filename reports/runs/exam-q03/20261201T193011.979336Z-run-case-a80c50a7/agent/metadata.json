@@ -1,0 +1,568 @@
+{
+  "driver": "codex",
+  "model": "gpt-6-astra",
+  "reasoning_effort": "low",
+  "timeout_seconds": 900,
+  "max_tool_calls": 150,
+  "estimated_cost_usd": null,
+  "tool_definitions": [
+    {
+      "type": "function",
+      "function": {
+        "name": "network_inventory",
+        "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "run_command",
+        "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "string",
+              "enum": [
+                "r1",
+                "r2",
+                "user-client",
+                "user-server"
+              ]
+            },
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "node",
+            "argv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "throughput_probe",
+        "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "healthy_reference",
+        "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "resource_probe",
+        "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "string",
+              "enum": [
+                "user-client",
+                "user-server"
+              ]
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "answer_schema_sha256": "558963b8fda97c8ac63641dea32dad114f6a99b6c935328ee2f4885865d8013b",
+  "tool_definitions_sha256": "adb24bf13be66dc3a6899d851394c8d0ff15ffe262237612fef1063f299ff54c",
+  "runtime_sha256": "52249550609b6662ee825275c24ff97949e21b67bafde43ae3b6f5851edaa5af",
+  "environment_sha256": "d7a722536543a1e59a677eea7b33b39a24c5b42197092cce2a4e27cb153750dd",
+  "image_id": "sha256:a5d7d532bbe37f90cfb5259fff68ac475e4a7047cc9a4160a23b41fdc8a62267",
+  "codex_version": "codex-cli 0.158.0",
+  "model_catalog": [
+    {
+      "id": "gpt-6-astra",
+      "model": "gpt-6-astra",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-6-Astra",
+      "description": "Previous generation model for complex coding and professional work.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        },
+        {
+          "reasoningEffort": "ultra",
+          "description": "Maximum reasoning with automatic task delegation"
+        }
+      ],
+      "defaultReasoningEffort": "low",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v2",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "2x speed, increased usage"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": true
+    },
+    {
+      "id": "gpt-6-sol",
+      "model": "gpt-6-sol",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-6-Sol",
+      "description": "Legacy model for coding and everyday work.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        },
+        {
+          "reasoningEffort": "ultra",
+          "description": "Maximum reasoning with automatic task delegation"
+        }
+      ],
+      "defaultReasoningEffort": "medium",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v2",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "1.5x speed"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": false
+    },
+    {
+      "id": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-6-Luna",
+      "description": "Fast and affordable model for easier tasks.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        }
+      ],
+      "defaultReasoningEffort": "medium",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v2",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "1.5x speed"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": false
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "model": "gpt-5.6-sol",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-5.6-Sol",
+      "description": "Legacy model for coding and everyday work.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        },
+        {
+          "reasoningEffort": "ultra",
+          "description": "Maximum reasoning with automatic task delegation"
+        }
+      ],
+      "defaultReasoningEffort": "low",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v2",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "1.5x speed, increased usage"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": false
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "model": "gpt-5.6-terra",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-5.6-Terra",
+      "description": "Legacy balanced model for agentic coding.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        },
+        {
+          "reasoningEffort": "ultra",
+          "description": "Maximum reasoning with automatic task delegation"
+        }
+      ],
+      "defaultReasoningEffort": "medium",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v2",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "1.5x speed, increased usage"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": false
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "model": "gpt-5.6-luna",
+      "upgrade": null,
+      "upgradeInfo": null,
+      "availabilityNux": null,
+      "displayName": "GPT-5.6-Luna",
+      "description": "Legacy fast model for simpler tasks.",
+      "modelSpecialty": null,
+      "hidden": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "reasoningEffort": "medium",
+          "description": "Balances speed and reasoning depth for everyday tasks"
+        },
+        {
+          "reasoningEffort": "high",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        },
+        {
+          "reasoningEffort": "max",
+          "description": "Maximum reasoning depth for the hardest problems"
+        }
+      ],
+      "defaultReasoningEffort": "medium",
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "supportsPersonality": false,
+      "multiAgentVersion": "v1",
+      "additionalSpeedTiers": [
+        "fast"
+      ],
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "1.5x speed, increased usage"
+        }
+      ],
+      "defaultServiceTier": null,
+      "availableAccessPrograms": {
+        "cyber": [
+          "standard"
+        ]
+      },
+      "isDefault": false
+    }
+  ],
+  "environment_runtime_sha256": "82f0f43d0223b879fe3808a69b93f8d0c4a73f8d1382177ec0c6ab3da245eb14",
+  "status": "completed",
+  "container_name": "graynet-agent-0fa1bfee572d",
+  "provider_hosts": [
+    "chatgpt.com",
+    "auth.openai.com"
+  ],
+  "isolation": {
+    "user": "1000:1000",
+    "read_only_root": true,
+    "privileged": false,
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_options": [
+      "no-new-privileges"
+    ],
+    "networks": [
+      "graynet-agent-net-0fa1bfee572d"
+    ],
+    "mounts": [
+      {
+        "destination": "/run/graynet",
+        "writable": false
+      },
+      {
+        "destination": "/run/codex-auth.json",
+        "writable": false
+      },
+      {
+        "destination": "/workspace",
+        "writable": false
+      }
+    ]
+  },
+  "exit_code": 0,
+  "duration_seconds": 93.69075899099994,
+  "cleanup_errors": [],
+  "event_count": 118,
+  "turns": 1,
+  "evidence_audit": {
+    "passed": true,
+    "references": [
+      "obs-0001",
+      "obs-0003",
+      "obs-0012",
+      "obs-0050",
+      "obs-0048",
+      "obs-0051",
+      "obs-0049",
+      "obs-0052",
+      "obs-0025",
+      "obs-0033",
+      "obs-0042",
+      "obs-0053",
+      "obs-0010",
+      "obs-0011",
+      "obs-0031",
+      "obs-0032",
+      "obs-0034",
+      "obs-0055"
+    ],
+    "invalid_references": [],
+    "duplicate_references": false,
+    "observed_tools": [
+      "healthy_reference",
+      "throughput_probe",
+      "throughput_probe",
+      "throughput_probe",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "resource_probe",
+      "resource_probe",
+      "resource_probe",
+      "resource_probe"
+    ],
+    "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+  },
+  "visibility_audit": {
+    "passed": true,
+    "findings": [],
+    "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+  },
+  "tool_calls": 56,
+  "successful_tool_calls": 56,
+  "usage": {
+    "input_tokens": 208854,
+    "cached_input_tokens": 175744,
+    "output_tokens": 1321,
+    "reasoning_output_tokens": 62
+  }
+}

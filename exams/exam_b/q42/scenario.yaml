@@ -1,0 +1,52 @@
+schema_version: 1
+id: exam-b-q42
+title: Exam B question 42
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r39
+    interface: eth2
+    seed: 4455
+    kind: link_duplicate
+    duplicate_percent: 30
+  - kind: cross_traffic
+    client: load-client3
+    server: load-server3
+    server_ip: 10.4.2.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 15
+      off_seconds: 14
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet duplication on r39:eth2
+    toward r14; redundant copies consume capacity on the downstream shaped link. (2) Cross traffic from
+    an unmanaged traffic network congests the shaped link r09:eth1 toward r15 periodically (bursty). A
+    complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r39:eth2
+  component_aliases:
+  - r14:eth4
+  - r09:eth1
+  - r15:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

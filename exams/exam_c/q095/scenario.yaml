@@ -1,0 +1,73 @@
+schema_version: 1
+id: exam-c-q095
+title: Exam C question 95
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r24
+    interface: eth1
+    seed: 9895
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 40
+  - node: r15
+    interface: eth4
+    seed: 1976
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: user-client
+    interface: eth1
+    seed: 7953
+    kind: link_loss
+    loss_percent: 1.5
+  - node: r33
+    interface: eth1
+    seed: 2952
+    kind: link_loss
+    loss_percent: 2
+  - node: r23
+    interface: eth3
+    seed: 7333
+    kind: link_corrupt
+    corrupt_percent: 2
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Packet reordering on r24:eth1
+    toward r09; out-of-order delivery triggers spurious retransmissions. (2) Packet duplication on r15:eth4
+    toward r18; redundant copies consume capacity on the downstream shaped link. (3) Packet loss on user-client:eth1
+    toward r35; drops rise without a queue backlog. (4) Packet loss on r33:eth1 toward r35 on the return
+    path, so it affects ACKs rather than data; drops rise without a queue backlog. (5) Bit corruption
+    on r23:eth3 toward r34; damaged packets are discarded downstream without counting as queue drops.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r24:eth1
+  component_aliases:
+  - r09:eth3
+  - r15:eth4
+  - r18:eth2
+  - user-client:eth1
+  - r35:eth2
+  - r33:eth1
+  - r35:eth1
+  - r23:eth3
+  - r34:eth3
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

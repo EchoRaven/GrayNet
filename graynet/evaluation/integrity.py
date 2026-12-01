@@ -68,8 +68,9 @@ def audit_case(case: CaseDefinition, network: NetworkSpec) -> dict[str, Any]:
             )
         ),
         "controllers_not_managed": not {
-            network.background.get("client"),
-            network.background.get("server"),
+            controller
+            for pair in network.background_pairs or (network.background,)
+            for controller in (pair.get("client"), pair.get("server"))
         }
         & set(network.policy.interfaces),
         "reference_component_is_submittable": not truth.anomaly

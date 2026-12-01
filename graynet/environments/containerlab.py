@@ -343,11 +343,12 @@ class ContainerlabBackend:
             "rtt_avg_ms": float(rtt.group(1)) if rtt else None,
         }
 
-    def _load_running(self) -> bool:
-        if self.load_client is None:
+    def _load_running(self, client: str | None = None) -> bool:
+        client = client or self.load_client
+        if client is None:
             return False
         result = run_process(
-            ["docker", "exec", self._container(self.load_client), "pgrep", "-x", "iperf3"],
+            ["docker", "exec", self._container(client), "pgrep", "-x", "iperf3"],
             check=False,
         )
         if result.returncode not in (0, 1):
@@ -455,7 +456,10 @@ class ContainerlabBackend:
                 key: info.get(key) for key in ("Id", "RepoDigests", "Architecture")
             }
         self.owned = True
-        run_process(["containerlab", "deploy", "--topo", str(case.topology)], timeout=240)
+        run_process(
+            ["containerlab", "deploy", "--topo", str(case.topology)],
+            timeout=max(240, 12 * len(self.NODES)),
+        )
         self._disable_offloads()
 
     def deploy(self, case: CaseDefinition) -> None:
@@ -477,10 +481,19 @@ class ContainerlabBackend:
 
     def _wait_for_routing(self) -> None:
         last_error: Exception | None = None
-        for _ in range(30):
+        # Multi-hop BGP meshes need time for sessions and then best paths.
+        large = len(self.network.bgp_peers) > 4
+        for _ in range(90 if large else 30):
             try:
                 for node in self.network.bgp_peers:
                     self._bgp_summary(node)
+                if large:
+                    for route in self.network.routes.values():
+                        self._route(
+                            route["node"],
+                            route["destination"],
+                            f"via {route['via']} dev {route['interface']}",
+                        )
                 return
             except (CommandError, json.JSONDecodeError) as exc:
                 last_error = exc
@@ -488,7 +501,11 @@ class ContainerlabBackend:
         raise CommandError(f"BGP did not converge: {last_error}")
 
     def _service_servers(self) -> tuple[str, ...]:
-        return (self.server, self.load_server)
+        return (
+            self.server,
+            self.load_server,
+            *(pair["server"] for pair in self.network.extra_background),
+        )
 
     def _configure_endpoint_resources(self) -> None:
         if resources := self._configure_endpoint(self.server):
@@ -601,6 +618,13 @@ class ContainerlabBackend:
             and self.evidence["phases"][phase]["fault_after"]["dropped"] <= fault_before["dropped"]
         ):
             raise CommandError("no loss was observed on the impaired interface")
+        if phase == "incident" and self.fault.kind == "composite":
+            try:
+                self.fault.check_incident(
+                    fault_before, self.evidence["phases"][phase]["fault_after"]
+                )
+            except RuntimeError as exc:
+                raise CommandError(str(exc)) from exc
         if (
             phase == "incident"
             and self.fault.kind == "endpoint_overload"

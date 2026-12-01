@@ -1,0 +1,76 @@
+schema_version: 1
+id: exam-b-q49
+title: Exam B question 49
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: user-client
+    interface: eth1
+    seed: 3199
+    kind: link_jitter
+    delay_ms: 15
+    jitter_ms: 11
+  - node: r18
+    interface: eth3
+    seed: 311
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r15
+    interface: eth4
+    seed: 3330
+    kind: link_jitter
+    delay_ms: 20
+    jitter_ms: 15
+  - node: r16
+    interface: eth2
+    seed: 2097
+    kind: link_jitter
+    delay_ms: 15
+    jitter_ms: 11
+  - node: r26
+    interface: eth3
+    seed: 9019
+    kind: link_corrupt
+    corrupt_percent: 2
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Highly variable delay (jitter)
+    on user-client:eth1 toward r35, which reorders segments and inflates RTT variance. (2) Packet duplication
+    on r18:eth3 toward r39; redundant copies consume capacity on the downstream shaped link. (3) Highly
+    variable delay (jitter) on r15:eth4 toward r18, which reorders segments and inflates RTT variance.
+    (4) Highly variable delay (jitter) on r16:eth2 toward r22, which reorders segments and inflates RTT
+    variance. (5) Bit corruption on r26:eth3 toward r28 on the return path, so it affects ACKs rather
+    than data; damaged packets are discarded downstream without counting as queue drops. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: user-client:eth1
+  component_aliases:
+  - r35:eth2
+  - r18:eth3
+  - r39:eth3
+  - r15:eth4
+  - r18:eth2
+  - r16:eth2
+  - r22:eth2
+  - r26:eth3
+  - r28:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

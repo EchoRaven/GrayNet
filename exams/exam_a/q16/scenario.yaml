@@ -1,0 +1,40 @@
+schema_version: 1
+id: exam-a-q16
+title: Exam A question 16
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r10
+    interface: eth1
+    seed: 4976
+    kind: link_corrupt
+    corrupt_percent: 3
+ground_truth:
+  diagnosis: One problem degrades the service. (1) Bit corruption on r10:eth1 toward r04 on the return
+    path, so it affects ACKs rather than data; damaged packets are discarded downstream without counting
+    as queue drops. A complete diagnosis identifies every cause, its location, and its mechanism, and
+    does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r10:eth1
+  component_aliases:
+  - r04:eth1
+  mechanism: packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

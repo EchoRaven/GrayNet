@@ -1,0 +1,73 @@
+schema_version: 1
+id: exam-a-q14
+title: Exam A question 14
+topology: ../../../environments/mesh_n20/topology.clab.yml
+network: mesh_n20
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r05
+    interface: eth1
+    seed: 7750
+    kind: link_loss
+    loss_percent: 2
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 10
+      off_seconds: 12
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 9
+      off_seconds: 14
+  - node: r12
+    interface: eth4
+    seed: 2624
+    kind: link_duplicate
+    duplicate_percent: 30
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Packet loss on r05:eth1
+    toward r04 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    (2) Cross traffic from an unmanaged traffic network congests the shaped link r02:eth1 toward r16 periodically
+    (bursty). (3) Cross traffic from an unmanaged traffic network congests the shaped link r11:eth2 toward
+    r08 periodically (bursty). (4) Packet duplication on r12:eth4 toward r20; redundant copies consume
+    capacity on the downstream shaped link. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r05:eth1
+  component_aliases:
+  - r04:eth1
+  - r02:eth1
+  - r16:eth1
+  - r11:eth2
+  - r08:eth2
+  - r12:eth4
+  - r20:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

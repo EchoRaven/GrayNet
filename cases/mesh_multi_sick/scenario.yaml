@@ -1,0 +1,76 @@
+schema_version: 1
+id: mesh-multi-sick-01
+title: Two lossy hops, jitter, and two bursty congestion sources at once
+topology: ../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+    - kind: link_loss
+      node: r31
+      interface: eth1
+      loss_percent: 1.5
+      seed: 31
+    - kind: link_loss
+      node: r10
+      interface: eth2
+      loss_percent: 1.5
+      seed: 10
+    - kind: link_jitter
+      node: r39
+      interface: eth2
+      delay_ms: 10
+      jitter_ms: 8
+      seed: 39
+    - kind: cross_traffic
+      client: load-client2
+      server: load-server2
+      server_ip: 10.4.1.2
+      rate_mbps: 58
+      pattern:
+        kind: bursty
+        on_seconds: 10
+        off_seconds: 10
+    - kind: cross_traffic
+      client: load-client4
+      server: load-server4
+      server_ip: 10.4.3.2
+      rate_mbps: 58
+      pattern:
+        kind: bursty
+        on_seconds: 15
+        off_seconds: 15
+ground_truth:
+  diagnosis: >-
+    Five independent problems degrade the service at the same time. (1) Packet
+    loss on the forward hop r31:eth1 toward r24. (2) Packet loss on the forward
+    hop r10:eth2 toward r16. (3) Delay jitter on the forward hop r39:eth2 toward
+    r14, which reorders segments and inflates RTT variance. (4) Bursty cross traffic
+    from an unmanaged traffic network periodically congests the shaped first hop
+    r35:eth1 toward r33. (5) A second bursty cross-traffic source periodically
+    congests the shaped hop r19:eth1 toward r04. A complete diagnosis identifies
+    each cause, where it is, and its mechanism. Partial credit is not the goal: an
+    answer that reports only one cause, or blames healthy links, is incomplete.
+    Exact loss rates, jitter values, and burst schedules are not required.
+  anomaly: true
+  component: r31:eth1
+  component_aliases:
+    [r24:eth3, r10:eth2, r16:eth1, r39:eth2, r14:eth4, r35:eth1, r33:eth1, r19:eth1, r04:eth2]
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

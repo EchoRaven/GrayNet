@@ -1,0 +1,39 @@
+schema_version: 1
+id: exam-c-q078
+title: Exam C question 78
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client4
+    server: load-server4
+    server_ip: 10.4.3.2
+    rate_mbps: 36
+ground_truth:
+  diagnosis: One problem degrades the service. (1) Cross traffic from an unmanaged traffic network congests
+    the shaped link r19:eth1 toward r04. A complete diagnosis identifies every cause, its location, and
+    its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r19:eth1
+  component_aliases:
+  - r04:eth2
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

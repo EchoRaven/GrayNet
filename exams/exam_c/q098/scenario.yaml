@@ -1,0 +1,78 @@
+schema_version: 1
+id: exam-c-q098
+title: Exam C question 98
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r24
+    interface: eth1
+    seed: 54
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 30
+  - node: r39
+    interface: eth2
+    seed: 8130
+    kind: link_corrupt
+    corrupt_percent: 2
+  - node: user-client
+    interface: eth1
+    seed: 1706
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 50
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 9
+      off_seconds: 11
+  - node: r15
+    interface: eth4
+    seed: 2261
+    kind: link_duplicate
+    duplicate_percent: 30
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Packet reordering on r24:eth1
+    toward r09; out-of-order delivery triggers spurious retransmissions. (2) Bit corruption on r39:eth2
+    toward r14; damaged packets are discarded downstream without counting as queue drops. (3) Packet reordering
+    on user-client:eth1 toward r35; out-of-order delivery triggers spurious retransmissions. (4) Cross
+    traffic from an unmanaged traffic network congests the shaped link r14:eth2 toward r21 periodically
+    (bursty). (5) Packet duplication on r15:eth4 toward r18; redundant copies consume capacity on the
+    downstream shaped link. A complete diagnosis identifies every cause, its location, and its mechanism,
+    and does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r24:eth1
+  component_aliases:
+  - r09:eth3
+  - r39:eth2
+  - r14:eth4
+  - user-client:eth1
+  - r35:eth2
+  - r14:eth2
+  - r21:eth2
+  - r15:eth4
+  - r18:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

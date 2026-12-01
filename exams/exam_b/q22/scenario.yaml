@@ -1,0 +1,68 @@
+schema_version: 1
+id: exam-b-q22
+title: Exam B question 22
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r03
+    interface: eth2
+    seed: 4895
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 30
+  - node: r10
+    interface: eth1
+    seed: 465
+    kind: link_jitter
+    delay_ms: 10
+    jitter_ms: 8
+  - node: user-client
+    interface: eth1
+    seed: 8311
+    kind: link_jitter
+    delay_ms: 10
+    jitter_ms: 8
+  - node: r04
+    interface: eth4
+    seed: 7494
+    kind: link_jitter
+    delay_ms: 10
+    jitter_ms: 8
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Packet reordering on r03:eth2
+    toward r05; out-of-order delivery triggers spurious retransmissions. (2) Highly variable delay (jitter)
+    on r10:eth1 toward r02, which reorders segments and inflates RTT variance. (3) Highly variable delay
+    (jitter) on user-client:eth1 toward r09, which reorders segments and inflates RTT variance. (4) Highly
+    variable delay (jitter) on r04:eth4 toward r10, which reorders segments and inflates RTT variance.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r03:eth2
+  component_aliases:
+  - r05:eth1
+  - r10:eth1
+  - r02:eth1
+  - user-client:eth1
+  - r09:eth2
+  - r04:eth4
+  - r10:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

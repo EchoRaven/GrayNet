@@ -1,0 +1,56 @@
+schema_version: 1
+id: mesh-decoy-01
+title: Hidden capacity limit behind two busy but harmless traffic sources
+topology: ../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+    - kind: link_rate_limit
+      node: r24
+      interface: eth1
+      rate_mbps: 26
+      seed: 24
+    - kind: cross_traffic
+      client: load-client
+      server: load-server
+      server_ip: 10.4.0.2
+      rate_mbps: 12
+      decoy: true
+    - kind: cross_traffic
+      client: load-client3
+      server: load-server3
+      server_ip: 10.4.2.2
+      rate_mbps: 25
+      decoy: true
+ground_truth:
+  diagnosis: >-
+    The only cause of the degradation is a reduced forwarding rate on the forward
+    hop r24:eth1 toward r09. The service queues there and its throughput caps near
+    that rate. Two unmanaged traffic networks also send steady traffic across the
+    service path (over the shaped hops r14:eth2 and r09:eth1), but their load plus
+    the already limited service stays below those links' capacity, so they do not
+    congest them. These busy links are decoys: a correct diagnosis localizes the
+    bottleneck to r24:eth1 and does not blame the cross traffic, the shaped links,
+    or the endpoints.
+  anomaly: true
+  component: r24:eth1
+  component_aliases: [r09:eth3]
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

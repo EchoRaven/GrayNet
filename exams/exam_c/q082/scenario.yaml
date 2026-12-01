@@ -1,0 +1,48 @@
+schema_version: 1
+id: exam-c-q082
+title: Exam C question 82
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r04
+    interface: eth2
+    seed: 7861
+    kind: link_loss
+    loss_percent: 1
+  - node: r14
+    interface: eth4
+    seed: 8148
+    kind: link_loss
+    loss_percent: 1
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet loss on r04:eth2
+    toward r19 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    (2) Packet loss on r14:eth4 toward r39 on the return path, so it affects ACKs rather than data; drops
+    rise without a queue backlog. A complete diagnosis identifies every cause, its location, and its mechanism,
+    and does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r04:eth2
+  component_aliases:
+  - r19:eth1
+  - r14:eth4
+  - r39:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

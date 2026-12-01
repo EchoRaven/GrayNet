@@ -1,0 +1,64 @@
+schema_version: 1
+id: exam-c-q044
+title: Exam C question 44
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r03
+    interface: eth2
+    seed: 2705
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 50
+  - node: r02
+    interface: eth1
+    seed: 2492
+    kind: link_corrupt
+    corrupt_percent: 1
+  - node: r10
+    interface: eth2
+    seed: 206
+    kind: link_loss
+    loss_percent: 2
+  - node: r05
+    interface: eth1
+    seed: 9492
+    kind: link_loss
+    loss_percent: 2
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Packet reordering on r03:eth2
+    toward r05; out-of-order delivery triggers spurious retransmissions. (2) Bit corruption on r02:eth1
+    toward r10 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (3) Packet loss on r10:eth2 toward r04 on the return path,
+    so it affects ACKs rather than data; drops rise without a queue backlog. (4) Packet loss on r05:eth1
+    toward r03 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r03:eth2
+  component_aliases:
+  - r05:eth1
+  - r02:eth1
+  - r10:eth1
+  - r10:eth2
+  - r04:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

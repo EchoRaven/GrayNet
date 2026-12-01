@@ -307,3 +307,9 @@ the model judge's reliability.
 
 See [architecture](docs/architecture.md) and
 [case details](cases/primary_congestion/README.md).
+
+## Hard cases and exams
+
+New gray-failure types, simultaneous faults, generated networks up to 50 nodes, and
+seeded 20-, 50- and 100-question diagnosis exams are described in
+[hard cases and exams](docs/hard-cases.md). First results are in [reports](reports/README.md).

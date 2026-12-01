@@ -1,0 +1,62 @@
+schema_version: 1
+id: exam-b-q48
+title: Exam B question 48
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r33
+    interface: eth2
+    seed: 8344
+    kind: link_jitter
+    delay_ms: 15
+    jitter_ms: 11
+  - node: r23
+    interface: eth3
+    seed: 9825
+    kind: link_jitter
+    delay_ms: 20
+    jitter_ms: 15
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 10
+      off_seconds: 14
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Highly variable delay (jitter)
+    on r33:eth2 toward r38, which reorders segments and inflates RTT variance. (2) Highly variable delay
+    (jitter) on r23:eth3 toward r34, which reorders segments and inflates RTT variance. (3) Cross traffic
+    from an unmanaged traffic network congests the shaped link r35:eth1 toward r33 periodically (bursty).
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r33:eth2
+  component_aliases:
+  - r38:eth3
+  - r23:eth3
+  - r34:eth3
+  - r35:eth1
+  - r33:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

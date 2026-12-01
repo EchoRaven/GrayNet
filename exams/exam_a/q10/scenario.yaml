@@ -1,0 +1,76 @@
+schema_version: 1
+id: exam-a-q10
+title: Exam A question 10
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r03
+    interface: eth2
+    seed: 7421
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r10
+    interface: eth1
+    seed: 3000
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 40
+  - node: r03
+    interface: eth4
+    seed: 7851
+    kind: link_corrupt
+    corrupt_percent: 1
+  - node: r10
+    interface: eth2
+    seed: 4366
+    kind: link_loss
+    loss_percent: 1.5
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 9
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Packet duplication on r03:eth2
+    toward r05; redundant copies consume capacity on the downstream shaped link. (2) Packet reordering
+    on r10:eth1 toward r02; out-of-order delivery triggers spurious retransmissions. (3) Bit corruption
+    on r03:eth4 toward r09 on the return path, so it affects ACKs rather than data; damaged packets are
+    discarded downstream without counting as queue drops. (4) Packet loss on r10:eth2 toward r04 on the
+    return path, so it affects ACKs rather than data; drops rise without a queue backlog. (5) Cross traffic
+    from an unmanaged traffic network congests the shaped link r09:eth1 toward r03 periodically (bursty).
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r03:eth2
+  component_aliases:
+  - r05:eth1
+  - r10:eth1
+  - r02:eth1
+  - r03:eth4
+  - r09:eth1
+  - r10:eth2
+  - r04:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,50 @@
+schema_version: 1
+id: exam-c-q040
+title: Exam C question 40
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r02
+    interface: eth1
+    seed: 7712
+    kind: link_corrupt
+    corrupt_percent: 1
+  - node: r04
+    interface: eth4
+    seed: 9716
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 50
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Bit corruption on r02:eth1
+    toward r10 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (2) Packet reordering on r04:eth4 toward r10; out-of-order
+    delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r02:eth1
+  component_aliases:
+  - r10:eth1
+  - r04:eth4
+  - r10:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,69 @@
+schema_version: 1
+id: exam-c-q019
+title: Exam C question 19
+topology: ../../../environments/two_path/topology.clab.yml
+network: two_path
+environment: ../../../environments/two_path/environment_exam.md
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: user-client
+    interface: eth1
+    seed: 3008
+    kind: link_corrupt
+    corrupt_percent: 1.5
+  - node: r2
+    interface: eth3
+    seed: 6655
+    kind: link_jitter
+    delay_ms: 20
+    jitter_ms: 15
+  - node: user-server
+    interface: eth1
+    seed: 970
+    kind: link_corrupt
+    corrupt_percent: 1
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 15
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Bit corruption on user-client:eth1
+    toward r1; damaged packets are discarded downstream without counting as queue drops. (2) Highly variable
+    delay (jitter) on r2:eth3 toward user-server, which reorders segments and inflates RTT variance. (3)
+    Bit corruption on user-server:eth1 toward r2 on the return path, so it affects ACKs rather than data;
+    damaged packets are discarded downstream without counting as queue drops. (4) Cross traffic from an
+    unmanaged traffic network congests the shaped link r1:eth3 toward r2 periodically (bursty). A complete
+    diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: user-client:eth1
+  component_aliases:
+  - r1:eth1
+  - r2:eth3
+  - user-server:eth1
+  - r1:eth3
+  - r2:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

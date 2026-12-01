@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "codex",
+      "model": "gpt-6-astra",
+      "reasoning_effort": "low",
+      "timeout_seconds": 120,
+      "image_id": "sha256:a5d7d532bbe37f90cfb5259fff68ac475e4a7047cc9a4160a23b41fdc8a62267",
+      "cli_version": "codex-cli 0.158.0"
+    }
+  },
+  "identity_sha256": "8faa8c4ed9ab81c766b6eff83b6a329f8cfec9803b4a97abf936f0b983a76f85",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples are roughly 77% below the healthy workload reference, establishing degraded service.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0033"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Routing places server traffic on r16:eth3 toward r12, where drops increase during the investigation.",
+        "evidence": [
+          "obs-0047",
+          "obs-0020",
+          "obs-0035"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Increasing drops with zero sampled backlog and no overlimits, together with TCP retransmissions, support packet loss limiting throughput.",
+        "evidence": [
+          "obs-0020",
+          "obs-0035",
+          "obs-0018"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated workload comparisons, drop-counter deltas, routing, and TCP statistics support the diagnosis. Low loaded RTT and unchanged r11 drops distinguish it from excess queueing; the answer appropriately leaves the underlying drop cause unresolved.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0033",
+          "obs-0047",
+          "obs-0020",
+          "obs-0035",
+          "obs-0018",
+          "obs-0024",
+          "obs-0034"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

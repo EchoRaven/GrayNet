@@ -1,0 +1,82 @@
+schema_version: 1
+id: exam-c-q097
+title: Exam C question 97
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client3
+    server: load-server3
+    server_ip: 10.4.2.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 14
+      off_seconds: 9
+  - node: r21
+    interface: eth3
+    seed: 265
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 40
+  - node: r24
+    interface: eth1
+    seed: 6420
+    kind: link_duplicate
+    duplicate_percent: 30
+  - node: r10
+    interface: eth2
+    seed: 4686
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 30
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 15
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Cross traffic from an unmanaged
+    traffic network congests the shaped link r09:eth1 toward r15 periodically (bursty). (2) Packet reordering
+    on r21:eth3 toward r19; out-of-order delivery triggers spurious retransmissions. (3) Packet duplication
+    on r24:eth1 toward r09; redundant copies consume capacity on the downstream shaped link. (4) Packet
+    reordering on r10:eth2 toward r16; out-of-order delivery triggers spurious retransmissions. (5) Cross
+    traffic from an unmanaged traffic network congests the shaped link r14:eth2 toward r21 periodically
+    (bursty). A complete diagnosis identifies every cause, its location, and its mechanism, and does not
+    blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r09:eth1
+  component_aliases:
+  - r15:eth1
+  - r21:eth3
+  - r19:eth2
+  - r24:eth1
+  - r09:eth3
+  - r10:eth2
+  - r16:eth1
+  - r14:eth2
+  - r21:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,39 @@
+schema_version: 1
+id: exam-c-q053
+title: Exam C question 53
+topology: ../../../environments/mesh_n20/topology.clab.yml
+network: mesh_n20
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 36
+ground_truth:
+  diagnosis: One problem degrades the service. (1) Cross traffic from an unmanaged traffic network congests
+    the shaped link r02:eth1 toward r16. A complete diagnosis identifies every cause, its location, and
+    its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r02:eth1
+  component_aliases:
+  - r16:eth1
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

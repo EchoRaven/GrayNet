@@ -1,0 +1,58 @@
+schema_version: 1
+id: two-path-mix-01
+title: corruption, client duplication, and bursty congestion at once
+topology: ../../environments/two_path/topology.clab.yml
+network: two_path
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 240
+  faults:
+    - kind: link_corrupt
+      node: r2
+      interface: eth3
+      corrupt_percent: 1
+      seed: 11
+    - kind: link_duplicate
+      node: user-client
+      interface: eth1
+      duplicate_percent: 25
+      seed: 12
+    - kind: cross_traffic
+      client: load-client
+      server: load-server
+      server_ip: 10.4.0.2
+      rate_mbps: 38
+      pattern:
+        kind: bursty
+        on_seconds: 10
+        off_seconds: 10
+ground_truth:
+  diagnosis: >-
+    Three independent problems are active at once. (1) Bit corruption on the
+    r2:eth3--user-server:eth1 access link discards a fraction of data segments
+    without counting them as queue drops. (2) The user-client:eth1--r1:eth1 access
+    link duplicates a share of the client's packets, so redundant copies consume
+    capacity on the 40 Mbps primary link. (3) Bursty cross traffic periodically
+    congests the primary link queue at r1:eth3. A complete diagnosis identifies all
+    three causes, their locations, and mechanisms, and does not blame healthy
+    components. Exact rates and schedules are not required.
+  anomaly: true
+  component: r2:eth3
+  component_aliases: [user-server:eth1, user-client:eth1, r1:eth1, r1:eth3, r2:eth1]
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

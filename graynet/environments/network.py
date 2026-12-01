@@ -76,6 +76,12 @@ class NetworkSpec:
     flows: dict[str, ServiceFlow] | None = None
     service_min_fraction: float | None = None
     hosts: dict[str, FabricHost] | None = None
+    extra_background: tuple[dict[str, str], ...] = ()
+
+    @property
+    def background_pairs(self) -> tuple[dict[str, str], ...]:
+        """Every unmanaged cross-traffic controller pair, default pair first."""
+        return ((self.background,) if self.background else ()) + self.extra_background
 
 
 def _slug(value: Any, field: str) -> str:
@@ -178,7 +184,7 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
     if (
         not isinstance(profile, dict)
         or not required <= set(profile)
-        or set(profile) - required - {"endpoint_cpu_affinity"}
+        or set(profile) - required - {"endpoint_cpu_affinity", "extra_background"}
         or type(profile["schema_version"]) is not int
         or profile["schema_version"] != 1
     ):
@@ -307,6 +313,40 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
             raise ValueError("background controllers must be unmanaged topology endpoints")
     if background:
         _address(background["server_ip"])
+    extra_background = profile.get("extra_background", [])
+    if extra_background and (fabric or case.partial_path is not None or not background):
+        raise ValueError("extra background pairs need the default single-service backend")
+    if not isinstance(extra_background, list):
+        raise ValueError("extra_background must be a list of controller pairs")
+    seen_controllers = {background.get("client"), background.get("server")} - {None}
+    for pair in extra_background:
+        required_pair = {"client", "server", "server_ip", "interface"}
+        if not isinstance(pair, dict) or not required_pair <= set(pair) <= required_pair | {
+            "queue"
+        }:
+            raise ValueError("invalid extra background workload fields")
+        if "queue" in pair:
+            # The shaped router interface this pair's traffic is meant to congest.
+            queue_ref = pair["queue"]
+            if (
+                not isinstance(queue_ref, dict)
+                or set(queue_ref) != {"node", "interface"}
+                or queue_ref["node"] not in routers
+                or queue_ref["interface"] not in all_interfaces[queue_ref["node"]]
+            ):
+                raise ValueError("an extra background queue must be a router interface")
+        for role in ("client", "server"):
+            if (
+                pair[role] not in nodes
+                or pair[role] in managed
+                or pair[role] in seen_controllers
+                or pair["interface"] not in all_interfaces[pair[role]]
+            ):
+                raise ValueError(
+                    "extra background controllers must be distinct unmanaged endpoints"
+                )
+            seen_controllers.add(pair[role])
+        _address(pair["server_ip"])
     flows = None
     hosts = None
     service_min_fraction = None
@@ -374,6 +414,10 @@ def load_network(case: CaseDefinition) -> NetworkSpec:
         flows,
         service_min_fraction,
         hosts,
+        tuple(
+            {**pair, "queue": dict(pair["queue"])} if "queue" in pair else dict(pair)
+            for pair in extra_background
+        ),
     )
 
 

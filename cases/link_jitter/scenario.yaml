@@ -1,0 +1,40 @@
+schema_version: 1
+id: link-jitter-01
+title: delay jitter on the server access link
+topology: ../../environments/two_path/topology.clab.yml
+network: two_path
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_jitter
+  node: r2
+  interface: eth3
+  delay_ms: 30
+  jitter_ms: 25
+  seed: 11
+  duration_seconds: 180
+ground_truth:
+  diagnosis: >-
+    Highly variable delay (jitter) on the r2:eth3--user-server:eth1 access link
+    reorders data segments and inflates RTT variance. TCP treats the reordering as
+    loss, retransmits, and throughput drops. The link stays up and routing is intact.
+    Evidence should show variable RTT or reordering on this link rather than
+    primary-path congestion or endpoint CPU contention. The exact values are not required.
+  anomaly: true
+  component: r2:eth3
+  component_aliases: [user-server:eth1]
+  mechanism: delay
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80

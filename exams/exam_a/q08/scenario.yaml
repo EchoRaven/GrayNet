@@ -1,0 +1,53 @@
+schema_version: 1
+id: exam-a-q08
+title: Exam A question 8
+topology: ../../../environments/mesh_n10/topology.clab.yml
+network: mesh_n10
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 12
+      off_seconds: 15
+  - node: r10
+    interface: eth1
+    seed: 7264
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 50
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Cross traffic from an unmanaged
+    traffic network congests the shaped link r05:eth2 toward r04 periodically (bursty). (2) Packet reordering
+    on r10:eth1 toward r02; out-of-order delivery triggers spurious retransmissions. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: r05:eth2
+  component_aliases:
+  - r04:eth1
+  - r10:eth1
+  - r02:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

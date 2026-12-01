@@ -1,0 +1,50 @@
+schema_version: 1
+id: exam-c-q081
+title: Exam C question 81
+topology: ../../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - node: r24
+    interface: eth3
+    seed: 3759
+    kind: link_corrupt
+    corrupt_percent: 2
+  - node: r33
+    interface: eth2
+    seed: 5347
+    kind: link_reorder
+    delay_ms: 20
+    reorder_percent: 50
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Bit corruption on r24:eth3
+    toward r31 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream without counting as queue drops. (2) Packet reordering on r33:eth2 toward r38; out-of-order
+    delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r24:eth3
+  component_aliases:
+  - r31:eth1
+  - r33:eth2
+  - r38:eth3
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

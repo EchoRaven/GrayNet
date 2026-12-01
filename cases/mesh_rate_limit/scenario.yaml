@@ -1,0 +1,41 @@
+schema_version: 1
+id: mesh-rate-limit-01
+title: Hidden capacity limit on one backbone hop of the 40-router mesh
+topology: ../../environments/large_mesh/topology.clab.yml
+network: large_mesh
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_rate_limit
+  node: r38
+  interface: eth1
+  rate_mbps: 24
+  seed: 23
+  duration_seconds: 240
+ground_truth:
+  diagnosis: >-
+    The forward service hop r38:eth1 toward r31 now forwards at a reduced rate,
+    well below the normal path capacity. The service flow builds a queue there and
+    its throughput caps near that rate, with higher loaded RTT. There is no cross
+    traffic, loss elsewhere, or routing change. Evidence should localize the
+    bottleneck to this interface (for example its queue backlog or a throughput
+    ceiling) rather than blaming the normally shaped backbone links or the
+    unmanaged traffic networks.
+  anomaly: true
+  component: r38:eth1
+  component_aliases: [r31:eth4]
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.20
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.80
