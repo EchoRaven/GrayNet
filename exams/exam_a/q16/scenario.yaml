@@ -19,16 +19,28 @@ fault:
     seed: 4976
     kind: link_corrupt
     corrupt_percent: 3
+  - node: r04
+    interface: eth1
+    seed: 4976
+    kind: link_corrupt
+    corrupt_percent: 3
 ground_truth:
-  diagnosis: One problem degrades the service. (1) Bit corruption on r10:eth1 toward r04 on the return
-    path, so it affects ACKs rather than data; damaged packets are discarded downstream without counting
-    as queue drops. A complete diagnosis identifies every cause, its location, and its mechanism, and
-    does not blame healthy components. Exact rates, values, and schedules are not required.
+  diagnosis: >-
+    One link between r04 and r10 corrupts packets in both directions. Traffic
+    from r04:eth1 to r10 carries data toward the server, and damaged data
+    reduces throughput. Traffic from r10:eth1 to r04 carries acknowledgments
+    back to the client, and some of those are damaged as well. A complete
+    diagnosis identifies the link and explains the evidence for impairment in
+    both directions. Evidence of packet loss across the link without matching
+    queue drops is sufficient when the bit errors themselves are not visible.
+    Exact rates are not required.
   anomaly: true
   component: r10:eth1
   component_aliases:
   - r04:eth1
-  mechanism: packet_loss
+  mechanism: multiple
+  mechanism_aliases:
+  - packet_loss
 validation:
   metric: throughput_mbps
   effect: degraded
