@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Pin the management network on hosts whose Docker address pools are exhausted.
+
+Every subcommand that takes --topo gets a sibling copy of the topology with a
+`mgmt:` block, so deploy, inspect, and destroy agree on the same network."""
+import os
+import sys
+from pathlib import Path
+
+import yaml
+
+args = sys.argv[1:]
+for flag in ("--topo", "-t"):
+    if flag in args:
+        index = args.index(flag) + 1
+        source = Path(args[index])
+        topology = yaml.safe_load(source.read_text())
+        topology["mgmt"] = {
+            "network": os.environ.get("CLAB_MGMT_NETWORK", "graynet-clab"),
+            "ipv4-subnet": os.environ.get("CLAB_MGMT_SUBNET", "10.214.0.0/24"),
+        }
+        pinned = source.with_name(".graynet-mgmt." + source.name)
+        pinned.write_text(yaml.safe_dump(topology, sort_keys=False))
+        args[index] = str(pinned)
+        break
+os.execv("/usr/bin/containerlab", ["containerlab", *args])

@@ -14,7 +14,7 @@ def test_plugin_driver_is_lazy_and_core_execution_needs_no_vendor_import(monkeyp
         name="second-driver", load=lambda: loaded.append(True) or (lambda context, config: driver)
     )
     monkeypatch.setattr("graynet.agents.registry.entry_points", lambda **kwargs: [entry])
-    assert available_drivers() == ("codex", "second-driver") and loaded == []
+    assert available_drivers() == ("claude-code", "codex", "second-driver") and loaded == []
     assert create_driver("second-driver", None, DriverConfig("model", "low")) is driver
     assert loaded == [True]
 

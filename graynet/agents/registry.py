@@ -53,8 +53,26 @@ def _codex(context: DriverContext, config: DriverConfig) -> ManagedDriver:
     )
 
 
+def _claude_code(context: DriverContext, config: DriverConfig) -> ManagedDriver:
+    from graynet.agents.claude_code import ClaudeCodeDriver
+
+    return ClaudeCodeDriver(
+        context.tools,
+        auth_file=context.auth_file,
+        artifacts=context.artifacts,
+        model=config.model,
+        effort=config.reasoning_effort,
+        timeout_seconds=config.timeout_seconds,
+        max_tool_calls=config.max_tool_calls,
+        runtime_context=context.runtime_context,
+    )
+
+
+BUILTIN = {"codex": _codex, "claude-code": _claude_code}
+
+
 def _factories() -> dict[str, Callable[..., ManagedDriver]]:
-    factories = {"codex": _codex}
+    factories = dict(BUILTIN)
     for entry in entry_points(group="graynet.drivers"):
         if entry.name in factories:
             raise ValueError(f"duplicate driver registration: {entry.name}")
@@ -71,7 +89,7 @@ def create_driver(name: str, context: DriverContext, config: DriverConfig) -> Ma
     factories = _factories()
     if name not in factories:
         raise ValueError(f"unknown driver {name}; available: {', '.join(sorted(factories))}")
-    factory = factories[name] if name == "codex" else factories[name]()
+    factory = factories[name] if name in BUILTIN else factories[name]()
     driver = factory(context, config)
     if not all(callable(getattr(driver, method, None)) for method in ("preflight", "diagnose")):
         raise ValueError("driver must implement preflight and diagnose")

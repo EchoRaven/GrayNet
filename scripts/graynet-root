@@ -1,0 +1,23 @@
+#!/bin/bash
+# Run `python -m graynet ...` as root on a host without sudo, through the Docker socket.
+# The checkout, its temp dir, and the Claude credentials file are mounted at their host
+# paths because the Docker daemon resolves bind sources (lab files, agent workspaces)
+# on the host. Results are chowned back to the invoking user.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+creds=${GRAYNET_AUTH_FILE:-$HOME/.claude/.credentials.json}
+mkdir -p "$repo/.runtmp" "$repo/results"
+uid=$(id -u); gid=$(id -g)
+common=$(cd "$(git -C "$repo" rev-parse --git-common-dir)" && pwd)
+name="graynet-runner-$$"
+exec docker run --rm -i --name "$name" \
+  --privileged --pid host --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /var/run/netns:/var/run/netns:rshared \
+  -v "$repo:$repo" -w "$repo" \
+  -v "$common:$common:ro" \
+  -v "$creds:$creds:ro" \
+  -e TMPDIR="$repo/.runtmp" -e PYTHONPATH="$repo" -e PYTHONUNBUFFERED=1 \
+  -e GRAYNET_AUTH_FILE="$creds" \
+  graynet-runner:0.1 \
+  bash -c 'umask 022; python -m graynet "$@"; rc=$?; chown -R '"$uid:$gid"' results diagnostics .runtmp 2>/dev/null; exit $rc' graynet "$@"

@@ -237,7 +237,60 @@ def cpu_statistics(
 def _read_cgroup(pid: str, name: str) -> str:
     # Out-of-band read: a saturated endpoint must not starve the diagnostic
     # process. Neither path nor PID is supplied by the evaluated agent.
-    return Path(f"/proc/{pid}/root/sys/fs/cgroup/{name}").read_text(encoding="utf-8")
+    #
+    # Callers expect cgroup v2 semantics (cpu.max/cpu.stat/cpuset.cpus.effective).
+    # On a cgroup v2 unified host the file is read directly; on a legacy cgroup v1
+    # (or hybrid) host those unified files do not exist, so we translate the
+    # equivalent v1 controller files into the v2 wire format the callers parse.
+    base = Path(f"/proc/{pid}/root/sys/fs/cgroup")
+    try:
+        return (base / name).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return _read_cgroup_v1(base, name)
+
+
+def _cgroup_v1_controller_dir(base: Path, controller: str) -> Path:
+    """Find each CPU controller independently, including combined mounts."""
+    for candidate in (controller, "cpu,cpuacct", "cpuacct,cpu"):
+        if (base / candidate).is_dir():
+            return base / candidate
+    return base / controller
+
+
+def _read_cgroup_v1(base: Path, name: str) -> str:
+    """Translate a cgroup v1 controller into the v2 file `name` the callers expect."""
+    if name == "cpu.max":
+        cpu = _cgroup_v1_controller_dir(base, "cpu")
+        quota = (cpu / "cpu.cfs_quota_us").read_text(encoding="utf-8").strip()
+        period = (cpu / "cpu.cfs_period_us").read_text(encoding="utf-8").strip()
+        body = f"max {period}" if quota in {"-1", ""} else f"{quota} {period}"
+        return body + "\n"
+    if name == "cpu.stat":
+        cpu = _cgroup_v1_controller_dir(base, "cpu")
+        stat: dict[str, int] = {}
+        for line in (cpu / "cpu.stat").read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1].lstrip("-").isdigit():
+                stat[parts[0]] = int(parts[1])
+        accounting = _cgroup_v1_controller_dir(base, "cpuacct")
+        usage_ns = int((accounting / "cpuacct.usage").read_text(encoding="utf-8").strip())
+        lines = [
+            f"usage_usec {usage_ns // 1000}",
+            f"nr_periods {stat.get('nr_periods', 0)}",
+            f"nr_throttled {stat.get('nr_throttled', 0)}",
+            # v1 reports throttled_time in nanoseconds; v2 uses microseconds.
+            f"throttled_usec {stat.get('throttled_time', 0) // 1000}",
+        ]
+        return "\n".join(lines) + "\n"
+    if name == "cpuset.cpus.effective":
+        cpuset = base / "cpuset"
+        for fname in ("cpuset.effective_cpus", "cpuset.cpus"):
+            try:
+                return (cpuset / fname).read_text(encoding="utf-8")
+            except FileNotFoundError:
+                continue
+        raise FileNotFoundError(f"cpuset effective cpus unavailable under {cpuset}")
+    raise FileNotFoundError(f"no cgroup v1 fallback for {name!r}")
 
 
 def validate_command(node: str, argv: list[str], policy: DiagnosticPolicy = DEFAULT_POLICY) -> None:
