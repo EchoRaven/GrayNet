@@ -128,22 +128,57 @@ class KeyPool:
                 stream.write(self._tag(key) + "\n")
 
 
+INFRA_ATTEMPTS = 3
+
+
 def finished(directory: Path) -> bool:
+    """A finished run is one the model was judged on. Runs cut off by a spent key, a
+    rate limit, or a lab failure (deploy, BGP, teardown) are retried, up to
+    INFRA_ATTEMPTS lab failures per question."""
     if not directory.is_dir():
         return False
+    infra = 0
     for run in directory.iterdir():
         result = run / "result.json"
-        if result.is_file():
-            try:
-                data = json.loads(result.read_text())
-            except ValueError:
-                continue
-            # A run cut off by a usage limit or infra error is retried.
-            error = (data.get("run") or {}).get("agent_error") or ""
-            if any(word in error.lower() for word in (*KEY_SPENT, "rate_limit", "overloaded")):
-                continue
-            return True
-    return False
+        if not result.is_file():
+            continue
+        try:
+            data = (json.loads(result.read_text()).get("run")) or {}
+        except ValueError:
+            continue
+        error = (data.get("agent_error") or "").lower()
+        if any(word in error for word in (*KEY_SPENT, "rate_limit", "overloaded")):
+            continue
+        if data.get("status") == "error" or error.startswith("sessionerror"):
+            infra += 1
+            continue
+        return True
+    return infra >= INFRA_ATTEMPTS
+
+
+def teardown(topology: Path, log) -> None:
+    """Destroy any lab still running from this topology (a lost teardown keeps its
+    management addresses and breaks the next large lab)."""
+    pinned = topology.with_name(".graynet-mgmt." + topology.name)
+    left = subprocess.run(
+        ["docker", "ps", "-q", "--filter", f"label=clab-topo-file={pinned}"],
+        capture_output=True, text=True, check=False,
+    ).stdout.split()
+    if not left or not pinned.is_file():
+        return
+    log(f"destroying {len(left)} leftover containers of {topology.parent.name}")
+    repo = str(REPOSITORY)
+    subprocess.run(
+        [
+            "docker", "run", "--rm", "--privileged", "--pid", "host", "--network", "host",
+            "-v", "/var/run/docker.sock:/var/run/docker.sock",
+            "-v", "/var/run/netns:/var/run/netns:rshared",
+            "-v", f"{repo}:{repo}", "-w", repo,
+            "--entrypoint", "/usr/bin/containerlab", "graynet-runner:0.1",
+            "destroy", "--topo", str(pinned), "--cleanup",
+        ],
+        capture_output=True, text=True, check=False,
+    )
 
 
 def main() -> int:
@@ -167,12 +202,15 @@ def main() -> int:
     args = parser.parse_args()
     cases = [] if args.no_cases else list(CASES)
     foundation: set[str] = set()
+    topology: dict[str, Path] = {}
     if not args.no_exam:
         exam = Path(args.exam)
         key = json.loads((REPOSITORY / exam / "answer_key.json").read_text())
         for q in key["questions"]:
             path = str(exam.parent / q["case"])
             cases.append(path)
+            if q.get("network"):
+                topology[path] = REPOSITORY / "environments" / q["network"] / "topology.clab.yml"
             if q.get("foundation"):
                 foundation.add(path)
     if args.only:
@@ -190,7 +228,7 @@ def main() -> int:
     items = [(m, c) for m, c in items if order.index(c) % args.lanes == args.lane]
     if args.lanes > 1:
         os.environ["CLAB_MGMT_NETWORK"] = f"graynet-clab{args.lane}"
-        os.environ["CLAB_MGMT_SUBNET"] = f"10.214.{args.lane}.0/24"
+        os.environ["CLAB_MGMT_SUBNET"] = f"10.214.{4 * args.lane}.0/22"
         os.environ["GRAYNET_AGENT_SUBNET_PREFIX"] = f"10.{213 - args.lane}"
     log_path = args.root / (f"matrix-lane{args.lane}.log" if args.lanes > 1 else "matrix.log")
     args.root.mkdir(parents=True, exist_ok=True)
@@ -217,6 +255,8 @@ def main() -> int:
             os.environ["GRAYNET_AUTH_FILE"] = str(key_file)
         else:
             ensure_token(timeout + 1800, log)
+        if case in topology:
+            teardown(topology[case], log)
         output = target / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         target.mkdir(parents=True, exist_ok=True)
         log(f"start {model} {case} timeout={timeout} calls={calls}")
@@ -246,6 +286,8 @@ def main() -> int:
             f"case={summary.get('status')} agent={summary.get('agent_status')} "
             f"cls={summary.get('classification')} {time.monotonic() - started:.0f}s"
         )
+        if case in topology:
+            teardown(topology[case], log)
         error = (summary.get("agent_error") or "").lower()
         if pool and any(word in error for word in KEY_SPENT):
             pool.retire(key_file)
@@ -254,6 +296,9 @@ def main() -> int:
         elif "rate_limit" in error or "overloaded" in error:
             time.sleep(120)
             queue.insert(0, (model, case))
+        elif not finished(target):
+            log(f"lab failure on {case}; queued for retry")
+            queue.append((model, case))
     log("matrix complete")
     return 0
 
