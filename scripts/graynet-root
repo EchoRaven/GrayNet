@@ -19,5 +19,6 @@ exec docker run --rm -i --name "$name" \
   -v "$creds:$creds:ro" \
   -e TMPDIR="$repo/.runtmp" -e PYTHONPATH="$repo" -e PYTHONUNBUFFERED=1 \
   -e GRAYNET_AUTH_FILE="$creds" \
+  -e CLAB_MGMT_NETWORK -e CLAB_MGMT_SUBNET -e GRAYNET_AGENT_SUBNET_PREFIX \
   graynet-runner:0.1 \
   bash -c 'umask 022; python -m graynet "$@"; rc=$?; chown -R '"$uid:$gid"' results diagnostics .runtmp 2>/dev/null; exit $rc' graynet "$@"

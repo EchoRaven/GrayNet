@@ -8,7 +8,9 @@ run directory is skipped. The agent is graded offline later (scripts/judge_claud
 """
 
 import argparse
+import fcntl
 import json
+import os
 import subprocess
 import sys
 import time
@@ -40,8 +42,9 @@ CASES = [
 
 
 def budget(case: str) -> tuple[int, int]:
-    """Same budgets as the Codex runs in reports/: two-path 300 s / 64, larger 900 s / 150."""
-    if case.startswith("exams/"):
+    """Same budgets as the Codex runs in reports/: two-path 300 s / 64, larger 900 s / 150.
+    Exams and GraynetBench-200 use 900 s / 150 for every question."""
+    if case.startswith(("exams/", "bench/")):
         return 900, 150
     return (900, 150) if "/mesh_" in case else (300, 64)
 
@@ -52,7 +55,15 @@ def token_seconds_left() -> float:
 
 
 def ensure_token(needed: int, log) -> None:
-    """Never refresh inside a container; let the host CLI rotate the login when it expires."""
+    """Never refresh inside a container; let the host CLI rotate the login when it expires.
+    Lanes share one login, so only one process may check or refresh it at a time."""
+    lock = CREDENTIALS.with_name(".graynet-refresh.lock")
+    with lock.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        _ensure_token(needed, log)
+
+
+def _ensure_token(needed: int, log) -> None:
     left = token_seconds_left()
     if left >= needed:
         return
@@ -97,14 +108,40 @@ def main() -> int:
     parser.add_argument("--no-exam", action="store_true")
     parser.add_argument("--only", nargs="*", help="restrict to these case paths")
     parser.add_argument("--root", type=Path, default=REPOSITORY / "results" / "claude-matrix")
+    parser.add_argument("--effort", help="Claude Code --effort level for the agent")
+    parser.add_argument(
+        "--spec", action="append", default=[],
+        help="MODEL:all or MODEL:foundation; replaces --models (foundation runs come first)",
+    )
+    parser.add_argument("--lanes", type=int, default=1, help="parallel lanes in total")
+    parser.add_argument("--lane", type=int, default=0, help="this process's lane, 0-based")
     args = parser.parse_args()
     cases = [] if args.no_cases else list(CASES)
+    foundation: set[str] = set()
     if not args.no_exam:
-        key = json.loads((REPOSITORY / args.exam / "answer_key.json").read_text())
-        cases += [f"exams/{q['case']}" for q in key["questions"]]
+        exam = Path(args.exam)
+        key = json.loads((REPOSITORY / exam / "answer_key.json").read_text())
+        for q in key["questions"]:
+            path = str(exam.parent / q["case"])
+            cases.append(path)
+            if q.get("foundation"):
+                foundation.add(path)
     if args.only:
         cases = [c for c in cases if c in args.only]
-    log_path = args.root / "matrix.log"
+    if args.spec:
+        specs = [tuple(spec.split(":", 1)) for spec in args.spec]
+        first = [(m, c) for m, sel in specs if sel == "foundation" for c in cases if c in foundation]
+        first += [(m, c) for m, sel in specs if sel == "all" for c in cases if c in foundation]
+        rest = [(m, c) for m, sel in specs if sel == "all" for c in cases if c not in foundation]
+        items = sorted(first, key=lambda item: cases.index(item[1])) + rest
+    else:
+        items = [(m, c) for c in cases for m in args.models]
+    items = items[args.lane :: args.lanes]
+    if args.lanes > 1:
+        os.environ["CLAB_MGMT_NETWORK"] = f"graynet-clab{args.lane}"
+        os.environ["CLAB_MGMT_SUBNET"] = f"10.214.{args.lane}.0/24"
+        os.environ["GRAYNET_AGENT_SUBNET_PREFIX"] = f"10.{213 - args.lane}"
+    log_path = args.root / (f"matrix-lane{args.lane}.log" if args.lanes > 1 else "matrix.log")
     args.root.mkdir(parents=True, exist_ok=True)
 
     def log(text: str) -> None:
@@ -113,41 +150,41 @@ def main() -> int:
         with log_path.open("a") as stream:
             stream.write(line + "\n")
 
-    for case in cases:
+    for model, case in items:
         timeout, calls = budget(case)
-        for model in args.models:
-            target = args.root / model / case.replace("/", "__")
-            if finished(target):
-                continue
-            ensure_token(timeout + 1800, log)
-            output = target / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-            target.mkdir(parents=True, exist_ok=True)
-            log(f"start {model} {case} timeout={timeout} calls={calls}")
-            started = time.monotonic()
-            with (target / "console.log").open("a") as console:
-                process = subprocess.run(
-                    [
-                        str(REPOSITORY / "scripts" / "graynet-root"),
-                        "run-case", case,
-                        "--agent", "claude-code",
-                        "--model", model,
-                        "--evaluation", "classification",
-                        "--timeout", str(timeout),
-                        "--max-tool-calls", str(calls),
-                        "--output", str(output),
-                    ],
-                    cwd=REPOSITORY, stdout=console, stderr=subprocess.STDOUT, check=False,
-                )
-            summary = {}
-            try:
-                summary = json.loads((output / "result.json").read_text())["run"]
-            except (OSError, ValueError, KeyError):
-                pass
-            log(
-                f"done  {model} {case} rc={process.returncode} "
-                f"case={summary.get('status')} agent={summary.get('agent_status')} "
-                f"cls={summary.get('classification')} {time.monotonic() - started:.0f}s"
+        target = args.root / model / case.replace("/", "__")
+        if finished(target):
+            continue
+        ensure_token(timeout + 1800, log)
+        output = target / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        target.mkdir(parents=True, exist_ok=True)
+        log(f"start {model} {case} timeout={timeout} calls={calls}")
+        started = time.monotonic()
+        with (target / "console.log").open("a") as console:
+            process = subprocess.run(
+                [
+                    str(REPOSITORY / "scripts" / "graynet-root"),
+                    "run-case", case,
+                    "--agent", "claude-code",
+                    "--model", model,
+                    "--evaluation", "classification",
+                    "--timeout", str(timeout),
+                    "--max-tool-calls", str(calls),
+                    *(["--reasoning-effort", args.effort] if args.effort else []),
+                    "--output", str(output),
+                ],
+                cwd=REPOSITORY, stdout=console, stderr=subprocess.STDOUT, check=False,
             )
+        summary = {}
+        try:
+            summary = json.loads((output / "result.json").read_text())["run"]
+        except (OSError, ValueError, KeyError):
+            pass
+        log(
+            f"done  {model} {case} rc={process.returncode} "
+            f"case={summary.get('status')} agent={summary.get('agent_status')} "
+            f"cls={summary.get('classification')} {time.monotonic() - started:.0f}s"
+        )
     log("matrix complete")
     return 0
 
