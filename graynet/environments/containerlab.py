@@ -496,7 +496,10 @@ class ContainerlabBackend:
         last_error: Exception | None = None
         # Multi-hop BGP meshes need time for sessions and then best paths.
         large = len(self.network.bgp_peers) > 4
-        for _ in range(90 if large else 30):
+        # Busy hosts converge 150-200 node meshes slowly; GRAYNET_ROUTING_WAIT_ROUNDS
+        # raises the number of checks for large meshes (default 90).
+        rounds = int(os.environ.get("GRAYNET_ROUTING_WAIT_ROUNDS", "90")) if large else 30
+        for _ in range(rounds):
             try:
                 for node in self.network.bgp_peers:
                     self._bgp_summary(node)
