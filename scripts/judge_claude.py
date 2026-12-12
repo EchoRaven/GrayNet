@@ -76,7 +76,11 @@ class HostClaudeJudge:
             env = {
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "HOME": home,
-                "CLAUDE_CODE_OAUTH_TOKEN": token,
+                **(
+                    {"ANTHROPIC_API_KEY": token.removeprefix("apikey:")}
+                    if token.startswith("apikey:")
+                    else {"CLAUDE_CODE_OAUTH_TOKEN": token}
+                ),
                 "DISABLE_AUTOUPDATER": "1",
                 "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
                 "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",

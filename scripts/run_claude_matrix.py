@@ -9,6 +9,7 @@ run directory is skipped. The agent is graded offline later (scripts/judge_claud
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import subprocess
@@ -82,6 +83,51 @@ def _ensure_token(needed: int, log) -> None:
     raise SystemExit("could not refresh the Claude login")
 
 
+KEY_SPENT = ("credit balance", "billing", "usage limit", "spend limit", "quota")
+
+
+class KeyPool:
+    """API keys used in order; a key that runs out of credit is skipped for good.
+
+    The active key is written as {"ANTHROPIC_API_KEY": ...} to a 0600 file the agent
+    runtime reads; lanes share the pool under a file lock."""
+
+    def __init__(self, keys_file: Path):
+        self.keys_file = keys_file
+        self.state = keys_file.with_name("graynet-keys-spent")
+        self.active = keys_file.with_name("graynet-claude-api.json")
+        self.lock = keys_file.with_name(".graynet-keys.lock")
+
+    def _keys(self) -> list[str]:
+        return [k.strip() for k in self.keys_file.read_text().splitlines() if k.strip()]
+
+    def _spent(self) -> set[str]:
+        return set(self.state.read_text().split()) if self.state.exists() else set()
+
+    @staticmethod
+    def _tag(key: str) -> str:
+        return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+    def current(self) -> Path | None:
+        with self.lock.open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            spent = self._spent()
+            for key in self._keys():
+                if self._tag(key) not in spent:
+                    descriptor = os.open(self.active, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(descriptor, "w") as stream:
+                        json.dump({"ANTHROPIC_API_KEY": key}, stream)
+                    return self.active
+            return None
+
+    def retire(self, key_file: Path) -> None:
+        key = json.loads(key_file.read_text())["ANTHROPIC_API_KEY"]
+        with self.lock.open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            with self.state.open("a") as stream:
+                stream.write(self._tag(key) + "\n")
+
+
 def finished(directory: Path) -> bool:
     if not directory.is_dir():
         return False
@@ -94,7 +140,7 @@ def finished(directory: Path) -> bool:
                 continue
             # A run cut off by a usage limit or infra error is retried.
             error = (data.get("run") or {}).get("agent_error") or ""
-            if "usage limit" in error.lower() or "rate_limit" in error.lower():
+            if any(word in error.lower() for word in (*KEY_SPENT, "rate_limit", "overloaded")):
                 continue
             return True
     return False
@@ -112,6 +158,9 @@ def main() -> int:
     parser.add_argument(
         "--spec", action="append", default=[],
         help="MODEL:all or MODEL:foundation; replaces --models (foundation runs come first)",
+    )
+    parser.add_argument(
+        "--api-keys", type=Path, help="file of Anthropic API keys, one per line; no Max login"
     )
     parser.add_argument("--lanes", type=int, default=1, help="parallel lanes in total")
     parser.add_argument("--lane", type=int, default=0, help="this process's lane, 0-based")
@@ -152,12 +201,22 @@ def main() -> int:
         with log_path.open("a") as stream:
             stream.write(line + "\n")
 
-    for model, case in items:
+    pool = KeyPool(args.api_keys) if args.api_keys else None
+    queue = list(items)
+    while queue:
+        model, case = queue.pop(0)
         timeout, calls = budget(case)
         target = args.root / model / case.replace("/", "__")
         if finished(target):
             continue
-        ensure_token(timeout + 1800, log)
+        if pool:
+            key_file = pool.current()
+            if key_file is None:
+                log("all API keys are spent; stopping")
+                return 1
+            os.environ["GRAYNET_AUTH_FILE"] = str(key_file)
+        else:
+            ensure_token(timeout + 1800, log)
         output = target / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         target.mkdir(parents=True, exist_ok=True)
         log(f"start {model} {case} timeout={timeout} calls={calls}")
@@ -187,6 +246,14 @@ def main() -> int:
             f"case={summary.get('status')} agent={summary.get('agent_status')} "
             f"cls={summary.get('classification')} {time.monotonic() - started:.0f}s"
         )
+        error = (summary.get("agent_error") or "").lower()
+        if pool and any(word in error for word in KEY_SPENT):
+            pool.retire(key_file)
+            log(f"API key retired after: {error[:160]}")
+            queue.insert(0, (model, case))
+        elif "rate_limit" in error or "overloaded" in error:
+            time.sleep(120)
+            queue.insert(0, (model, case))
     log("matrix complete")
     return 0
 
