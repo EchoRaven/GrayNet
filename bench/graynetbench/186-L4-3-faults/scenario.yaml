@@ -1,0 +1,67 @@
+schema_version: 1
+id: gnb-186
+title: GraynetBench question 186 (hardest)
+topology: ../../../environments/gnb_186/topology.clab.yml
+network: gnb_186
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 9
+  - kind: link_loss
+    node: r15
+    interface: eth1
+    loss_percent: 1.5
+    seed: 4954
+  - kind: link_loss_burst
+    node: r05
+    interface: eth5
+    enter_percent: 1
+    leave_percent: 20
+    seed: 7114
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 12
+    decoy: true
+ground_truth:
+  diagnosis: '3 independent problems degrade the service at the same time. (1) Bursts of cross traffic
+    from an unmanaged traffic network congest the shaped link r03:eth1 periodically. (2) Packet loss on
+    r15:eth1 toward r07; drops rise without a queue backlog. (3) Packet loss in bursts on r05:eth5 toward
+    r11. Decoys that must not be blamed: An unmanaged traffic network sends light steady traffic over
+    r31:eth1, which stays below that link''s capacity. A complete diagnosis identifies every cause, its
+    location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules
+    are not required.'
+  anomaly: true
+  component: r03:eth1
+  component_aliases:
+  - r15:eth1
+  - r07:eth3
+  - r05:eth5
+  - r11:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

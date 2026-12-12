@@ -1,0 +1,53 @@
+schema_version: 1
+id: gnb-190
+title: GraynetBench question 190 (hardest)
+topology: ../../../environments/gnb_190/topology.clab.yml
+network: gnb_190
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_down
+    node: r04
+    interface: eth4
+  - kind: link_loss
+    node: r14
+    interface: eth1
+    loss_percent: 1
+    seed: 9542
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 12
+    decoy: true
+ground_truth:
+  diagnosis: '2 independent problems degrade the service at the same time. (1) r04:eth4 toward r08 is
+    down; routing fails over to a longer path across a lower-capacity backup link. (2) Packet loss on
+    r14:eth1 toward r10; drops rise without a queue backlog. Decoys that must not be blamed: An unmanaged
+    traffic network sends light steady traffic over r18:eth1, which stays below that link''s capacity.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r04:eth4
+  component_aliases:
+  - r08:eth1
+  - r14:eth1
+  - r10:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

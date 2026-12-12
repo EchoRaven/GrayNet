@@ -6,6 +6,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any
 
+from graynet.environments.extra_faults import EXTRA_FAULTS
 from graynet.runtime.commands import run_process
 
 if TYPE_CHECKING:
@@ -38,14 +39,22 @@ NETEM_IMPAIRMENTS: dict[str, tuple[tuple[str, float], ...]] = {
     "link_corrupt": (("corrupt_percent", 20),),
     "link_duplicate": (("duplicate_percent", 50),),
     "link_rate_limit": (("rate_mbps", 10000),),
+    # Gilbert-Elliott loss: enter a loss burst with enter_percent, leave it with leave_percent.
+    "link_loss_burst": (("enter_percent", 50), ("leave_percent", 100)),
+    # A short queue behind a small delay: bursts overflow it and drop.
+    "link_shallow_buffer": (("delay_ms", 100), ("limit_packets", 1000)),
 }
-LINK_FAULTS = ("link_loss", "link_delay", *NETEM_IMPAIRMENTS)
+# Token-bucket policing: drops above the rate with almost no queue.
+POLICER_FIELDS = (("rate_mbps", 10000), ("burst_kbytes", 1000))
+LINK_FAULTS = ("link_loss", "link_delay", *NETEM_IMPAIRMENTS, "link_policer")
 # Unresponsive UDP above a shaper's rate overflows it by thousands of packets per
 # measurement; a healthy TCP flow alone produces at most occasional drops.
 MIN_CONGESTION_DROPS = 100
 
 
 class FaultController:
+    changes_routing = False
+
     def __init__(self, backend: "ContainerlabBackend", spec: dict[str, Any] | None = None) -> None:
         self.backend = backend
         self.spec = backend.case.fault if spec is None else spec
@@ -81,7 +90,7 @@ class FaultController:
                     "duration_seconds",
                     *(field for field, _ in fields),
                 }
-                for kind, fields in NETEM_IMPAIRMENTS.items()
+                for kind, fields in (*NETEM_IMPAIRMENTS.items(), ("link_policer", POLICER_FIELDS))
             },
         }
         if self.kind not in allowed or set(self.spec) - allowed[self.kind]:
@@ -131,12 +140,13 @@ class FaultController:
                 raise ValueError("link impairment needs an existing managed data-plane interface")
             if (self.node, self.interface) == (backend.queue_node, backend.queue_interface):
                 raise ValueError("do not replace the operational shaper with a fault injector")
-            if self.kind in NETEM_IMPAIRMENTS:
+            if self.kind in NETEM_IMPAIRMENTS or self.kind == "link_policer":
                 if backend.case.partial_path is not None:
                     raise ValueError("partial path cases only support steady link loss")
+                fields = NETEM_IMPAIRMENTS.get(self.kind, POLICER_FIELDS)
                 self.values = {
                     field: positive(self.spec.get(field), field, maximum)
-                    for field, maximum in NETEM_IMPAIRMENTS[self.kind]
+                    for field, maximum in fields
                 }
                 self.value = next(iter(self.values.values()))
             else:
@@ -175,8 +185,25 @@ class FaultController:
             "link_corrupt": ["corrupt", f"{values.get('corrupt_percent', 0):g}%"],
             "link_duplicate": ["duplicate", f"{values.get('duplicate_percent', 0):g}%"],
             "link_rate_limit": ["rate", f"{values.get('rate_mbps', 0):g}mbit"],
+            "link_loss_burst": [
+                "loss",
+                "gemodel",
+                f"{values.get('enter_percent', 0):g}%",
+                f"{values.get('leave_percent', 0):g}%",
+            ],
+            # A later limit overrides the default netem limit.
+            "link_shallow_buffer": [
+                "delay",
+                f"{values.get('delay_ms', 0):g}ms",
+                "limit",
+                str(int(values.get("limit_packets", 1))),
+            ],
         }[self.kind]
         return [*options, "seed", str(self.seed)]
+
+    @property
+    def qdisc(self) -> str:
+        return "tbf" if self.kind == "link_policer" else "netem"
 
     def verify(self, phase: str) -> None:
         expected = phase == "incident" and self.kind != "none"
@@ -203,7 +230,7 @@ class FaultController:
                     else loss == 0
                 )
             else:
-                matched = ("qdisc netem" in raw) == expected
+                matched = (f"qdisc {self.qdisc}" in raw) == expected
             if not matched:
                 raise RuntimeError(f"link impairment state changed during {phase}")
         elif self.kind == "endpoint_overload":
@@ -245,6 +272,28 @@ class FaultController:
             if not uses_neutral_queue and existing.strip() and "qdisc noqueue" not in existing:
                 self.started = False
                 raise RuntimeError("refusing to replace an existing operational queue")
+            if self.kind == "link_policer":
+                burst = f"{self.values['burst_kbytes']:g}kb"
+                self.backend._docker(
+                    self.node,
+                    "tc",
+                    "qdisc",
+                    "add",
+                    "dev",
+                    self.interface,
+                    "root",
+                    "tbf",
+                    "rate",
+                    f"{self.values['rate_mbps']:g}mbit",
+                    "burst",
+                    burst,
+                    "limit",
+                    burst,
+                )
+                self.active = True
+                time.sleep(1)
+                self.verify("incident")
+                return
             option = self.netem_options()
             self.backend._docker(
                 self.node,
@@ -515,8 +564,12 @@ class CompositeFault:
                 not isinstance(pattern, dict) or pattern.get("kind") != "bursty"
             ):
                 raise ValueError("composite cross traffic may be sustained or bursty only")
-            controller = (ScheduledTraffic if pattern else FaultController)(backend, child)
-            if controller.kind in LINK_FAULTS:
+            controller = make_controller(backend, child)
+            if controller.kind in LINK_FAULTS or controller.kind in EXTRA_FAULTS:
+                if not hasattr(controller, "interface"):
+                    self.children.append(controller)
+                    self.decoys.append(decoy)
+                    continue
                 target = (controller.node, controller.interface)
                 if target in links:
                     raise ValueError("composite children cannot share an impaired interface")
@@ -536,6 +589,10 @@ class CompositeFault:
                     raise ValueError("a composite fault supports one endpoint overload")
             self.children.append(controller)
             self.decoys.append(decoy)
+
+    @property
+    def changes_routing(self) -> bool:
+        return any(child.changes_routing for child in self.children)
 
     def verify(self, phase: str) -> None:
         for child in self.children:
@@ -591,9 +648,15 @@ class CompositeFault:
             raise RuntimeError("composite fault cleanup failed: " + "; ".join(errors))
 
 
-def build_fault(backend: "ContainerlabBackend") -> FaultController | CompositeFault:
+def make_controller(backend: "ContainerlabBackend", spec: dict[str, Any]) -> Any:
+    if spec.get("kind") in EXTRA_FAULTS:
+        return EXTRA_FAULTS[spec["kind"]](backend, spec)
+    if spec.get("pattern"):
+        return ScheduledTraffic(backend, spec)
+    return FaultController(backend, spec)
+
+
+def build_fault(backend: "ContainerlabBackend") -> Any:
     if backend.case.fault.get("kind") == "composite":
         return CompositeFault(backend)
-    if backend.case.fault.get("pattern"):
-        return ScheduledTraffic(backend)
-    return FaultController(backend)
+    return make_controller(backend, backend.case.fault)

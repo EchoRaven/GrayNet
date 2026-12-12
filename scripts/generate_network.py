@@ -69,6 +69,107 @@ def build_graph(rng: random.Random, count: int, extra_ratio: float) -> list[tupl
     return sorted(edges)
 
 
+FAMILIES = ("mesh", "leafspine", "tree", "ring", "scalefree")
+
+
+def _edge(a: int, b: int) -> tuple[int, int]:
+    return (min(a, b), max(a, b))
+
+
+def build_leafspine(rng: random.Random, count: int) -> list[tuple[int, int]]:
+    """Multi-pod data-center Clos: two super-spine planes, pods of two spines and leaves."""
+    if count < 10:
+        raise SystemExit("a leaf-spine fabric needs at least 10 routers")
+    supers = [0, 1]
+    edges: set[tuple[int, int]] = set()
+    node = 2
+    pods: list[list[int]] = []
+    while node < count:
+        leaves = rng.randint(2, 5)
+        if count - node - 2 - leaves < 4:  # Fold a too-small remainder into this pod.
+            leaves = count - node - 2
+        spines = [node, node + 1]
+        members = list(range(node + 2, node + 2 + leaves))
+        for plane, spine in enumerate(spines):
+            edges.add(_edge(spine, supers[plane]))
+            for leaf in members:
+                edges.add(_edge(spine, leaf))
+        pods.append(members)
+        node += 2 + leaves
+    if len(pods) < 2:
+        raise SystemExit("a leaf-spine fabric needs at least two pods")
+    return sorted(edges)
+
+
+def build_tree(rng: random.Random, count: int) -> list[tuple[int, int]]:
+    """Campus hierarchy: two linked cores, then levels whose nodes are dual-homed upward."""
+    fanout = rng.choice([2, 3])
+    edges = {(0, 1)}
+    previous = [0, 1]
+    node = 2
+    while node < count:
+        size = min(len(previous) * fanout, count - node)
+        level = list(range(node, node + size))
+        for i, child in enumerate(level):
+            first = (i * len(previous)) // size
+            edges.add(_edge(child, previous[first]))
+            edges.add(_edge(child, previous[(first + 1) % len(previous)]))
+        previous, node = level, node + size
+    return sorted(edges)
+
+
+def build_ring(rng: random.Random, count: int) -> list[tuple[int, int]]:
+    """Metro rings: one ring when small, otherwise a core ring with access rings."""
+    if count <= 16:
+        return sorted(_edge(i, (i + 1) % count) for i in range(count))
+    core = max(4, round(math.sqrt(count / 2)))
+    edges = {_edge(i, (i + 1) % core) for i in range(core)}
+    node, anchor = core, 0
+    while node < count:
+        size = min(rng.randint(3, 6), count - node)
+        chain = [anchor % core, *range(node, node + size), (anchor + 1) % core]
+        edges.update(_edge(a, b) for a, b in zip(chain, chain[1:], strict=False))
+        node += size
+        anchor += 1
+    return sorted(edges)
+
+
+def build_scalefree(rng: random.Random, count: int) -> list[tuple[int, int]]:
+    """Preferential attachment (two links per new router): a few busy hub routers."""
+    edges = {(0, 1), (0, 2), (1, 2)}
+    targets = [0, 0, 1, 1, 2, 2]
+    for node in range(3, count):
+        chosen: set[int] = set()
+        while len(chosen) < 2:
+            chosen.add(rng.choice(targets))
+        for other in chosen:
+            edges.add(_edge(node, other))
+            targets += [node, other]
+    return sorted(edges)
+
+
+def build_family(
+    rng: random.Random, family: str, count: int, extra_ratio: float
+) -> list[tuple[int, int]]:
+    if family == "mesh":
+        edges = set(build_graph(rng, count, extra_ratio))
+        # Large backbones also have long-haul express links; without them a geometric
+        # mesh's diameter grows like sqrt(n) (about 40 hops at 200 routers).
+        for _ in range(count // 12 if count > 40 else 0):
+            a, b = rng.sample(range(count), 2)
+            edges.add(_edge(a, b))
+        return sorted(edges)
+    builders = {
+        "leafspine": build_leafspine,
+        "tree": build_tree,
+        "ring": build_ring,
+        "scalefree": build_scalefree,
+    }
+    if family not in builders:
+        raise ValueError(f"unknown topology family {family!r}")
+    return builders[family](rng, count)
+
+
 def distances(count: int, adjacency: dict[int, list[int]]) -> list[list[int]]:
     table = []
     for source in range(count):
@@ -98,7 +199,8 @@ def best_path(source: int, target: int, adjacency, dist) -> list[int]:
 def generate(args: argparse.Namespace) -> dict:
     rng = random.Random(args.seed)
     count = args.routers
-    edges = build_graph(rng, count, args.extra_links)
+    family = getattr(args, "family", "mesh")
+    edges = build_family(rng, family, count, args.extra_links)
     adjacency: dict[int, list[int]] = {i: [] for i in range(count)}
     for a, b in edges:
         adjacency[a].append(b)
@@ -211,6 +313,21 @@ def generate(args: argparse.Namespace) -> dict:
         shutil.copyfile(shared / name, output / "frr" / name)
 
     shapers = {pair["shaped_link"]: pair["rate_mbit"] for pair in traffic_pairs}
+    on_path = {
+        frozenset((a, b))
+        for path in (forward, reverse)
+        for a, b in zip(path, path[1:], strict=False)
+    }
+    slow_links = []
+    if getattr(args, "slow_backup_mbit", None):
+        # Thin backup capacity: a routing failover off the service path is slower.
+        for link in link_records:
+            pair = frozenset((names.index(link["a"]), names.index(link["b"])))
+            if pair in on_path:
+                continue
+            for node, interface in ((link["a"], link["a_if"]), (link["b"], link["b_if"])):
+                shapers[f"{node}:{interface}"] = args.slow_backup_mbit
+                slow_links.append(f"{node}:{interface}")
     client_access = (names[client_router], hosts["user-client"]["router_if"])
     nodes = {}
     for i, name in enumerate(names):
@@ -428,6 +545,7 @@ Describe each mechanism in plain language and cite observations from the investi
     )
     private = {
         "seed": args.seed,
+        "family": family,
         "routers": count,
         "links": len(edges),
         "nodes_total": count + len(hosts),
@@ -441,6 +559,9 @@ Describe each mechanism in plain language and cite observations from the investi
         ],
         "traffic_pairs": traffic_pairs,
         "client_access_delay": ":".join(client_access),
+        "slow_backup_links": slow_links,
+        "slow_backup_mbit": getattr(args, "slow_backup_mbit", None),
+        "edges": [[names[a], names[b]] for a, b in edges],
         "off_path_links": [
             f"{link['a']}:{link['a_if']}"
             for link in link_records
@@ -459,10 +580,14 @@ def main() -> int:
     parser.add_argument("--routers", type=int, default=40)
     parser.add_argument("--pairs", type=int, default=4, help="cross-traffic controller pairs")
     parser.add_argument("--extra-links", type=float, default=0.5, help="chords per router")
+    parser.add_argument("--family", choices=FAMILIES, default="mesh", help="topology family")
+    parser.add_argument(
+        "--slow-backup-mbit", type=int, help="shape links off the service path to this rate"
+    )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
-    if not 4 <= args.routers <= 64 or not 1 <= args.pairs <= 6:
-        parser.error("routers must be 4..64 and pairs 1..6")
+    if not 4 <= args.routers <= 250 or not 1 <= args.pairs <= 6:
+        parser.error("routers must be 4..250 and pairs 1..6")
     summary = generate(args)
     print(json.dumps({key: summary[key] for key in ("routers", "links", "nodes_total")}))
     print("forward:", " -> ".join(summary["service_forward_path"]))

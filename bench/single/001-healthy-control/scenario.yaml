@@ -1,0 +1,26 @@
+schema_version: 1
+id: bench-001-healthy-control
+title: 'GraynetBench single check 001: healthy-control'
+topology: ../../../environments/bench_001/topology.clab.yml
+network: bench_001
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: none
+ground_truth:
+  diagnosis: No fault is active. Throughput stays within normal variation of the healthy reference; normal
+    queueing and backup-link capacity differences are not faults.
+  anomaly: false
+validation:
+  metric: throughput_mbps
+  effect: stable
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

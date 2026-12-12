@@ -1,0 +1,76 @@
+schema_version: 1
+id: gnb-174
+title: GraynetBench question 174 (three to five faults)
+topology: ../../../environments/gnb_174/topology.clab.yml
+network: gnb_174
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_delay
+    node: r149
+    interface: eth1
+    delay_ms: 150
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 8
+      off_seconds: 15
+  - kind: link_reorder
+    node: r84
+    interface: eth1
+    delay_ms: 20
+    reorder_percent: 40
+    seed: 8315
+  - kind: link_loss
+    node: r02
+    interface: eth1
+    loss_percent: 1.5
+    seed: 7916
+  - kind: link_loss_burst
+    node: r12
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 7078
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) A large added delay on r149:eth1
+    toward r06, which carries only the return path, so acknowledgments come back late. (2) Bursts of cross
+    traffic from an unmanaged traffic network congest the shaped link r11:eth3 periodically. (3) Packet
+    reordering on r84:eth1 toward r45; out-of-order delivery triggers spurious retransmissions. (4) Packet
+    loss on r02:eth1 toward r01 on the return path, so it affects ACKs rather than data; drops rise without
+    a queue backlog. (5) Packet loss in bursts on r12:eth1 toward r06. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r149:eth1
+  component_aliases:
+  - r06:eth12
+  - r11:eth3
+  - r84:eth1
+  - r45:eth6
+  - r02:eth1
+  - r01:eth1
+  - r12:eth1
+  - r06:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

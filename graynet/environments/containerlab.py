@@ -326,13 +326,26 @@ class ContainerlabBackend:
             raise CommandError(f"cannot read {node} interface counters: {raw[-500:]}") from exc
 
     def _checks(self) -> dict[str, Any]:
-        peers = {node: self._bgp_summary(node) for node in self.network.bgp_peers}
-        routes = {
-            name: self._route(
-                route["node"], route["destination"], f"via {route['via']} dev {route['interface']}"
-            )
-            for name, route in self.network.routes.items()
-        }
+        # An active routing fault is expected to change sessions and paths; its own
+        # verify() proves it is present. Everything else must match the profile.
+        relaxed = bool(getattr(self.fault, "changes_routing", False) and self.fault.active)
+        peers: dict[str, Any] = {}
+        for node in self.network.bgp_peers:
+            try:
+                peers[node] = self._bgp_summary(node)
+            except (CommandError, json.JSONDecodeError) as exc:
+                if not relaxed:
+                    raise
+                peers[node] = {"changed": str(exc)[:500]}
+        routes: dict[str, Any] = {}
+        for name, route in self.network.routes.items():
+            expected = f"via {route['via']} dev {route['interface']}"
+            try:
+                routes[name] = self._route(route["node"], route["destination"], expected)
+            except CommandError as exc:
+                if not relaxed:
+                    raise
+                routes[name] = {"changed": str(exc)[:500]}
         return {"bgp": peers, "routes": routes, **self._ping(self.client, self.USER_SERVER_IP)}
 
     def _ping(self, client: str, server_ip: str) -> dict[str, Any]:

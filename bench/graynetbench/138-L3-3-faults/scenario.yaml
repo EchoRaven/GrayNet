@@ -1,0 +1,56 @@
+schema_version: 1
+id: gnb-138
+title: GraynetBench question 138 (three to five faults)
+topology: ../../../environments/gnb_138/topology.clab.yml
+network: gnb_138
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_loss
+    node: r04
+    interface: eth1
+    loss_percent: 2
+    seed: 4631
+  - kind: link_corrupt
+    node: r02
+    interface: eth1
+    corrupt_percent: 1.5
+    seed: 372
+  - kind: link_reorder
+    node: r02
+    interface: eth3
+    delay_ms: 20
+    reorder_percent: 40
+    seed: 523
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Packet loss on r04:eth1
+    toward r02 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    (2) Bit corruption on r02:eth1 toward r01 on the return path, so it affects ACKs rather than data;
+    damaged packets are discarded downstream. (3) Packet reordering on r02:eth3 toward r04; out-of-order
+    delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r04:eth1
+  component_aliases:
+  - r02:eth3
+  - r02:eth1
+  - r01:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -253,6 +253,13 @@ def load_case(directory: Path | str) -> CaseDefinition:
     anomaly = expected.get("anomaly")
     if not isinstance(anomaly, bool):
         raise CaseFormatError("ground_truth.anomaly must be a boolean")
+    # A healthy control may run harmless decoys (a composite whose every child is a decoy).
+    children = fault.get("faults") if fault_kind == "composite" else None
+    only_decoys = (
+        isinstance(children, list)
+        and bool(children)
+        and all(isinstance(child, dict) and child.get("decoy") is True for child in children)
+    )
     component = expected.get("component")
     mechanism = expected.get("mechanism")
     if anomaly:
@@ -265,6 +272,7 @@ def load_case(directory: Path | str) -> CaseDefinition:
         or mechanism is not None
         or (
             fault_kind != "none"
+            and not only_decoys
             and partial_path is None
             and workload["kind"] != OPERATIONS_WORKLOAD
         )

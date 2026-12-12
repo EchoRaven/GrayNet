@@ -1,0 +1,35 @@
+schema_version: 1
+id: gnb-072
+title: GraynetBench question 072 (single fault)
+topology: ../../../environments/bench_007/topology.clab.yml
+network: bench_007
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_delay
+  node: r04
+  interface: eth1
+  delay_ms: 200
+  duration_seconds: 300
+ground_truth:
+  diagnosis: A large constant added delay on r04:eth1 raises round-trip time and limits TCP throughput.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r04:eth1
+  component_aliases:
+  - r18:eth1
+  mechanism: delay
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

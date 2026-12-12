@@ -1,0 +1,49 @@
+schema_version: 1
+id: gnb-087
+title: GraynetBench question 087 (two faults)
+topology: ../../../environments/gnb_087/topology.clab.yml
+network: gnb_087
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_reorder
+    node: r02
+    interface: eth1
+    delay_ms: 20
+    reorder_percent: 50
+    seed: 813
+  - kind: link_loss_burst
+    node: r04
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 9185
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet reordering on r02:eth1
+    toward r01; out-of-order delivery triggers spurious retransmissions. (2) Packet loss in bursts on
+    r04:eth1 toward r03. A complete diagnosis identifies every cause, its location, and its mechanism,
+    and does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r02:eth1
+  component_aliases:
+  - r01:eth1
+  - r04:eth1
+  - r03:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,38 @@
+schema_version: 1
+id: gnb-080
+title: GraynetBench question 080 (single fault)
+topology: ../../../environments/gnb_080/topology.clab.yml
+network: gnb_080
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_policer
+  node: r08
+  interface: eth1
+  rate_mbps: 20
+  burst_kbytes: 16
+  duration_seconds: 300
+ground_truth:
+  diagnosis: A traffic policer on r08:eth1 toward r03 drops packets above a fixed rate with almost no
+    queue, so drops rise while backlog stays near zero. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r08:eth1
+  component_aliases:
+  - r03:eth5
+  mechanism: congestion
+  mechanism_aliases:
+  - packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,33 @@
+schema_version: 1
+id: gnb-053
+title: GraynetBench question 053 (single fault)
+topology: ../../../environments/gnb_053/topology.clab.yml
+network: gnb_053
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: endpoint_overload
+  node: user-server
+  workers: 16
+  duration_seconds: 300
+ground_truth:
+  diagnosis: Competing CPU work saturates user-server's CPU allocation, so the endpoint, not the network,
+    limits throughput. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: user-server
+  component_aliases: []
+  mechanism: endpoint_overload
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,50 @@
+schema_version: 1
+id: gnb-098
+title: GraynetBench question 098 (two faults)
+topology: ../../../environments/gnb_098/topology.clab.yml
+network: gnb_098
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_reorder
+    node: r18
+    interface: eth2
+    delay_ms: 20
+    reorder_percent: 50
+    seed: 1111
+  - kind: link_shallow_buffer
+    node: r04
+    interface: eth4
+    delay_ms: 5
+    limit_packets: 16
+    seed: 4082
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet reordering on r18:eth2
+    toward r19; out-of-order delivery triggers spurious retransmissions. (2) A very short queue on r04:eth4
+    toward r18 overflows on bursts and drops packets. A complete diagnosis identifies every cause, its
+    location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules
+    are not required.
+  anomaly: true
+  component: r18:eth2
+  component_aliases:
+  - r19:eth1
+  - r04:eth4
+  - r18:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

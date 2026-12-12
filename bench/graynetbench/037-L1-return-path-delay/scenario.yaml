@@ -1,0 +1,36 @@
+schema_version: 1
+id: gnb-037
+title: GraynetBench question 037 (single fault)
+topology: ../../../environments/bench_003/topology.clab.yml
+network: bench_003
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_delay
+  node: r14
+  interface: eth1
+  delay_ms: 250
+  duration_seconds: 300
+ground_truth:
+  diagnosis: A large added delay on r14:eth1, which carries only the return path. Data reaches the server
+    promptly but TCP acknowledgments come back late, so round-trip time rises and throughput falls while
+    the forward path looks clean. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r14:eth1
+  component_aliases:
+  - r01:eth2
+  mechanism: delay
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

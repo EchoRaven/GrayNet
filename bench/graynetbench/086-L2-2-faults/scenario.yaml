@@ -1,0 +1,49 @@
+schema_version: 1
+id: gnb-086
+title: GraynetBench question 086 (two faults)
+topology: ../../../environments/gnb_086/topology.clab.yml
+network: gnb_086
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_loss
+    node: r01
+    interface: eth2
+    loss_percent: 1
+    seed: 4085
+  - kind: link_jitter
+    node: r07
+    interface: eth1
+    delay_ms: 15
+    jitter_ms: 11
+    seed: 3333
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet loss on r01:eth2
+    toward r03 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    (2) Highly variable delay (jitter) on r07:eth1 toward r03, which reorders segments. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: r01:eth2
+  component_aliases:
+  - r03:eth1
+  - r07:eth1
+  - r03:eth3
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

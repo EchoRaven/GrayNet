@@ -1,0 +1,36 @@
+schema_version: 1
+id: bench-011-ack-path-rate-limit
+title: 'GraynetBench single check 011: ack-path-rate-limit'
+topology: ../../../environments/bench_011/topology.clab.yml
+network: bench_011
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_rate_limit
+  node: r03
+  interface: eth1
+  rate_mbps: 0.4
+  seed: 109
+  duration_seconds: 300
+ground_truth:
+  diagnosis: 'A very low forwarding rate on r03:eth1, on the return path: TCP acknowledgments queue there
+    and throttle the sender. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r03:eth1
+  component_aliases:
+  - r16:eth1
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

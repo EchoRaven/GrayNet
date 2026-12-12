@@ -1,0 +1,57 @@
+schema_version: 1
+id: gnb-144
+title: GraynetBench question 144 (three to five faults)
+topology: ../../../environments/gnb_144/topology.clab.yml
+network: gnb_144
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_loss_burst
+    node: r06
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 485
+  - kind: link_corrupt
+    node: r04
+    interface: eth1
+    corrupt_percent: 1.5
+    seed: 2845
+  - kind: link_jitter
+    node: r03
+    interface: eth1
+    delay_ms: 15
+    jitter_ms: 11
+    seed: 3502
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Packet loss in bursts on
+    r06:eth1 toward r04. (2) Bit corruption on r04:eth1 toward r05; damaged packets are discarded downstream.
+    (3) Highly variable delay (jitter) on r03:eth1 toward r01, which reorders segments. A complete diagnosis
+    identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact
+    rates, values, and schedules are not required.
+  anomaly: true
+  component: r06:eth1
+  component_aliases:
+  - r04:eth2
+  - r04:eth1
+  - r05:eth3
+  - r03:eth1
+  - r01:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

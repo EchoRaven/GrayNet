@@ -1,0 +1,38 @@
+schema_version: 1
+id: bench-006-duplication
+title: 'GraynetBench single check 006: duplication'
+topology: ../../../environments/bench_006/topology.clab.yml
+network: bench_006
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_duplicate
+  node: user-client
+  interface: eth1
+  duplicate_percent: 50
+  seed: 105
+  duration_seconds: 300
+ground_truth:
+  diagnosis: 'Packet duplication on user-client:eth1: duplicate copies consume capacity on the shaped
+    links downstream. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: user-client:eth1
+  component_aliases:
+  - r28:eth2
+  mechanism: unknown
+  mechanism_aliases:
+  - congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

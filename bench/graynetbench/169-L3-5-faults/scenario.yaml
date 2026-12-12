@@ -1,0 +1,76 @@
+schema_version: 1
+id: gnb-169
+title: GraynetBench question 169 (three to five faults)
+topology: ../../../environments/gnb_169/topology.clab.yml
+network: gnb_169
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_jitter
+    node: r12
+    interface: eth1
+    delay_ms: 20
+    jitter_ms: 15
+    seed: 6086
+  - kind: link_loss
+    node: r30
+    interface: eth3
+    loss_percent: 1.5
+    seed: 2479
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 9
+  - kind: link_delay
+    node: r35
+    interface: eth1
+    delay_ms: 150
+  - kind: link_jitter
+    node: r03
+    interface: eth3
+    delay_ms: 20
+    jitter_ms: 15
+    seed: 4072
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) Highly variable delay (jitter)
+    on r12:eth1 toward r22, which reorders segments. (2) Packet loss on r30:eth3 toward r63 on the return
+    path, so it affects ACKs rather than data; drops rise without a queue backlog. (3) Bursts of cross
+    traffic from an unmanaged traffic network congest the shaped link r23:eth2 periodically. (4) A large
+    added delay on r35:eth1 toward r30, which carries only the return path, so acknowledgments come back
+    late. (5) Highly variable delay (jitter) on r03:eth3 toward r66, which reorders segments. A complete
+    diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r12:eth1
+  component_aliases:
+  - r22:eth2
+  - r30:eth3
+  - r63:eth2
+  - r23:eth2
+  - r35:eth1
+  - r30:eth1
+  - r03:eth3
+  - r66:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

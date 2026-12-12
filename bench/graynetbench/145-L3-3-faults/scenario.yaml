@@ -1,0 +1,56 @@
+schema_version: 1
+id: gnb-145
+title: GraynetBench question 145 (three to five faults)
+topology: ../../../environments/gnb_145/topology.clab.yml
+network: gnb_145
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_duplicate
+    node: r03
+    interface: eth1
+    duplicate_percent: 30
+    seed: 4027
+  - kind: link_shallow_buffer
+    node: r05
+    interface: eth4
+    delay_ms: 5
+    limit_packets: 16
+    seed: 4561
+  - kind: link_delay
+    node: r05
+    interface: eth1
+    delay_ms: 200
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Packet duplication on r03:eth1
+    toward r01; copies consume capacity on the downstream shaped link. (2) A very short queue on r05:eth4
+    toward r09 overflows on bursts and drops packets. (3) A large added delay on r05:eth1 toward r01,
+    which carries only the return path, so acknowledgments come back late. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r03:eth1
+  component_aliases:
+  - r01:eth2
+  - r05:eth4
+  - r09:eth1
+  - r05:eth1
+  - r01:eth4
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

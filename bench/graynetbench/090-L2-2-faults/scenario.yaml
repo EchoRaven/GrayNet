@@ -1,0 +1,48 @@
+schema_version: 1
+id: gnb-090
+title: GraynetBench question 090 (two faults)
+topology: ../../../environments/gnb_090/topology.clab.yml
+network: gnb_090
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_delay
+    node: r01
+    interface: eth4
+    delay_ms: 150
+  - kind: link_shallow_buffer
+    node: r03
+    interface: eth3
+    delay_ms: 5
+    limit_packets: 16
+    seed: 6666
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) A large added delay on r01:eth4
+    toward r05, which carries only the return path, so acknowledgments come back late. (2) A very short
+    queue on r03:eth3 toward r09 overflows on bursts and drops packets. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r01:eth4
+  component_aliases:
+  - r05:eth1
+  - r03:eth3
+  - r09:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

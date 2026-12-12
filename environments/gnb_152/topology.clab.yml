@@ -1,0 +1,518 @@
+name: graynet-gnb-152
+topology:
+  nodes:
+    r01:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r01.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.0.1/30 dev eth1
+      - ip addr add 10.200.4.1/30 dev eth2
+      - ip addr add 10.200.8.1/30 dev eth3
+      - ip addr add 10.1.0.1/24 dev eth4
+      - ip addr add 10.3.1.1/24 dev eth5
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 60mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root netem delay 10ms limit 10000
+    r02:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r02.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.12.1/30 dev eth1
+      - ip addr add 10.200.16.1/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+    r03:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r03.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.20.1/30 dev eth1
+      - ip addr add 10.200.24.1/30 dev eth2
+      - ip addr add 10.200.28.1/30 dev eth3
+      - ip addr add 10.200.32.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r04:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r04.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.36.1/30 dev eth1
+      - ip addr add 10.200.40.1/30 dev eth2
+      - ip addr add 10.200.44.1/30 dev eth3
+      - ip addr add 10.200.48.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+    r05:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r05.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.12.2/30 dev eth1
+      - ip addr add 10.200.36.2/30 dev eth2
+      - ip addr add 10.200.52.1/30 dev eth3
+      - ip addr add 10.200.56.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r06:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r06.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.60.1/30 dev eth1
+      - ip addr add 10.2.0.1/24 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+    r07:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r07.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.40.2/30 dev eth1
+      - ip addr add 10.200.52.2/30 dev eth2
+      - ip addr add 10.200.64.1/30 dev eth3
+      - ip addr add 10.200.68.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r08:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r08.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.0.2/30 dev eth1
+      - ip addr add 10.200.72.1/30 dev eth2
+      - ip addr add 10.200.76.1/30 dev eth3
+      - ip addr add 10.200.80.1/30 dev eth4
+      - ip addr add 10.4.1.1/24 dev eth5
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+    r09:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r09.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.4.2/30 dev eth1
+      - ip addr add 10.200.64.2/30 dev eth2
+      - ip addr add 10.200.72.2/30 dev eth3
+      - ip addr add 10.200.84.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r10:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r10.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.60.2/30 dev eth1
+      - ip addr add 10.200.88.1/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+    r11:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r11.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.8.2/30 dev eth1
+      - ip addr add 10.200.92.1/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+    r12:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r12.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.96.1/30 dev eth1
+      - ip addr add 10.200.100.1/30 dev eth2
+      - ip addr add 10.3.0.1/24 dev eth3
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 40mbit burst 64kb latency 100ms
+    r13:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r13.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.104.1/30 dev eth1
+      - ip addr add 10.200.108.1/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+    r14:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r14.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.56.2/30 dev eth1
+      - ip addr add 10.200.92.2/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+    r15:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r15.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.76.2/30 dev eth1
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+    r16:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r16.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.20.2/30 dev eth1
+      - ip addr add 10.200.112.1/30 dev eth2
+      - ip addr add 10.200.116.1/30 dev eth3
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+    r17:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r17.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.44.2/30 dev eth1
+      - ip addr add 10.200.68.2/30 dev eth2
+      - ip addr add 10.200.80.2/30 dev eth3
+      - ip addr add 10.200.84.2/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r18:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r18.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.104.2/30 dev eth1
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+    r19:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r19.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.24.2/30 dev eth1
+      - ip addr add 10.200.120.1/30 dev eth2
+      - ip addr add 10.200.124.1/30 dev eth3
+      - ip addr add 10.200.128.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r20:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r20.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.88.2/30 dev eth1
+      - ip addr add 10.200.112.2/30 dev eth2
+      - ip addr add 10.200.132.1/30 dev eth3
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+    r21:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r21.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.28.2/30 dev eth1
+      - ip addr add 10.200.120.2/30 dev eth2
+      - ip addr add 10.200.132.2/30 dev eth3
+      - ip addr add 10.200.136.1/30 dev eth4
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth4 root tbf rate 10mbit burst 64kb latency 100ms
+    r22:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r22.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.32.2/30 dev eth1
+      - ip addr add 10.200.96.2/30 dev eth2
+      - ip addr add 10.200.108.2/30 dev eth3
+      - ip addr add 10.200.116.2/30 dev eth4
+      - ip addr add 10.4.0.1/24 dev eth5
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+    r23:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r23.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.16.2/30 dev eth1
+      - ip addr add 10.200.48.2/30 dev eth2
+      - ip addr add 10.200.100.2/30 dev eth3
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+    r24:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r24.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.124.2/30 dev eth1
+      - ip addr add 10.200.136.2/30 dev eth2
+      - ip addr add 10.200.140.1/30 dev eth3
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth3 root tbf rate 10mbit burst 64kb latency 100ms
+    r25:
+      kind: linux
+      image: quay.io/frrouting/frr:10.4.1
+      binds:
+      - frr/daemons:/etc/frr/daemons:ro
+      - frr/r25.conf:/etc/frr/frr.conf:ro
+      - frr/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+      - ip addr add 10.200.128.2/30 dev eth1
+      - ip addr add 10.200.140.2/30 dev eth2
+      - sysctl -w net.ipv4.ip_forward=1
+      - tc qdisc replace dev eth1 root tbf rate 10mbit burst 64kb latency 100ms
+      - tc qdisc replace dev eth2 root tbf rate 10mbit burst 64kb latency 100ms
+    user-client:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.1.0.2/24 dev eth1
+      - ip route replace default via 10.1.0.1
+    user-server:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.2.0.2/24 dev eth1
+      - ip route replace default via 10.2.0.1
+    load-client:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.3.0.2/24 dev eth1
+      - ip route replace default via 10.3.0.1
+    load-server:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.4.0.2/24 dev eth1
+      - ip route replace default via 10.4.0.1
+    load-client2:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.3.1.2/24 dev eth1
+      - ip route replace default via 10.3.1.1
+    load-server2:
+      kind: linux
+      image: graynet-host:0.1
+      exec:
+      - ip addr add 10.4.1.2/24 dev eth1
+      - ip route replace default via 10.4.1.1
+  links:
+  - endpoints:
+    - r01:eth1
+    - r08:eth1
+  - endpoints:
+    - r01:eth2
+    - r09:eth1
+  - endpoints:
+    - r01:eth3
+    - r11:eth1
+  - endpoints:
+    - r02:eth1
+    - r05:eth1
+  - endpoints:
+    - r02:eth2
+    - r23:eth1
+  - endpoints:
+    - r03:eth1
+    - r16:eth1
+  - endpoints:
+    - r03:eth2
+    - r19:eth1
+  - endpoints:
+    - r03:eth3
+    - r21:eth1
+  - endpoints:
+    - r03:eth4
+    - r22:eth1
+  - endpoints:
+    - r04:eth1
+    - r05:eth2
+  - endpoints:
+    - r04:eth2
+    - r07:eth1
+  - endpoints:
+    - r04:eth3
+    - r17:eth1
+  - endpoints:
+    - r04:eth4
+    - r23:eth2
+  - endpoints:
+    - r05:eth3
+    - r07:eth2
+  - endpoints:
+    - r05:eth4
+    - r14:eth1
+  - endpoints:
+    - r06:eth1
+    - r10:eth1
+  - endpoints:
+    - r07:eth3
+    - r09:eth2
+  - endpoints:
+    - r07:eth4
+    - r17:eth2
+  - endpoints:
+    - r08:eth2
+    - r09:eth3
+  - endpoints:
+    - r08:eth3
+    - r15:eth1
+  - endpoints:
+    - r08:eth4
+    - r17:eth3
+  - endpoints:
+    - r09:eth4
+    - r17:eth4
+  - endpoints:
+    - r10:eth2
+    - r20:eth1
+  - endpoints:
+    - r11:eth2
+    - r14:eth2
+  - endpoints:
+    - r12:eth1
+    - r22:eth2
+  - endpoints:
+    - r12:eth2
+    - r23:eth3
+  - endpoints:
+    - r13:eth1
+    - r18:eth1
+  - endpoints:
+    - r13:eth2
+    - r22:eth3
+  - endpoints:
+    - r16:eth2
+    - r20:eth2
+  - endpoints:
+    - r16:eth3
+    - r22:eth4
+  - endpoints:
+    - r19:eth2
+    - r21:eth2
+  - endpoints:
+    - r19:eth3
+    - r24:eth1
+  - endpoints:
+    - r19:eth4
+    - r25:eth1
+  - endpoints:
+    - r20:eth3
+    - r21:eth3
+  - endpoints:
+    - r21:eth4
+    - r24:eth2
+  - endpoints:
+    - r24:eth3
+    - r25:eth2
+  - endpoints:
+    - user-client:eth1
+    - r01:eth4
+  - endpoints:
+    - user-server:eth1
+    - r06:eth2
+  - endpoints:
+    - load-client:eth1
+    - r12:eth3
+  - endpoints:
+    - load-server:eth1
+    - r22:eth5
+  - endpoints:
+    - load-client2:eth1
+    - r01:eth5
+  - endpoints:
+    - load-server2:eth1
+    - r08:eth5

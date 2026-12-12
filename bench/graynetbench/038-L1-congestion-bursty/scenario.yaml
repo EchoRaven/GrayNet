@@ -1,0 +1,41 @@
+schema_version: 1
+id: gnb-038
+title: GraynetBench question 038 (single fault)
+topology: ../../../environments/bench_015/topology.clab.yml
+network: bench_015
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: cross_traffic
+  client: load-client
+  server: load-server
+  server_ip: 10.4.0.2
+  rate_mbps: 45
+  pattern:
+    kind: bursty
+    on_seconds: 10
+    off_seconds: 10
+  duration_seconds: 240
+ground_truth:
+  diagnosis: Intermittent bursts of competing traffic congest the shaped link r35:eth2; the service recovers
+    between bursts. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r35:eth2
+  component_aliases:
+  - r05:eth2
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 12
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8
+  pattern: bursty

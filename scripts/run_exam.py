@@ -15,6 +15,7 @@ disaster locations the answer mentions, not a judged score.
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -59,8 +60,12 @@ def link_peers(network: str) -> dict[str, str]:
 
 
 def score(question: dict, run: Path | None) -> dict:
-    disasters = "; ".join(
-        f"{LABEL[d['type']]} ({d['location']}, {d['detail']})" for d in question["disasters"]
+    disasters = (
+        "; ".join(
+            f"{LABEL.get(d['type'], d['type'])} ({d['location']}, {d['detail']})"
+            for d in question["disasters"]
+        )
+        or "none (healthy)"
     )
     row = {
         "Question": question["id"],
@@ -113,10 +118,18 @@ def main() -> int:
     parser.add_argument("--auth-file", type=Path)
     parser.add_argument("--judge-model", default="gpt-6-astra")
     parser.add_argument("--agent", default="codex")
+    parser.add_argument("--model", help="agent model, such as qwen3:8b for --agent ollama")
+    parser.add_argument("--reasoning-effort", help="agent reasoning effort")
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--max-tool-calls", type=int, default=150)
     parser.add_argument("--first", type=int, default=1, help="first question number")
     parser.add_argument("--last", type=int, help="last question number")
+    parser.add_argument("--questions", help="comma-separated question numbers, such as 3,4,7")
+    parser.add_argument(
+        "--prompt-variant",
+        choices=["multi"],
+        help="prompt ablation: multi adds stronger multi-fault wording (default: benchmark prompt)",
+    )
     parser.add_argument("--score-only", action="store_true", help="score existing runs only")
     parser.add_argument("--output", type=Path, help="CSV path (default: <exam>/results.csv)")
     args = parser.parse_args()
@@ -126,6 +139,13 @@ def main() -> int:
         parser.error(f"{exam} has no answer_key.json")
     last = args.last or key["questions_total"]
     questions = [q for q in key["questions"] if args.first <= q["question"] <= last]
+    if args.questions:
+        wanted = {int(n) for n in args.questions.split(",") if n.strip()}
+        questions = [q for q in questions if q["question"] in wanted]
+    environment = dict(os.environ)
+    environment.pop("GRAYNET_PROMPT_VARIANT", None)
+    if args.prompt_variant:
+        environment["GRAYNET_PROMPT_VARIANT"] = args.prompt_variant
     started = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     if not args.score_only:
         if args.auth_file is None:
@@ -138,7 +158,7 @@ def main() -> int:
                     "-m",
                     "graynet",
                     "run-case",
-                    str(REPOSITORY / "exams" / q["case"]),
+                    str(exam.parent / q["case"]),
                     "--agent",
                     args.agent,
                     "--judge-model",
@@ -149,8 +169,15 @@ def main() -> int:
                     str(args.timeout),
                     "--max-tool-calls",
                     str(args.max_tool_calls),
+                    *(["--model", args.model] if args.model else []),
+                    *(
+                        ["--reasoning-effort", args.reasoning_effort]
+                        if args.reasoning_effort
+                        else []
+                    ),
                 ],
                 cwd=REPOSITORY,
+                env=environment,
                 check=False,
             )
     after = "" if args.score_only else started

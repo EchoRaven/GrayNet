@@ -1,0 +1,55 @@
+schema_version: 1
+id: gnb-148
+title: GraynetBench question 148 (three to five faults)
+topology: ../../../environments/gnb_148/topology.clab.yml
+network: gnb_148
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_jitter
+    node: r08
+    interface: eth1
+    delay_ms: 10
+    jitter_ms: 8
+    seed: 3114
+  - kind: link_delay
+    node: r01
+    interface: eth2
+    delay_ms: 200
+  - kind: link_reorder
+    node: r17
+    interface: eth5
+    delay_ms: 20
+    reorder_percent: 30
+    seed: 1422
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Highly variable delay (jitter)
+    on r08:eth1 toward r01, which reorders segments. (2) A large added delay on r01:eth2 toward r08, which
+    carries only the return path, so acknowledgments come back late. (3) Packet reordering on r17:eth5
+    toward r22; out-of-order delivery triggers spurious retransmissions. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r08:eth1
+  component_aliases:
+  - r01:eth2
+  - r17:eth5
+  - r22:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

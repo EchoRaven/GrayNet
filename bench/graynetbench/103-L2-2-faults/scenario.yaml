@@ -1,0 +1,46 @@
+schema_version: 1
+id: gnb-103
+title: GraynetBench question 103 (two faults)
+topology: ../../../environments/gnb_103/topology.clab.yml
+network: gnb_103
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_delay
+    node: r24
+    interface: eth1
+    delay_ms: 150
+  - kind: link_delay
+    node: r23
+    interface: eth1
+    delay_ms: 150
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) A large added delay on r24:eth1
+    toward r23, which carries only the return path, so acknowledgments come back late. (2) A large added
+    delay on r23:eth1 toward r22, which carries only the return path, so acknowledgments come back late.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r24:eth1
+  component_aliases:
+  - r23:eth2
+  - r23:eth1
+  - r22:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,56 @@
+schema_version: 1
+id: gnb-147
+title: GraynetBench question 147 (three to five faults)
+topology: ../../../environments/gnb_147/topology.clab.yml
+network: gnb_147
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_loss
+    node: r18
+    interface: eth1
+    loss_percent: 1.5
+    seed: 964
+  - kind: link_loss_burst
+    node: r13
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 8090
+  - kind: link_delay
+    node: r09
+    interface: eth1
+    delay_ms: 150
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Packet loss on r18:eth1
+    toward r09 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog.
+    (2) Packet loss in bursts on r13:eth1 toward r03. (3) A large added delay on r09:eth1 toward r04,
+    which carries only the return path, so acknowledgments come back late. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r18:eth1
+  component_aliases:
+  - r09:eth4
+  - r13:eth1
+  - r03:eth5
+  - r09:eth1
+  - r04:eth5
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

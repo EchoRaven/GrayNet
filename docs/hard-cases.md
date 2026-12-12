@@ -126,6 +126,39 @@ python scripts/generate_exam.py --exam d --questions 40 --seed 4001
 python scripts/generate_exam.py --exam a --start 5 --only-tier small --count 5 --seed 2028
 ```
 
+## Local agents (Qwen through Ollama)
+
+The `ollama` driver runs a local model as the agent, so it costs no API quota
+(only the judge does). It is a plugin registered in `pyproject.toml`
+(`graynet.drivers` entry point); core execution never imports it.
+
+- GrayNet runs the tool loop itself. The model's only actions are the same network
+  tools Codex gets, through the same broker (budget, observation IDs, trace), plus a
+  `submit_diagnosis` tool with the same answer schema. It has no shell, files, or
+  network, so it cannot read the repository, answer keys, or evaluator.
+- It receives the same task prompt as Codex, plus one line asking it to finish with
+  `submit_diagnosis`. A rejected submission (unknown label, missing evidence, or no
+  network observation yet) is returned to the model to fix, up to three times.
+- Long investigations are kept within the model's context by shortening the oldest
+  tool outputs; each tool output shown to the model is capped at 8,000 characters.
+  The full outputs are always kept in `tools.json` and given to the judge.
+- `--reasoning-effort medium|high` turns on the model's thinking mode; the default is off.
+
+Setup on the Linux host (an NVIDIA GPU with about 8 GB or more is enough for an 8B model):
+
+```sh
+sudo apt-get install -y zstd
+curl -fsSL https://ollama.com/install.sh | sh      # serves on 127.0.0.1:11434
+ollama pull qwen3:8b
+sudo .venv/bin/python -m graynet run-case cases/link_corrupt --agent ollama \
+  --model qwen3:8b --judge-model gpt-6-astra --auth-file /absolute/path/to/auth.json
+sudo .venv/bin/python scripts/run_exam.py exams/exam_a --agent ollama --model qwen3:8b \
+  --auth-file /absolute/path/to/auth.json --output exams/exam_a/results_qwen.csv
+```
+
+`GRAYNET_OLLAMA_URL` points the driver at another Ollama server, and
+`GRAYNET_OLLAMA_MODEL` changes the default model.
+
 ## Running on Windows with WSL2
 
 The live lab needs Linux. On Windows, use a WSL2 Ubuntu distribution with systemd, and

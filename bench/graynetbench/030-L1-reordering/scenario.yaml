@@ -1,0 +1,39 @@
+schema_version: 1
+id: gnb-030
+title: GraynetBench question 030 (single fault)
+topology: ../../../environments/gnb_030/topology.clab.yml
+network: gnb_030
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_reorder
+  node: r09
+  interface: eth1
+  delay_ms: 30
+  reorder_percent: 50
+  seed: 5924
+  duration_seconds: 300
+ground_truth:
+  diagnosis: 'Packet reordering on r09:eth1 toward r01: out-of-order delivery triggers spurious retransmissions.
+    Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r09:eth1
+  component_aliases:
+  - r01:eth2
+  mechanism: delay
+  mechanism_aliases:
+  - packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

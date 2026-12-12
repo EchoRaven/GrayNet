@@ -1,0 +1,41 @@
+schema_version: 1
+id: gnb-015
+title: GraynetBench question 015 (healthy)
+topology: ../../../environments/gnb_015/topology.clab.yml
+network: gnb_015
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_down
+    node: r09
+    interface: eth5
+    decoy: true
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 12
+    decoy: true
+ground_truth:
+  diagnosis: 'No fault affects the service. Throughput stays within normal variation of the healthy reference;
+    normal queueing and backup-link capacity differences are not faults. Decoys that must not be blamed:
+    The backup link at r09:eth5 is down and its BGP session is idle, but no service traffic uses that
+    link. An unmanaged traffic network sends light steady traffic over r64:eth1, which stays below that
+    link''s capacity.'
+  anomaly: false
+validation:
+  metric: throughput_mbps
+  effect: stable
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

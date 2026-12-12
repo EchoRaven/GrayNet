@@ -1,0 +1,37 @@
+schema_version: 1
+id: gnb-044
+title: GraynetBench question 044 (single fault)
+topology: ../../../environments/gnb_044/topology.clab.yml
+network: gnb_044
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_mtu_mismatch
+  node: r01
+  interface: eth6
+  mtu: 1400
+  duration_seconds: 300
+ground_truth:
+  diagnosis: r01:eth6 has a smaller MTU than its peer r26:eth1. Full-size packets toward it are silently
+    discarded while small packets such as pings pass. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r01:eth6
+  component_aliases:
+  - r26:eth1
+  mechanism: packet_loss
+  mechanism_aliases:
+  - unknown
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

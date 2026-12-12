@@ -12,6 +12,14 @@ dependencies = ["PyYAML>=6.0,<7", "pydantic>=2.12,<3"]
 [project.scripts]
 graynet = "graynet.cli:main"
 
+# Additional agent drivers load lazily; core execution never imports them.
+[project.entry-points."graynet.drivers"]
+ollama = "graynet.agents.ollama:build"
+claude = "graynet.agents.claude:build"
+
+[project.optional-dependencies]
+claude = ["anthropic>=1,<2"]
+
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.14,<1"]
 

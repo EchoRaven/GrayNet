@@ -1,0 +1,44 @@
+schema_version: 1
+id: gnb-063
+title: GraynetBench question 063 (single fault)
+topology: ../../../environments/gnb_063/topology.clab.yml
+network: gnb_063
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: cross_traffic
+  client: load-client
+  server: load-server
+  server_ip: 10.4.0.2
+  rate_mbps: 36
+  pattern:
+    kind: gradual
+    step_seconds: 16
+    rates_mbps:
+    - 11
+    - 22
+    - 36
+  duration_seconds: 240
+ground_truth:
+  diagnosis: Competing traffic increases step by step on the shaped link r01:eth4, so the service gets
+    gradually worse. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r01:eth4
+  component_aliases:
+  - r21:eth1
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 12
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8
+  pattern: gradual

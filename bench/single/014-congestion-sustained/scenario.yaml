@@ -1,0 +1,36 @@
+schema_version: 1
+id: bench-014-congestion-sustained
+title: 'GraynetBench single check 014: congestion-sustained'
+topology: ../../../environments/bench_014/topology.clab.yml
+network: bench_014
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: cross_traffic
+  client: load-client
+  server: load-server
+  server_ip: 10.4.0.2
+  rate_mbps: 24
+  duration_seconds: 300
+ground_truth:
+  diagnosis: Steady competing traffic from an unmanaged traffic network congests the shaped link r17:eth2.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r17:eth2
+  component_aliases:
+  - r19:eth2
+  mechanism: congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

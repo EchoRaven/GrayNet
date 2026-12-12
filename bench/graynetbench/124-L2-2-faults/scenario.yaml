@@ -1,0 +1,49 @@
+schema_version: 1
+id: gnb-124
+title: GraynetBench question 124 (two faults)
+topology: ../../../environments/gnb_124/topology.clab.yml
+network: gnb_124
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_corrupt
+    node: r38
+    interface: eth1
+    corrupt_percent: 1
+    seed: 2488
+  - kind: link_reorder
+    node: r02
+    interface: eth9
+    delay_ms: 20
+    reorder_percent: 50
+    seed: 9526
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Bit corruption on r38:eth1
+    toward r12 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream. (2) Packet reordering on r02:eth9 toward r20; out-of-order delivery triggers spurious
+    retransmissions. A complete diagnosis identifies every cause, its location, and its mechanism, and
+    does not blame healthy components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r38:eth1
+  component_aliases:
+  - r12:eth4
+  - r02:eth9
+  - r20:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

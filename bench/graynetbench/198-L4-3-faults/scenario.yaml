@@ -1,0 +1,63 @@
+schema_version: 1
+id: gnb-198
+title: GraynetBench question 198 (hardest)
+topology: ../../../environments/gnb_198/topology.clab.yml
+network: gnb_198
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_down
+    node: r08
+    interface: eth1
+  - kind: link_jitter
+    node: r37
+    interface: eth1
+    delay_ms: 10
+    jitter_ms: 8
+    seed: 5231
+  - kind: link_reorder
+    node: r28
+    interface: eth4
+    delay_ms: 20
+    reorder_percent: 30
+    seed: 9705
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 12
+    decoy: true
+ground_truth:
+  diagnosis: '3 independent problems degrade the service at the same time. (1) r08:eth1 toward r02 is
+    down; routing fails over to a longer path across a lower-capacity backup link. (2) Highly variable
+    delay (jitter) on r37:eth1 toward r08, which reorders segments. (3) Packet reordering on r28:eth4
+    toward r156; out-of-order delivery triggers spurious retransmissions. Decoys that must not be blamed:
+    An unmanaged traffic network sends light steady traffic over r123:eth1, which stays below that link''s
+    capacity. A complete diagnosis identifies every cause, its location, and its mechanism, and does not
+    blame healthy components. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r08:eth1
+  component_aliases:
+  - r02:eth5
+  - r37:eth1
+  - r08:eth3
+  - r28:eth4
+  - r156:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

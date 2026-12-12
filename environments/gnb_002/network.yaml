@@ -1,0 +1,138 @@
+schema_version: 1
+data_plane_mtu: 1500
+endpoint_cpu_affinity: single_cpu
+managed_nodes:
+  r01: router
+  r02: router
+  r03: router
+  r04: router
+  r05: router
+  r06: router
+  r07: router
+  r08: router
+  r09: router
+  r10: router
+  user-client: host
+  user-server: host
+public_addresses:
+- 10.1.0.1
+- 10.1.0.2
+- 10.2.0.1
+- 10.2.0.2
+- 10.3.0.1
+- 10.4.0.1
+- 10.200.0.1
+- 10.200.0.2
+- 10.200.4.1
+- 10.200.4.2
+- 10.200.8.1
+- 10.200.8.2
+- 10.200.12.1
+- 10.200.12.2
+- 10.200.16.1
+- 10.200.16.2
+- 10.200.20.1
+- 10.200.20.2
+- 10.200.24.1
+- 10.200.24.2
+- 10.200.28.1
+- 10.200.28.2
+- 10.200.32.1
+- 10.200.32.2
+- 10.200.36.1
+- 10.200.36.2
+- 10.200.40.1
+- 10.200.40.2
+- 10.200.44.1
+- 10.200.44.2
+bgp_peers:
+  r01:
+  - 10.200.0.2
+  - 10.200.4.2
+  r02:
+  - 10.200.8.2
+  - 10.200.12.2
+  r03:
+  - 10.200.0.1
+  - 10.200.16.2
+  - 10.200.20.2
+  r04:
+  - 10.200.8.1
+  - 10.200.24.2
+  - 10.200.28.2
+  r05:
+  - 10.200.16.1
+  - 10.200.24.1
+  r06:
+  - 10.200.20.1
+  - 10.200.28.1
+  r07:
+  - 10.200.4.1
+  - 10.200.32.2
+  - 10.200.36.2
+  r08:
+  - 10.200.12.1
+  - 10.200.40.2
+  - 10.200.44.2
+  r09:
+  - 10.200.32.1
+  - 10.200.40.1
+  r10:
+  - 10.200.36.1
+  - 10.200.44.1
+routes:
+  forward_r05:
+    node: r05
+    destination: 10.2.0.2
+    via: 10.200.16.1
+    interface: eth1
+  forward_r03:
+    node: r03
+    destination: 10.2.0.2
+    via: 10.200.0.1
+    interface: eth1
+  forward_r01:
+    node: r01
+    destination: 10.2.0.2
+    via: 10.200.4.2
+    interface: eth2
+  forward_r07:
+    node: r07
+    destination: 10.2.0.2
+    via: 10.200.32.2
+    interface: eth2
+  return_r09:
+    node: r09
+    destination: 10.1.0.2
+    via: 10.200.32.1
+    interface: eth1
+  return_r07:
+    node: r07
+    destination: 10.1.0.2
+    via: 10.200.4.1
+    interface: eth1
+  return_r01:
+    node: r01
+    destination: 10.1.0.2
+    via: 10.200.0.2
+    interface: eth1
+  return_r03:
+    node: r03
+    destination: 10.1.0.2
+    via: 10.200.16.2
+    interface: eth2
+  load1_r01:
+    node: r01
+    destination: 10.4.0.2
+    via: 10.200.4.2
+    interface: eth2
+queue:
+  node: r01
+  interface: eth2
+  kind: tbf
+background:
+  client: load-client
+  server: load-server
+  server_ip: 10.4.0.2
+  interface: eth1
+extra_background: []

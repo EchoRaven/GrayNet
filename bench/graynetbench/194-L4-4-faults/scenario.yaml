@@ -1,0 +1,72 @@
+schema_version: 1
+id: gnb-194
+title: GraynetBench question 194 (hardest)
+topology: ../../../environments/gnb_194/topology.clab.yml
+network: gnb_194
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 15
+      off_seconds: 14
+  - kind: link_delay
+    node: r16
+    interface: eth3
+    delay_ms: 150
+  - kind: link_duplicate
+    node: r12
+    interface: eth3
+    duplicate_percent: 30
+    seed: 6834
+  - kind: link_loss_burst
+    node: r44
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 6396
+  - kind: link_down
+    node: r52
+    interface: eth3
+    decoy: true
+ground_truth:
+  diagnosis: '4 independent problems degrade the service at the same time. (1) Bursts of cross traffic
+    from an unmanaged traffic network congest the shaped link r36:eth4 periodically. (2) A large added
+    delay on r16:eth3 toward r56, which carries only the return path, so acknowledgments come back late.
+    (3) Packet duplication on r12:eth3 toward r36; copies consume capacity on the downstream shaped link.
+    (4) Packet loss in bursts on r44:eth1 toward r25. Decoys that must not be blamed: The backup link
+    at r52:eth3 is down and its BGP session is idle, but no service traffic uses that link. A complete
+    diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components.
+    Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r36:eth4
+  component_aliases:
+  - r16:eth3
+  - r56:eth2
+  - r12:eth3
+  - r36:eth1
+  - r44:eth1
+  - r25:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

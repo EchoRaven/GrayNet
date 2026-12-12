@@ -1,0 +1,36 @@
+schema_version: 1
+id: gnb-076
+title: GraynetBench question 076 (single fault)
+topology: ../../../environments/gnb_076/topology.clab.yml
+network: gnb_076
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_loss
+  node: r87
+  interface: eth2
+  loss_percent: 2
+  seed: 385
+  duration_seconds: 300
+ground_truth:
+  diagnosis: Random packet loss on r87:eth2 toward r178; its drop counter rises without a queue backlog.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r87:eth2
+  component_aliases:
+  - r178:eth3
+  mechanism: packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

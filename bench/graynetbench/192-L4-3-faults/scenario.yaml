@@ -1,0 +1,63 @@
+schema_version: 1
+id: gnb-192
+title: GraynetBench question 192 (hardest)
+topology: ../../../environments/gnb_192/topology.clab.yml
+network: gnb_192
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_flap
+    node: r54
+    interface: eth3
+    down_seconds: 12
+    up_seconds: 8
+  - kind: link_jitter
+    node: r30
+    interface: eth2
+    delay_ms: 15
+    jitter_ms: 11
+    seed: 3739
+  - kind: link_shallow_buffer
+    node: r48
+    interface: eth3
+    delay_ms: 5
+    limit_packets: 16
+    seed: 9381
+  - kind: link_down
+    node: r07
+    interface: eth3
+    decoy: true
+ground_truth:
+  diagnosis: '3 independent problems degrade the service at the same time. (1) r54:eth3 toward r56 repeatedly
+    goes down and comes back; routing keeps reconverging onto a lower-capacity backup path. (2) Highly
+    variable delay (jitter) on r30:eth2 toward r38, which reorders segments. (3) A very short queue on
+    r48:eth3 toward r66 overflows on bursts and drops packets. Decoys that must not be blamed: The backup
+    link at r07:eth3 is down and its BGP session is idle, but no service traffic uses that link. A complete
+    diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components.
+    Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r54:eth3
+  component_aliases:
+  - r56:eth3
+  - r30:eth2
+  - r38:eth3
+  - r48:eth3
+  - r66:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 12
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.5

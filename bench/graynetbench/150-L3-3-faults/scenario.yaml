@@ -1,0 +1,58 @@
+schema_version: 1
+id: gnb-150
+title: GraynetBench question 150 (three to five faults)
+topology: ../../../environments/gnb_150/topology.clab.yml
+network: gnb_150
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_reorder
+    node: r05
+    interface: eth1
+    delay_ms: 20
+    reorder_percent: 40
+    seed: 9861
+  - kind: link_loss_burst
+    node: r01
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 7118
+  - kind: link_loss_burst
+    node: r16
+    interface: eth2
+    enter_percent: 1
+    leave_percent: 20
+    seed: 9266
+ground_truth:
+  diagnosis: 3 independent problems degrade the service at the same time. (1) Packet reordering on r05:eth1
+    toward r01; out-of-order delivery triggers spurious retransmissions. (2) Packet loss in bursts on
+    r01:eth1 toward r02. (3) Packet loss in bursts on r16:eth2 toward r15. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r05:eth1
+  component_aliases:
+  - r01:eth3
+  - r01:eth1
+  - r02:eth1
+  - r16:eth2
+  - r15:eth2
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

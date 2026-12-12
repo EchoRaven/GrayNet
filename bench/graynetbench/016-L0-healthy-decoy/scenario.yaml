@@ -1,0 +1,34 @@
+schema_version: 1
+id: gnb-016
+title: GraynetBench question 016 (healthy)
+topology: ../../../environments/gnb_016/topology.clab.yml
+network: gnb_016
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_down
+    node: r24
+    interface: eth4
+    decoy: true
+ground_truth:
+  diagnosis: 'No fault affects the service. Throughput stays within normal variation of the healthy reference;
+    normal queueing and backup-link capacity differences are not faults. Decoys that must not be blamed:
+    The backup link at r24:eth4 is down and its BGP session is idle, but no service traffic uses that
+    link.'
+  anomaly: false
+validation:
+  metric: throughput_mbps
+  effect: stable
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

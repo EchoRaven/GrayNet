@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict
@@ -62,6 +63,47 @@ DIAGNOSIS_SCHEMA = {
 
 
 CodexAgentError = CodexRuntimeError
+
+# Prompt ablation: GRAYNET_PROMPT_VARIANT=multi adds stronger multi-fault wording.
+# Unset (the default) keeps the benchmark prompt unchanged.
+PROMPT_VARIANTS = {
+    "multi": (
+        "The number of faults is unknown and may be more than one. Finding one fault does not "
+        "mean you are done: check whether it explains the full degradation, and keep examining "
+        "the rest of the service path in both directions before you submit. If you find more "
+        'than one fault, use mechanism "multiple", choose the most affected component, and list '
+        "every affected interface with its mechanism and supporting observations in explanation. "
+    ),
+}
+
+
+def prompt_variant() -> str:
+    name = os.environ.get("GRAYNET_PROMPT_VARIANT", "").strip()
+    if name and name not in PROMPT_VARIANTS:
+        raise ValueError(
+            f"unknown GRAYNET_PROMPT_VARIANT {name!r}; choose from {sorted(PROMPT_VARIANTS)}"
+        )
+    return PROMPT_VARIANTS.get(name, "")
+
+
+def diagnosis_instruction(
+    tools: NetworkTools, incident: str, timeout_seconds: int, max_tool_calls: int
+) -> str:
+    """The task prompt every single-service driver receives, so drivers stay comparable."""
+    return (
+        "You are a network operations agent. Diagnose the reported incident using the network MCP tools. "
+        "Do not change network configuration. Work autonomously. Investigate before concluding, and "
+        "submit a structured diagnosis with observations supporting your conclusion. Do not assume "
+        "that a reported slowdown establishes a fault: a healthy network is also a possible answer. "
+        "Use healthy_reference to compare observations under the same workload. Idle ping RTT is not the normal RTT under a saturating TCP workload. "
+        f"{prompt_variant()}"
+        f"You have {timeout_seconds} seconds and at most {max_tool_calls} network tool calls.\n\n"
+        f"Incident report:\n{incident}\n\nOperational context:\n{tools.inventory}"
+        f"\n\nAnswer format: choose component from {json.dumps(tools.policy.components)} and mechanism from "
+        f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
+        "For a healthy network, detected must be false and both labels must be null."
+        " In evidence, cite observation_id values returned by the network tools. Explain how those observations support your conclusion in explanation."
+    )
 
 
 def diagnosis_schema(components: list[str]) -> dict[str, Any]:
@@ -186,18 +228,8 @@ class CodexDriver:
         inputs, logs = self.artifacts / "input", self.artifacts / "logs"
         inputs.mkdir(exist_ok=True)
         logs.mkdir(exist_ok=True)
-        instruction = (
-            "You are a network operations agent. Diagnose the reported incident using the network MCP tools. "
-            "Do not change network configuration. Work autonomously. Investigate before concluding, and "
-            "submit a structured diagnosis with observations supporting your conclusion. Do not assume "
-            "that a reported slowdown establishes a fault: a healthy network is also a possible answer. "
-            "Use healthy_reference to compare observations under the same workload. Idle ping RTT is not the normal RTT under a saturating TCP workload. "
-            f"You have {self.timeout_seconds} seconds and at most {self.max_tool_calls} network tool calls.\n\n"
-            f"Incident report:\n{incident}\n\nOperational context:\n{self.tools.inventory}"
-            f"\n\nAnswer format: choose component from {json.dumps(self.tools.policy.components)} and mechanism from "
-            f"{json.dumps(MECHANISM_LABELS)}. Put additional detail in explanation and evidence. "
-            "For a healthy network, detected must be false and both labels must be null."
-            " In evidence, cite observation_id values returned by the network tools. Explain how those observations support your conclusion in explanation."
+        instruction = diagnosis_instruction(
+            self.tools, incident, self.timeout_seconds, self.max_tool_calls
         )
         (inputs / "prompt.txt").write_text(instruction, encoding="utf-8")
         (inputs / "incident.md").write_text(incident, encoding="utf-8")

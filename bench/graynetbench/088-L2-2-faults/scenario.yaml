@@ -1,0 +1,49 @@
+schema_version: 1
+id: gnb-088
+title: GraynetBench question 088 (two faults)
+topology: ../../../environments/gnb_088/topology.clab.yml
+network: gnb_088
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_loss_burst
+    node: r09
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 2670
+  - kind: link_shallow_buffer
+    node: r03
+    interface: eth6
+    delay_ms: 5
+    limit_packets: 16
+    seed: 2632
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet loss in bursts on
+    r09:eth1 toward r01. (2) A very short queue on r03:eth6 toward r07 overflows on bursts and drops packets.
+    A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy
+    components. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r09:eth1
+  component_aliases:
+  - r01:eth6
+  - r03:eth6
+  - r07:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

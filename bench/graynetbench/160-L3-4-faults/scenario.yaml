@@ -1,0 +1,64 @@
+schema_version: 1
+id: gnb-160
+title: GraynetBench question 160 (three to five faults)
+topology: ../../../environments/gnb_160/topology.clab.yml
+network: gnb_160
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_corrupt
+    node: r01
+    interface: eth3
+    corrupt_percent: 1.5
+    seed: 2287
+  - kind: link_loss_burst
+    node: r16
+    interface: eth1
+    enter_percent: 1
+    leave_percent: 20
+    seed: 2152
+  - kind: link_loss_burst
+    node: r01
+    interface: eth5
+    enter_percent: 1
+    leave_percent: 20
+    seed: 9861
+  - kind: link_corrupt
+    node: r15
+    interface: eth1
+    corrupt_percent: 1
+    seed: 5658
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Bit corruption on r01:eth3
+    toward r04 on the return path, so it affects ACKs rather than data; damaged packets are discarded
+    downstream. (2) Packet loss in bursts on r16:eth1 toward r04. (3) Packet loss in bursts on r01:eth5
+    toward r15. (4) Bit corruption on r15:eth1 toward r01 on the return path, so it affects ACKs rather
+    than data; damaged packets are discarded downstream. A complete diagnosis identifies every cause,
+    its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules
+    are not required.
+  anomaly: true
+  component: r01:eth3
+  component_aliases:
+  - r04:eth1
+  - r16:eth1
+  - r04:eth7
+  - r01:eth5
+  - r15:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

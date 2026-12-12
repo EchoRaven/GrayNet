@@ -1,0 +1,65 @@
+schema_version: 1
+id: gnb-188
+title: GraynetBench question 188 (hardest)
+topology: ../../../environments/gnb_188/topology.clab.yml
+network: gnb_188
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 8
+      off_seconds: 15
+  - kind: link_duplicate
+    node: user-client
+    interface: eth1
+    duplicate_percent: 30
+    seed: 2326
+  - kind: link_loss_burst
+    node: r09
+    interface: eth3
+    enter_percent: 1
+    leave_percent: 20
+    seed: 8014
+  - kind: link_down
+    node: r01
+    interface: eth5
+    decoy: true
+ground_truth:
+  diagnosis: '3 independent problems degrade the service at the same time. (1) Bursts of cross traffic
+    from an unmanaged traffic network congest the shaped link r03:eth5 periodically. (2) Packet duplication
+    on user-client:eth1 toward r19; copies consume capacity on the downstream shaped link. (3) Packet
+    loss in bursts on r09:eth3 toward r12. Decoys that must not be blamed: The backup link at r01:eth5
+    is down and its BGP session is idle, but no service traffic uses that link. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.'
+  anomaly: true
+  component: r03:eth5
+  component_aliases:
+  - user-client:eth1
+  - r19:eth3
+  - r09:eth3
+  - r12:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

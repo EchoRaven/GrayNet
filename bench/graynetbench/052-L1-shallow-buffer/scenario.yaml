@@ -1,0 +1,39 @@
+schema_version: 1
+id: gnb-052
+title: GraynetBench question 052 (single fault)
+topology: ../../../environments/bench_013/topology.clab.yml
+network: bench_013
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_shallow_buffer
+  node: r06
+  interface: eth1
+  delay_ms: 5
+  limit_packets: 6
+  seed: 110
+  duration_seconds: 300
+ground_truth:
+  diagnosis: 'A very short queue on r06:eth1: bursts overflow it, so packets drop at that queue even below
+    the link rate. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r06:eth1
+  component_aliases:
+  - r14:eth2
+  mechanism: packet_loss
+  mechanism_aliases:
+  - congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

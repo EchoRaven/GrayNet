@@ -1,0 +1,36 @@
+schema_version: 1
+id: gnb-035
+title: GraynetBench question 035 (single fault)
+topology: ../../../environments/bench_020/topology.clab.yml
+network: bench_020
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_down
+  node: r11
+  interface: eth1
+  duration_seconds: 300
+ground_truth:
+  diagnosis: r11:eth1 is down. Routing fails over to a longer path that crosses a lower-capacity backup
+    link, which limits throughput. Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: r11:eth1
+  component_aliases:
+  - r05:eth2
+  mechanism: routing
+  mechanism_aliases:
+  - congestion
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

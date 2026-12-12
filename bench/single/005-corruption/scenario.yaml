@@ -1,0 +1,36 @@
+schema_version: 1
+id: bench-005-corruption
+title: 'GraynetBench single check 005: corruption'
+topology: ../../../environments/bench_005/topology.clab.yml
+network: bench_005
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_corrupt
+  node: r22
+  interface: eth1
+  corrupt_percent: 3
+  seed: 104
+  duration_seconds: 300
+ground_truth:
+  diagnosis: 'Bit corruption on r22:eth1: damaged packets are discarded at the receiving side without
+    counting as queue drops. Exact rates, values, and schedules are not required.'
+  anomaly: true
+  component: r22:eth1
+  component_aliases:
+  - r16:eth2
+  mechanism: packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

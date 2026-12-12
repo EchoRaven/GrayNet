@@ -1,0 +1,49 @@
+schema_version: 1
+id: gnb-118
+title: GraynetBench question 118 (two faults)
+topology: ../../../environments/gnb_118/topology.clab.yml
+network: gnb_118
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_duplicate
+    node: r21
+    interface: eth1
+    duplicate_percent: 30
+    seed: 2968
+  - kind: link_reorder
+    node: r03
+    interface: eth5
+    delay_ms: 20
+    reorder_percent: 50
+    seed: 2844
+ground_truth:
+  diagnosis: 2 independent problems degrade the service at the same time. (1) Packet duplication on r21:eth1
+    toward r02; copies consume capacity on the downstream shaped link. (2) Packet reordering on r03:eth5
+    toward r09; out-of-order delivery triggers spurious retransmissions. A complete diagnosis identifies
+    every cause, its location, and its mechanism, and does not blame healthy components. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r21:eth1
+  component_aliases:
+  - r02:eth9
+  - r03:eth5
+  - r09:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

@@ -1,0 +1,36 @@
+schema_version: 1
+id: bench-002-packet-loss
+title: 'GraynetBench single check 002: packet-loss'
+topology: ../../../environments/bench_002/topology.clab.yml
+network: bench_002
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_loss
+  node: r09
+  interface: eth1
+  loss_percent: 2
+  seed: 101
+  duration_seconds: 300
+ground_truth:
+  diagnosis: Random packet loss on r09:eth1; its drop counter rises without a queue backlog. Exact rates,
+    values, and schedules are not required.
+  anomaly: true
+  component: r09:eth1
+  component_aliases:
+  - r15:eth2
+  mechanism: packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

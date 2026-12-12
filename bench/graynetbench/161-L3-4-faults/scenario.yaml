@@ -1,0 +1,70 @@
+schema_version: 1
+id: gnb-161
+title: GraynetBench question 161 (three to five faults)
+topology: ../../../environments/gnb_161/topology.clab.yml
+network: gnb_161
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_duplicate
+    node: user-client
+    interface: eth1
+    duplicate_percent: 30
+    seed: 6191
+  - kind: cross_traffic
+    client: load-client
+    server: load-server
+    server_ip: 10.4.0.2
+    rate_mbps: 45
+    pattern:
+      kind: bursty
+      on_seconds: 9
+      off_seconds: 11
+  - kind: link_duplicate
+    node: r21
+    interface: eth1
+    duplicate_percent: 30
+    seed: 639
+  - kind: cross_traffic
+    client: load-client2
+    server: load-server2
+    server_ip: 10.4.1.2
+    rate_mbps: 65
+    pattern:
+      kind: bursty
+      on_seconds: 13
+      off_seconds: 13
+ground_truth:
+  diagnosis: 4 independent problems degrade the service at the same time. (1) Packet duplication on user-client:eth1
+    toward r53; copies consume capacity on the downstream shaped link. (2) Bursts of cross traffic from
+    an unmanaged traffic network congest the shaped link r01:eth3 periodically. (3) Packet duplication
+    on r21:eth1 toward r07; copies consume capacity on the downstream shaped link. (4) Bursts of cross
+    traffic from an unmanaged traffic network congest the shaped link r53:eth1 periodically. A complete
+    diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components.
+    Exact rates, values, and schedules are not required.
+  anomaly: true
+  component: user-client:eth1
+  component_aliases:
+  - r53:eth3
+  - r01:eth3
+  - r21:eth1
+  - r07:eth6
+  - r53:eth1
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

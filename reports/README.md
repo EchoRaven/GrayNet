@@ -8,6 +8,7 @@ between runs. See [docs/hard-cases.md](../docs/hard-cases.md) for the cases and 
 | --- | --- |
 | `test_cases.csv` | One row per hand-written case: network, ground-truth faults, what the agent solved and missed |
 | `exam_a_partial.csv` | Exam A questions 1-15 (11 scored), with judge points and a strict all-faults-found point |
+| `qwen_vs_codex_small.csv` | Codex vs a local Qwen3 8B (the `ollama` driver) on the seven two-path cases: 6/7 vs 0/7 |
 | `runs/<case-id>/<run-id>/` | Per run: `result.json`, `run.json`, the agent's `diagnosis.json`, readable `trajectory.md`, `metadata.json` (model, time, tool calls, tokens), and the judge's `evaluation.json` |
 
 Exam A runs are stored under their earlier case ids `exam-qNN`, which are exam A

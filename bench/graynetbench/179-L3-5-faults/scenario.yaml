@@ -1,0 +1,68 @@
+schema_version: 1
+id: gnb-179
+title: GraynetBench question 179 (three to five faults)
+topology: ../../../environments/gnb_179/topology.clab.yml
+network: gnb_179
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: composite
+  duration_seconds: 300
+  faults:
+  - kind: link_delay
+    node: r123
+    interface: eth1
+    delay_ms: 250
+  - kind: link_duplicate
+    node: r113
+    interface: eth1
+    duplicate_percent: 30
+    seed: 888
+  - kind: link_reorder
+    node: r118
+    interface: eth5
+    delay_ms: 20
+    reorder_percent: 50
+    seed: 2757
+  - kind: link_delay
+    node: r01
+    interface: eth20
+    delay_ms: 250
+  - kind: link_corrupt
+    node: r118
+    interface: eth1
+    corrupt_percent: 1.5
+    seed: 3012
+ground_truth:
+  diagnosis: 5 independent problems degrade the service at the same time. (1) A large added delay on r123:eth1
+    toward r118, which carries only the return path, so acknowledgments come back late. (2) Packet duplication
+    on r113:eth1 toward r01; copies consume capacity on the downstream shaped link. (3) Packet reordering
+    on r118:eth5 toward r123; out-of-order delivery triggers spurious retransmissions. (4) A large added
+    delay on r01:eth20 toward r113, which carries only the return path, so acknowledgments come back late.
+    (5) Bit corruption on r118:eth1 toward r01 on the return path, so it affects ACKs rather than data;
+    damaged packets are discarded downstream. A complete diagnosis identifies every cause, its location,
+    and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not
+    required.
+  anomaly: true
+  component: r123:eth1
+  component_aliases:
+  - r118:eth5
+  - r113:eth1
+  - r01:eth20
+  - r118:eth1
+  - r01:eth21
+  mechanism: multiple
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 5
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.8

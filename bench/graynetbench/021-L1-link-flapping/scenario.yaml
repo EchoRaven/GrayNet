@@ -1,0 +1,39 @@
+schema_version: 1
+id: gnb-021
+title: GraynetBench question 021 (single fault)
+topology: ../../../environments/gnb_021/topology.clab.yml
+network: gnb_021
+workload:
+  kind: iperf3
+  client: user-client
+  server: user-server
+  server_ip: 10.2.0.2
+  duration_seconds: 4
+  cpu_limit_cores: 0.1
+fault:
+  kind: link_flap
+  node: r05
+  interface: eth2
+  down_seconds: 12
+  up_seconds: 8
+  duration_seconds: 300
+ground_truth:
+  diagnosis: r05:eth2 toward r06 repeatedly goes down and comes back. Each time, routing reconverges and
+    the service spends most of its time on a lower-capacity backup path. Exact rates, values, and schedules
+    are not required.
+  anomaly: true
+  component: r05:eth2
+  component_aliases:
+  - r06:eth1
+  mechanism: routing
+  mechanism_aliases:
+  - packet_loss
+validation:
+  metric: throughput_mbps
+  effect: degraded
+  direction: decrease
+  threshold: 0.2
+  min_samples: 12
+  max_baseline_cv: 0.15
+  recovery_tolerance: 0.15
+  min_affected_fraction: 0.5
