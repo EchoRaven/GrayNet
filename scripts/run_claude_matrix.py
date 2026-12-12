@@ -136,7 +136,9 @@ def main() -> int:
         items = sorted(first, key=lambda item: cases.index(item[1])) + rest
     else:
         items = [(m, c) for c in cases for m in args.models]
-    items = items[args.lane :: args.lanes]
+    # Split by question, never by run: two runs of one question share a lab name.
+    order = list(dict.fromkeys(c for _, c in items))
+    items = [(m, c) for m, c in items if order.index(c) % args.lanes == args.lane]
     if args.lanes > 1:
         os.environ["CLAB_MGMT_NETWORK"] = f"graynet-clab{args.lane}"
         os.environ["CLAB_MGMT_SUBNET"] = f"10.214.{args.lane}.0/24"
