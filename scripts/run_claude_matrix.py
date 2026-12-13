@@ -198,7 +198,7 @@ def main() -> int:
         "--api-keys", type=Path, help="file of Anthropic API keys, one per line; no Max login"
     )
     parser.add_argument(
-        "--infra-attempts", type=int, default=INFRA_ATTEMPTS,
+        "--infra-attempts", type=int, default=3,
         help="lab failures per question before giving up",
     )
     parser.add_argument("--lanes", type=int, default=1, help="parallel lanes in total")
