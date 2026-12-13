@@ -197,9 +197,15 @@ def main() -> int:
     parser.add_argument(
         "--api-keys", type=Path, help="file of Anthropic API keys, one per line; no Max login"
     )
+    parser.add_argument(
+        "--infra-attempts", type=int, default=INFRA_ATTEMPTS,
+        help="lab failures per question before giving up",
+    )
     parser.add_argument("--lanes", type=int, default=1, help="parallel lanes in total")
     parser.add_argument("--lane", type=int, default=0, help="this process's lane, 0-based")
     args = parser.parse_args()
+    global INFRA_ATTEMPTS
+    INFRA_ATTEMPTS = args.infra_attempts
     cases = [] if args.no_cases else list(CASES)
     foundation: set[str] = set()
     topology: dict[str, Path] = {}
