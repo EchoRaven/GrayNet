@@ -1,0 +1,83 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A very low forwarding rate on r03:eth1, on the return path: TCP acknowledgments queue there and throttle the sender. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth3",
+      "mechanism": "congestion",
+      "explanation": "Throughput is degraded and the path is congested at the r04:eth3 egress toward r26.\n\nDegradation is real and repeatable. Three throughput samples gave 24.82, 24.83 and 24.8 Mbps, with loaded TCP RTT of 142.9, 149.1 ms. The healthy reference gave 37.97\u201338.03 Mbps and loaded RTT of 47\u201399 ms. The service floor is about 30.4 Mbps (20% under 38), so every sample is clearly below it.\n\nForward data path, confirmed from per-interface byte counters: user-client \u2192 r33 \u2192 r11 \u2192 r22 \u2192 r25 \u2192 r23 \u2192 r05 \u2192 r18 \u2192 r19 \u2192 r04 (eth3) \u2192 r26 \u2192 r01 \u2192 r07 \u2192 r29 \u2192 r10 \u2192 r27 \u2192 r24 \u2192 r16 \u2192 r03 \u2192 user-server. The r33 cluster (r06/r08/r11/r33) can only exit via r11\u2192r22, and this 17-AS-hop chain is the shortest available path in the topology. The ACK return path is also consistent. I found no routing fault.\n\nThe bottleneck is r04:eth3. It is a rate-shaped queue (tc overlimits rise steadily, roughly 70% of its packets historically were delayed). It is the same queue the healthy reference identified as the normal bottleneck (max backlog 560 KB). During one probe the link carried about 34 Mbps on the wire: about 25 Mbps of probe goodput plus a steady ~7 Mbps from user-client that continues with no test running. A 560 KB standing queue at about 30 Mbps is about 150 ms, which matches the 143\u2013149 ms loaded RTT. Compared with r33:eth3, which carries identical bytes, r04:eth3 accumulates about 19k overlimits against about 12k, so it is the tighter of the two shapers.\n\nOther causes checked and not supported: packet loss (the r04:eth3 drop counter stayed at 43 across all probes and matched the reference count; ping loss 0%); endpoint overload (user-server and user-client CPU near zero); routing (path matches the shortest AS path); per-hop delay (router-to-router and user-client\u2192r04/r26/r24 idle pings are 0.1\u201310 ms, at baseline). Transient ICMP jitter on the r16/r03 leg did not persist and was not a separate fault.\n\nLimitation: the configured shaper rate cannot be read with the available read-only commands. The data suggests the effective capacity of r04:eth3 is around 33\u201334 Mbps on the wire, below the healthy ~40 Mbps. The cause is either a reduced configured rate on r04:eth3 or the added ~7 Mbps cross flow sharing it, and the evidence cannot separate these.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0071",
+        "obs-0065",
+        "obs-0069",
+        "obs-0072",
+        "obs-0088",
+        "obs-0087",
+        "obs-0070",
+        "obs-0084",
+        "obs-0085",
+        "obs-0086",
+        "obs-0066",
+        "obs-0067",
+        "obs-0068",
+        "obs-0089",
+        "obs-0090",
+        "obs-0091",
+        "obs-0093",
+        "obs-0008",
+        "obs-0055",
+        "obs-0056",
+        "obs-0061",
+        "obs-0063",
+        "obs-0064",
+        "obs-0045",
+        "obs-0046",
+        "obs-0075",
+        "obs-0073"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer blames congestion or a reduced shaper rate at r04:eth3 on the forward path. It never names r03:eth1 or rate limiting on the ACK return path. It mentions r03 only once, to dismiss transient ICMP jitter on the r16/r03 leg as not a separate fault, and it calls the return path consistent."
+      }
+    ],
+    "blamed_healthy_component": true,
+    "blamed_reason": "The answer names r04:eth3 (egress toward r26) as the cause, either a reduced configured shaper rate or congestion from a cross flow. r04:eth3 is not in the reference fault list.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1994,
+      "cached_input_tokens": 1786,
+      "output_tokens": 403,
+      "total_input_tokens": 3782,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0183952
+    }
+  }
+}

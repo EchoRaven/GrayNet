@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r66:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is lower than normal. Three samples of the standard workload gave 29.17, 29.35 and 29.15 Mbps (obs-0002, obs-0003, obs-0039). The healthy reference is about 37.7\u201338.1 Mbps (obs-0001), so throughput is about 23% low. That is outside the 20% allowance, and the samples barely vary, so this is not normal noise. Loaded TCP RTT (54\u2013107 ms) and idle ping (10.3 ms) are both in the healthy range. That rules out a delay fault. The endpoint CPUs are mostly idle with no throttling (obs-0034, obs-0035), so the endpoints are not overloaded. Routing looks normal. The forward path is r68\u2192r67\u2192r66\u2192r65\u2192r02\u2192r01\u2192r06\u2192r53\u2192r52\u2192r51 (obs-0004, obs-0019 to obs-0024). The return path from r51 goes through r50, on an equal-length AS path where r50 wins the tie because it has the lower router ID (obs-0005, obs-0007). Both BGP sessions are established (obs-0008). The fault is that r66 duplicates packets as it sends them out of eth1 toward r65. r66 has only two interfaces and no attached traffic network. Even so, eth1 sent 322.4 MB / 213,547 packets while eth2 received only 272.5 MB / 180,550 packets from r67 (obs-0027). Between two readings, eth2 received 22,317 more packets while eth1 sent 28,977 more (obs-0040). So roughly 20\u201330% of packets leave r66 twice. Upstream, r68:eth1 and r67:eth1 send about the same number of packets they receive, so nothing is added there (obs-0025, obs-0026). Downstream, the inflated count is passed along unchanged by r65, r01, r53, r52 and r51 (obs-0029, obs-0030, obs-0036, obs-0037, obs-0038), so the duplicates appear at r66:eth1. The ping from user-client to the server also got a DUP! reply (obs-0006). The return path (r50, r69) shows no such growth in packet counts (obs-0032, obs-0033). Effect on TCP: each duplicated data segment makes the server send a duplicate ACK. Those trigger unnecessary fast retransmits and cut the client's sending window, which caps throughput much like packet loss. 'packet_loss' is the closest category to this packet-level problem; the actual behavior is duplication, not dropping. The r02:eth1 queue shows some drops and shaping (obs-0013), but the healthy reference also has drops there, so that looks like the normal bottleneck, not a second fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0039",
+    "obs-0006",
+    "obs-0025",
+    "obs-0026",
+    "obs-0027",
+    "obs-0040",
+    "obs-0029",
+    "obs-0030",
+    "obs-0036",
+    "obs-0037",
+    "obs-0038",
+    "obs-0032",
+    "obs-0033",
+    "obs-0034",
+    "obs-0035",
+    "obs-0013"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports severe degradation. Three repeated probes measured about 0.25, 0.0 and 0.25 Mbps, against a healthy reference of about 38 Mbps. Idle RTT is about 210 ms instead of about 10 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0036",
+          "obs-0060",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty locations: r64:eth2 (the r64\u2192r66 link on the return path) and r117:eth2 (the shaped link on the forward path). Both match the reference. It also clears r65:eth1, the client-edge cross-traffic ports, and the server edge, so it does not blame healthy components.",
+        "evidence": [
+          "obs-0017",
+          "obs-0013",
+          "obs-0008",
+          "obs-0012",
+          "obs-0025",
+          "obs-0028",
+          "obs-0045",
+          "obs-0054"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains both mechanisms. (1) About 200 ms of delay is added on the return-only link at r64:eth2, so ACKs arrive late and window-limited TCP throughput falls. (2) Cross traffic from the unmanaged network behind r117:eth7, headed for 10.4.0.0/24 behind r118, fills r117:eth2 and causes heavy drops. This matches the reference. One wording point: it says the queue 'keeps a full backlog', but the snapshots alternate between empty and full. That overstates how steady the congestion is, but it does not contradict the congestion mechanism, and the answer makes no explicit claim about timing.",
+        "evidence": [
+          "obs-0025",
+          "obs-0021",
+          "obs-0038",
+          "obs-0043",
+          "obs-0049",
+          "obs-0050",
+          "obs-0046",
+          "obs-0056",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The hop-by-hop pings separate the delay cleanly. RTT stays near 10 ms out to r118, the r118/r116/r01 hops are each under 0.1 ms, and the r64\u2192r66 hop alone takes about 200 ms. Route lookups confirm r64\u2192r66 carries only the return path. For the congestion claim, successive tc samples on r117:eth2 show drops climbing by thousands of packets and about 35 Mbps sent while the service flow moved only about 330 KB. Counters on r117:eth7 and r118:eth3 tie the extra traffic to the unmanaged networks. Idle counters on r65:eth5 and r02:eth25 rule out other cross-traffic sources. Some drop-rate figures are approximate: a few intervals work out to about 260\u2013300 drops/s, below the stated 400\u2013650. These do not weaken the causal claims.",
+        "evidence": [
+          "obs-0009",
+          "obs-0011",
+          "obs-0015",
+          "obs-0022",
+          "obs-0023",
+          "obs-0024",
+          "obs-0025",
+          "obs-0031",
+          "obs-0038",
+          "obs-0059",
+          "obs-0063",
+          "obs-0057",
+          "obs-0061",
+          "obs-0058",
+          "obs-0062",
+          "obs-0048",
+          "obs-0053"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

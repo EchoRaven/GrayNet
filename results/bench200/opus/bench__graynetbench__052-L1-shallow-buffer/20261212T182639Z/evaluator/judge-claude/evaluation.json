@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes measured about 3.6\u20133.7 Mbps, compared with about 38 Mbps in the healthy reference. That is far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0035"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r06:eth1, which matches the reference. The route lookup shows that the forward path leaves r06 through eth1. Drops on that qdisc increased between two readings, while r01:eth3 and the checked return-path queues had no new drops.",
+        "evidence": [
+          "obs-0010",
+          "obs-0026",
+          "obs-0036",
+          "obs-0028",
+          "obs-0037",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer labels the cause as packet loss, but it describes that loss as steady random loss and says the drops are not caused by a queue filling up. The reference cause is a very short queue on r06:eth1 that overflows during bursts. Because the answer rules out queue overflow, its explanation contradicts the actual mechanism. A correct label does not make up for that.",
+        "evidence": [
+          "obs-0026",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The observations support egress-queue drops at r06:eth1 and show that the link itself is not losing packets: the r06:eth1 transmit counter matches the r14:eth2 receive counter, and neither shows errors. However, the answer treats zero backlog and zero overlimits as proof that the queue never reached its limit. Those values come from single snapshots taken at one moment each. They cannot rule out short overflow bursts in a tiny queue, and the overlimits counter does not count tail drops in a simple FIFO queue. The evidence therefore does not support the claim that the loss is random rather than caused by overflow.",
+        "evidence": [
+          "obs-0026",
+          "obs-0036",
+          "obs-0038",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

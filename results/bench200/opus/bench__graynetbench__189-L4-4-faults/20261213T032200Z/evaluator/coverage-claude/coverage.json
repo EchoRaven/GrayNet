@@ -1,0 +1,114 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth1 periodically."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r01:eth3 toward r14 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 3,
+        "fault": "Packet duplication on r14:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss in bursts on r03:eth2 toward r05. Decoys that must not be blamed: The backup link at r15:eth6 is down and its BGP session is idle, but no service traffic uses that link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth1",
+      "mechanism": "multiple",
+      "explanation": "The service is degraded. Throughput was 7.1, 0.0 and 11.7 Mbps (obs-0002, obs-0003, obs-0051), against a healthy reference of about 38 Mbps (obs-0001). That is far outside the 20% tolerance. The endpoints are not the cause: both use almost no CPU and neither is throttled (obs-0006, obs-0007). The route is the same in both directions: user-client \u2192 r17 \u2192 r14 \u2192 r01 \u2192 r03 \u2192 r05 \u2192 user-server (obs-0004, obs-0005, obs-0008 to obs-0013). I found three faults on this path.\n\n(1) Congestion on r01:eth1, the r01\u2192r03 link. Unmanaged traffic enters r01 at eth4 and leaves r03 at eth4 (obs-0021, obs-0042, obs-0047). It fills the r01:eth1 queue even when the service is idle. The queue backlog was about 557\u2013563 KB, which equals the reference maximum seen only under the service's own load (obs-0045, obs-0046 vs obs-0001). Drops rose from 25,087 to 47,138 in about 75 seconds (obs-0016, obs-0040, obs-0046), against 109 for the whole reference window. The link sent about 24.5 Mbps even though the client was sending nothing. As a result, idle ping from the client to the server is 122 ms instead of about 10 ms (obs-0024, obs-0036). Hop-by-hop pings pin the extra time to this one link: the client reaches r01 in 10 ms (obs-0039) but r03 in 122 ms (obs-0038). Pings from r03 back to the client take a normal 10 ms (obs-0043).\n\n(2) Random packet loss on r03:eth2, the r03\u2192r05 link, which carries the data toward the server. The drop counter keeps rising (1,010 to 1,512, about 6% of packets in that interval) while overlimits stay at 0 and the queue stays empty (obs-0017, obs-0048). An empty queue with rising drops means the loss is not caused by overload. Pings across this link lose packets (obs-0033, obs-0044, obs-0037).\n\n(3) Packet loss and duplication on r01:eth3, the r01\u2192r14 link, which carries the ACKs and replies back to the client. Drops rise by about 1.5% of packets with overlimits at 0 and no backlog (obs-0028, obs-0049, obs-0055). Replies leaving this interface arrive twice (obs-0053, obs-0054, obs-0056), and one ping was lost (obs-0056).\n\nThe other hops look healthy, with sub-millisecond pings and no drops (obs-0015, obs-0030 to obs-0032, obs-0034, obs-0050). Together, the full queue on r01:eth1 and the random loss on r03:eth2 (plus the ACK loss on r01:eth3) explain the very low and unstable throughput.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0051",
+        "obs-0006",
+        "obs-0007",
+        "obs-0004",
+        "obs-0005",
+        "obs-0009",
+        "obs-0012",
+        "obs-0016",
+        "obs-0040",
+        "obs-0045",
+        "obs-0046",
+        "obs-0021",
+        "obs-0042",
+        "obs-0047",
+        "obs-0024",
+        "obs-0036",
+        "obs-0038",
+        "obs-0039",
+        "obs-0043",
+        "obs-0017",
+        "obs-0048",
+        "obs-0033",
+        "obs-0044",
+        "obs-0037",
+        "obs-0028",
+        "obs-0049",
+        "obs-0055",
+        "obs-0053",
+        "obs-0054",
+        "obs-0056"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names congestion on r01:eth1 caused by unmanaged cross traffic, which matches both the location and the mechanism."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names packet loss on r01:eth3 toward r14 that hits ACKs and replies, with rising drops, no overlimits and no backlog. This matches the reference."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "The answer names duplication on the r01\u2013r14 link but places it on r01:eth3 rather than r14:eth1. Both are ends of the same link, which the rules accept, and the mechanism (duplication) matches."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "The answer names packet loss on r03:eth2 toward r05 and says it is not caused by overload. It calls the loss random rather than bursty, but that is still a compatible loss mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r01:eth1, r03:eth2 and the r01\u2013r14 link (r01:eth3). It never blames the r15:eth6 decoy and calls the other hops healthy.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2261,
+      "cached_input_tokens": 1786,
+      "output_tokens": 663,
+      "total_input_tokens": 4049,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0249302
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated probes at ~29.2-29.3 Mbps versus a tightly clustered ~38 Mbps healthy reference show degradation beyond the 20% allowance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0033"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly identifies r04:eth1 (r04 to r01) as a duplication point, but misses the second faulty component, r01:eth3 toward r04 on the return path. It also says the return path is healthy without checking r01:eth3.",
+        "evidence": [
+          "obs-0025",
+          "obs-0030",
+          "obs-0036",
+          "obs-0037",
+          "obs-0015"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Duplication consuming capacity on the shaped link is correct for one fault. The independent ACK loss on r01:eth3 is not identified, and the answer says duplication alone explains the throughput drop. The structured label 'packet_loss' is attached to a duplication explanation, so the label and explanation conflict.",
+        "evidence": [
+          "obs-0004",
+          "obs-0016",
+          "obs-0025",
+          "obs-0030"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The counter deltas at r04 (eth5 rx versus eth1 tx, ~1.3x) and the DUP! ping support duplication. The claims that ACKs pass 1:1 and no path interface shows drops come only from r04 counters, which cannot see egress loss at r01:eth3. No r01:eth3 observation was collected, so the sole-cause conclusion is not established.",
+        "evidence": [
+          "obs-0004",
+          "obs-0025",
+          "obs-0030",
+          "obs-0036",
+          "obs-0037",
+          "obs-0016"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

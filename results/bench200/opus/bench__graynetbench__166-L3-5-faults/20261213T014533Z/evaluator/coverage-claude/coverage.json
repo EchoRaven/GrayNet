@@ -1,0 +1,111 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r20:eth1 toward r04; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r37:eth2 toward r48; drops rise without a queue backlog."
+      },
+      {
+        "index": 3,
+        "fault": "Bit corruption on r41:eth3 toward r61 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r01:eth2 toward r52; drops rise without a queue backlog."
+      },
+      {
+        "index": 5,
+        "fault": "Bit corruption on r04:eth2 toward r20 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput client->server is 4.7-7.1 Mbps in four standard-workload probes (obs-0002, obs-0004, obs-0037, obs-0045) vs ~38 Mbps healthy reference (obs-0001), far outside the 20% tolerance. Loaded TCP RTT stays ~10-11.6 ms (equal to idle ping RTT, obs-0003), whereas the healthy loaded RTT is 48-105 ms: the flow never builds a queue, which shows TCP is being throttled by random loss, not by congestion or added delay. Forward and return routing follows the expected BGP path r58-r33-r20-r04-r01-r52-r84-r37-r48-r42-r59-r38-r64-r09-r29-r61-r41-r62-r26 (obs-0008..0010, obs-0021..0026, obs-0052), so routing is not the cause. Queue counters along the path (obs-0011..0020, obs-0027..0036) show r01:eth2 (r01->r52 link) dropping packets with zero backlog and zero overlimits. Counter deltas across the probes: about 5.6k packets sent, 129 dropped (~2.3%) (obs-0015 -> obs-0038), and about 6.3k sent, 124 dropped (~2.0%) (obs-0038 -> obs-0046). That level of loss matches the TCP throughput collapse at a 10 ms RTT. Interface stats show no errors, and r01:eth2's tx count equals r52:eth1's rx count (obs-0043, obs-0048, obs-0051), so packets are discarded in r01's egress queue, not lost on the wire. The r42:eth2 drops (89) match the healthy reference and did not grow (obs-0020, obs-0040). r84:eth1 showed 545 old drops (obs-0018), but its counters then read zero and stopped growing while traffic flowed (obs-0039, obs-0047, obs-0050), so it is not a current cause. Endpoint CPU is idle and not throttled (obs-0005, obs-0006), which rules out endpoint overload.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0037",
+        "obs-0045",
+        "obs-0010",
+        "obs-0024",
+        "obs-0015",
+        "obs-0038",
+        "obs-0046",
+        "obs-0043",
+        "obs-0048",
+        "obs-0051",
+        "obs-0020",
+        "obs-0040",
+        "obs-0018",
+        "obs-0039",
+        "obs-0047",
+        "obs-0005",
+        "obs-0006"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer never names packet duplication on r20:eth1 (r20->r04). r20 and r04 appear only as hops on the routing path."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer does not blame r37:eth2 (r37->r48). r37 appears only in the path listing."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer does not mention corruption on r41:eth3 toward r61 or any damage to ACKs on the return path."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "The answer names r01:eth2 (the r01->r52 link) with mechanism packet_loss, and describes drops with zero backlog. This matches the reference fault."
+      },
+      {
+        "index": 5,
+        "found": false,
+        "reason": "The answer does not mention corruption on r04:eth2 toward r20 on the return path."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component the answer blames is r01:eth2, which is in the reference. It mentions r42:eth2 and r84:eth1 but explicitly rules both out as current causes.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1914,
+      "cached_input_tokens": 1786,
+      "output_tokens": 504,
+      "total_input_tokens": 3702,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.020015199999999997
+    }
+  }
+}

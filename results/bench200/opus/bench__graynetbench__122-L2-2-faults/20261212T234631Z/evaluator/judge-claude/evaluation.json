@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated probes measured about 9.6\u201311.5 Mbps against a healthy reference of about 38 Mbps, which is far outside the 20% tolerance. It also correctly notes that the normal idle ping does not mean the service is healthy.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0048",
+          "obs-0057"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer places the fault on the r27\u2013r13 link, which covers both reference components. It names the forward data direction, r27:eth1 toward r13, and the return ACK direction, r13:eth5 toward r27. It also checks the r27:eth1 queue. It does not blame unrelated components: it rules out the cross-traffic links and the r01:eth3 queue, which shows normal behavior.",
+        "evidence": [
+          "obs-0044",
+          "obs-0045",
+          "obs-0046",
+          "obs-0047",
+          "obs-0050",
+          "obs-0051",
+          "obs-0017"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly finds drops without a queue backlog on the r13:eth5 return path. However, it ends by giving one cause, plain packet loss, and labels the mechanism as packet_loss. It mentions corruption only as a possibility that it 'could not confirm'. As a result, it misses the forward-path bit corruption on r27:eth1 and does not present the two independent causes the reference requires.",
+        "evidence": [
+          "obs-0046",
+          "obs-0050",
+          "obs-0043",
+          "obs-0049"
+        ]
+      },
+      "grounding": {
+        "status": "insufficient_evidence",
+        "reason": "The cited observations support the return-path loss. The r13:eth5 queue drops rose from 408 to 463 with zero backlog. The counter comparison also supports forward-path disappearance inside r13: r27 sent the same number of packets that r13 received, yet r13 forwarded fewer out eth1. However, the evidence does not separate corruption from plain loss for the forward problem. The answer admits it could not confirm the mechanism, yet still concludes plain packet loss. Its final forward-path claim therefore lacks discriminating support.",
+        "evidence": [
+          "obs-0046",
+          "obs-0050",
+          "obs-0044",
+          "obs-0045",
+          "obs-0049",
+          "obs-0037",
+          "obs-0055",
+          "obs-0056"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three throughput samples (about 1\u20133.4 Mbps) fall far below the healthy reference of about 38 Mbps, well outside the allowed 20% band.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0006",
+          "obs-0016"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r07:eth1 and r02:eth1, but it misses the third fault, on r04:eth1 on the return path toward r03. It also declares the return path clean and concludes that only the two forward-path points cause the collapse. That leaves out an affected component.",
+        "evidence": [
+          "obs-0005",
+          "obs-0024",
+          "obs-0009",
+          "obs-0011"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer treats every cause as generic packet loss. It does not identify the r02:eth1 drops as overflow of a too-short queue on bursts, and it omits the bit corruption on the return path that damages ACKs. The overall mechanism (several independent faults, including corruption) is incomplete, and the claim that the return path has no problem is wrong.",
+        "evidence": [
+          "obs-0011",
+          "obs-0017",
+          "obs-0024"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The qdisc deltas support drops at r07:eth1 and r02:eth1. However, the answer cites obs-0022 to obs-0026 to claim the return path is clean, and only obs-0024 exists in the dossier. A zero qdisc drop counter cannot rule out corruption discarded downstream, so the observations do not support the claim that the return path is healthy. The answer also does not show whether the r02:eth1 drops come from queue overflow or random loss.",
+        "evidence": [
+          "obs-0009",
+          "obs-0018",
+          "obs-0011",
+          "obs-0017",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

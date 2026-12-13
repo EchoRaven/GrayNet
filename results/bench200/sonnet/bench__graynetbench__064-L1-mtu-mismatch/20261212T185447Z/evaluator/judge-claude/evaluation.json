@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured 0.0 Mbps against a healthy reference of about 38 Mbps. It also notes that ping working does not mean service is healthy.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0027",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r01:eth2, on the link to r34:eth1. This matches the reference component and its alias. Interface counters show the flow crossing this link and not crossing the other r01 interfaces.",
+        "evidence": [
+          "obs-0019",
+          "obs-0016",
+          "obs-0028",
+          "obs-0029"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer gives an actual cause, not just a symptom. r01:eth2 has an MTU of 1400 while its peer uses 1500, so full-size TCP segments are silently dropped while small pings, ACKs and keepalives get through. This matches the reference's MTU-mismatch packet-loss diagnosis.",
+        "evidence": [
+          "obs-0019",
+          "obs-0004",
+          "obs-0005"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. r01:eth2 shows MTU 1400 and its peer r34:eth1 shows 1500. During the second throughput probe, r01:eth2 rx drops rose from 143 to 198 and r34:eth1 tx drops rose from 142 to 198, so the two counts match. The ss output shows mss 1448 / pmtu 1500, cwnd 1, 11 lost segments and only 38 bytes acked. Pings of 84 bytes passed with 0% loss, and client and server CPU were idle. One caveat: the claim that path queues showed no congestion cites observation IDs that are not in the dossier (obs-0014/15/17/22/25/26). That claim is unsupported, but it is secondary, and the central diagnosis rests on supplied evidence.",
+        "evidence": [
+          "obs-0019",
+          "obs-0028",
+          "obs-0016",
+          "obs-0029",
+          "obs-0004",
+          "obs-0005",
+          "obs-0007",
+          "obs-0008"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

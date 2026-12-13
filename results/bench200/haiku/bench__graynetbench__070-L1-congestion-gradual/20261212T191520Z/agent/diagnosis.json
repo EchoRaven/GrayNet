@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r10:eth3",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is degraded and the cause is congestion on the r10:eth3 backbone link (10.200.72.1/30, toward r23:eth1), which is shared with unmanaged cross traffic.\n\nThroughput: the healthy reference gives five samples of 37.9 to 38.1 Mbps (obs-0002), so the 20% band starts at about 30.4 Mbps. Four service probes gave 28.5 Mbps (obs-0003), 4.84 Mbps (obs-0048), 4.33 Mbps (obs-0054), and the first probe is the only one near the band. The later two are far below it, so this is sustained degradation, not normal variation. Loaded TCP RTT is 102.6 to 121 ms, which is in the same range as the healthy high-RTT mode (about 100 ms), so the queue is deep but not the new symptom.\n\nPath: forward traffic runs r07, r01, r03, r18, r06, r09, r10, r23, r24, r22, r11, r26, r13, r02 (obs-0006 to obs-0030). Return traffic runs the reverse way. The healthy reference queue is also on r10:eth3 (obs-0002), so this path is the normal one. Routing is not a detour here, and the BGP and route lookups look consistent.\n\nBottleneck: the reference shows r10:eth3 as the normal queue point with a 561 KB backlog and 44 drops. Its tc counters now show a persistent queue and drops: 1727 drops at obs-0031, 1865 at obs-0042, 2259 at obs-0049 (backlog 213 KB), and 2695 at obs-0055 (backlog 102 KB). That is about 11 drops per second and constant overlimits. Only this link (and r07:eth1, which has no drops or backlog) shows shaping counters on the service path.\n\nCross traffic: unmanaged traffic enters r10 at r10:eth4 (10.3.0.1) and leaves at r23:eth3 (10.4.0.1). Its rate is steady at about 36 Mbps (obs-0044 to obs-0047). Counters agree: r10:eth4 received 451 MB and r10:eth3 sent 888 MB (obs-0040), r23:eth1 received 886 MB (obs-0039), and r23:eth3 sent 448 MB (obs-0039). Traffic on r10:eth3 measured about 38 Mbps in total during the quiet window before the probes (obs-0031 to obs-0042), with no service flow running. That is roughly the link rate, so the unmanaged flow alone nearly fills the narrow link, and the TCP service flow gets only the remainder.\n\nRuled out: endpoints are idle and not overloaded (obs-0050, obs-0051). Idle ping is 10.2 ms, matching the 10.24 ms idle reference (obs-0052, obs-0002), so idle connectivity and latency are normal. The few drops at r02:eth1 and r13:eth1 (3 each, obs-0015, obs-0017) are negligible and not the cause. Routing shows no detour (obs-0018 to obs-0030).\n\nCaveat: the healthy reference does not report cross-traffic rates, so I infer that the unmanaged flow is new load on r10:eth3 from the throughput collapse and the counter evidence. I did not change any configuration.",
+  "evidence": [
+    "obs-0002",
+    "obs-0003",
+    "obs-0048",
+    "obs-0054",
+    "obs-0006",
+    "obs-0018",
+    "obs-0019",
+    "obs-0026",
+    "obs-0031",
+    "obs-0042",
+    "obs-0049",
+    "obs-0055",
+    "obs-0040",
+    "obs-0039",
+    "obs-0044",
+    "obs-0046",
+    "obs-0047",
+    "obs-0050",
+    "obs-0051",
+    "obs-0052",
+    "obs-0015",
+    "obs-0017",
+    "obs-0008",
+    "obs-0043"
+  ]
+}

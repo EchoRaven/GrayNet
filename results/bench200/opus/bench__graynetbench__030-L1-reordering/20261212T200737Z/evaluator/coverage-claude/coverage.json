@@ -1,0 +1,76 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r09:eth1 toward r01: out-of-order delivery triggers spurious retransmissions. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r09:eth1",
+      "mechanism": "delay",
+      "explanation": "Throughput is far below normal. Three probes under the standard workload measured 2.6, 1.8 and 1.8 Mbps (obs-0002, obs-0003, obs-0031). The healthy reference is about 38 Mbps (obs-0001), so this is roughly a 95% drop, well outside the 20% tolerance. Loaded TCP RTT was 21-25 ms, which is below the reference loaded RTT of 54-108 ms. That points to a flow that can't build up speed, not to congestion. Neither endpoint is short on CPU or being throttled (obs-0005, obs-0006). Routing is normal: the forward path is r09 eth1 -> r01 -> r02 -> r03 -> r04, and the return path goes through r03 (obs-0007, obs-0013, obs-0042). Path interfaces show no errors or drops. The unmanaged networks on r02:eth3 and r03:eth3 are nearly idle, so cross-traffic doesn't explain it (obs-0014 to obs-0018). r02:eth2 shows the same 63 drops as the reference, which is normal (obs-0010).\n\nThe fault is on r09:eth1, the link from r09 to r01. Its queue counters show only about 15-25 MB sent, while the interface itself has sent about 124-132 MB (obs-0008, obs-0018, obs-0026, obs-0035, obs-0036). That means a queue was installed on r09:eth1 after the healthy reference period. It holds full-size packets even with no probe running (5 packets, 7570 bytes in obs-0026). Pings from r09 to r01 over this link alternate between about 0.08 ms and about 30 ms (obs-0029, obs-0038). r09's other link, to r08 on eth2, stays steady at about 0.06 ms (obs-0043), and the downstream links (r01->r02, r02->r03, r03->r04) are also steady at about 0.06 ms (obs-0039, obs-0040, obs-0041). End-to-end ping from the client shows the same jumps, 10 -> 40 -> 40 ms (obs-0004). The client's ping to r09 holds steady at 10 ms (obs-0028), so the normal 10 ms baseline comes from the client's access link, not from this fault.\n\nThe queue records no drops, so the cause is delay rather than packet loss. The most likely explanation is that the variable extra delay on r09:eth1 makes packets arrive out of order. The sender then treats reordered packets as lost and keeps cutting its sending window, which holds a single flow to about 2 Mbps. I found only this one cause; no second fault is supported by the data.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0031",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0013",
+        "obs-0008",
+        "obs-0026",
+        "obs-0035",
+        "obs-0036",
+        "obs-0029",
+        "obs-0038",
+        "obs-0043",
+        "obs-0039",
+        "obs-0040",
+        "obs-0041",
+        "obs-0028",
+        "obs-0010",
+        "obs-0042"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r09:eth1, the r09->r01 link, as the single faulty component. Its mechanism field says 'delay', but the explanation says the variable extra delay on that link makes packets arrive out of order and that the sender treats the reordered packets as lost. That matches the reference fault: reordering on r09:eth1 that triggers spurious retransmissions."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "No other component is blamed. The answer says r02:eth2, the unmanaged networks on r02:eth3 and r03:eth3, the endpoints, and the downstream links are normal, and it says no second fault is supported by the data.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1905,
+      "cached_input_tokens": 1786,
+      "output_tokens": 447,
+      "total_input_tokens": 3693,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0188302
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r28:eth2",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is degraded. Three repeated samples gave 25.2, 25.4 and 25.5 Mbps (obs-0002, obs-0040, obs-0062). The healthy reference under the same workload is about 38 Mbps (obs-0001), so these are roughly 33% low and outside the 20% tolerance. Loaded TCP RTT was 82 to 110 ms, which matches the reference of roughly 100 ms (obs-0001). Idle ping RTT from the client is about 10.2 ms, which matches the reference of 10.2 ms (obs-0045, obs-0001). Latency and queueing therefore look normal.\n\nRouting is not the cause. The forward path is r28-r24-r22-r21-r13-r26-r10-r15-r12-r06-r16-r23 (obs-0004, 0008, 0010, 0012, 0014, 0016, 0018, 0021, 0023, 0027). The return path is r23-r16-r06-r05-r02-r20-r26-r13-r21-r22-r24-r28 (obs-0005, 0009, 0011, 0013, 0015, 0017, 0019). Both are consistent with shortest AS path and lowest-router-ID tie-breaks.\n\nEndpoints are not overloaded. CPU on the client and server is low and unthrottled (obs-0043, obs-0044). Interface error and drop counters are zero on the hosts and on r28, r26, r10 and r23 (obs-0006, 0022, 0026, 0046, 0047).\n\nCongestion at the normal bottleneck r26:eth1 is within expectation. Its tc counters show roughly 29 drops per probe (obs-0059, obs-0063), against 85 drops across the 5 reference flows (obs-0001). Backlog was 0 when sampled (obs-0020, 0042, 0063). The remaining queues I polled read zero.\n\nThe anomaly is packet duplication on the client edge. Pings from user-client repeatedly return duplicate replies (`DUP!`): to the server (obs-0045), to r22 (obs-0052), to r26-side hops (obs-0053, obs-0054) and to r23 (obs-0055). Duplicates also appear when pinging r28's own client-facing address 10.1.0.1 (obs-0075) and r28/r24 link addresses (obs-0076, obs-0077). That localises the duplication to the user-client:eth1 to r28:eth2 segment. Pings from user-server (obs-0078, obs-0079, obs-0080) show no duplicates, and those pings to r23's addresses and to r24 show sub-millisecond RTTs with no extra delay. The 10 ms of idle RTT is also added on the client link; it matches the healthy idle RTT and is not itself a fault.\n\nDuplicated packets generate duplicate ACKs. Duplicate ACKs trigger spurious fast retransmits and congestion-window reductions in the single TCP flow. That is a plausible reason for the steady ~33% throughput loss despite normal loaded RTT and no queue drops beyond baseline. I classed this as packet_loss because duplication is the closest available category: it is a packet-delivery impairment on the link.\n\nConfidence is moderate, not high. I could not directly confirm that the duplication causes the throughput shortfall. My attempts at per-hop packet-count comparisons were confounded by background traffic changing the counters while I read them. A tc/netem configuration on r28:eth2 could not be read because the tools show only counters. I did not find a second independent cause.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0040",
+    "obs-0062",
+    "obs-0045",
+    "obs-0052",
+    "obs-0053",
+    "obs-0054",
+    "obs-0055",
+    "obs-0075",
+    "obs-0076",
+    "obs-0077",
+    "obs-0078",
+    "obs-0079",
+    "obs-0080",
+    "obs-0043",
+    "obs-0044",
+    "obs-0063",
+    "obs-0057"
+  ]
+}

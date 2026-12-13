@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "user-server",
+  "mechanism": "endpoint_overload",
+  "explanation": "Throughput is degraded and the likely cause is the server end, not the network. Four probes all measured about 8.1 Mbps (8.10, 8.10, 8.11, 8.04). The healthy reference under the same workload is about 38 Mbps, so throughput is roughly 79% below normal, far outside the 20% tolerance. Loaded TCP RTT is only about 10.8 ms. In the healthy reference it is about 100 ms, because a working flow normally builds a queue at the r31:eth2 bottleneck. Now the flow never fills any queue: its loaded RTT matches the idle ping RTT of 10.2 ms with 0% loss, and the idle RTT itself is normal. No network queue on the path is limiting the flow. The forward path is r14-r08-r19-r32-r06-r11-r31-r13-r26-r23-r01-r28-r15-r16, and return traffic uses the same path. During a degraded probe, r14:eth1 and r31:eth2, the only queues with activity, showed no new drops and no new overlimit events. All path interfaces show zero errors and zero drops. Packet counts from end to end show nothing lost: r14:eth2 received 129,952 packets from the client and r16:eth2 delivered 129,866 to the server. The difference of 86 is exactly the 86 drops at r31:eth2 already recorded in the healthy reference. All 49,199 return ACK packets arrived. The network therefore has no packet loss, congestion, extra delay or routing problem to account for the slowdown. A very steady rate with no loss and no queueing points to a limit at an endpoint. The resource probe shows user-server capped at 0.1 CPU cores, while user-client has no cap. The likely mechanism is that this cap starves the receiving process, so it cannot read data fast enough and throughput stays near 8 Mbps. Limitation: probes run one at a time, so CPU usage and throttling could not be sampled while a transfer was running. The cap is therefore inferred from its configured value and from ruling out the network, not seen throttling directly.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0033",
+    "obs-0038",
+    "obs-0017",
+    "obs-0023",
+    "obs-0034",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0039",
+    "obs-0041",
+    "obs-0044",
+    "obs-0046",
+    "obs-0047",
+    "obs-0048",
+    "obs-0049",
+    "obs-0050"
+  ]
+}

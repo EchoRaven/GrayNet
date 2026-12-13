@@ -1,0 +1,83 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A very low forwarding rate on r23:eth1 toward r07, on the return path: TCP acknowledgments queue there and throttle the sender. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r23:eth1",
+      "mechanism": "delay",
+      "explanation": "Service is degraded. Three samples measured 24.6, 27.7 and 25.9 Mbps against a healthy reference of about 38 Mbps (obs-0002, obs-0005, obs-0024, obs-0001). That is 27\u201335% below the reference, beyond the 20% tolerance. Loaded TCP RTT rose to 143\u2013156 ms against about 100 ms in the reference. Idle ping is 12.1 ms against 10.2 ms (obs-0021).\n\nPaths: data goes r123\u2192r118\u2192r56\u2192r37\u2192r27\u2192r23\u2192r125 (obs-0003, 0006, 0008, 0009, 0010). ACKs return r125\u2192r23\u2192r07\u2192r01\u2192r89\u2192r119\u2192r123 (obs-0004, 0007, 0011, 0012, 0019, 0020). Both match shortest AS path with the lowest-router-ID tie-break, so routing is normal. There is no cross-traffic on the unmanaged edges (obs-0035, obs-0036). The hosts show no CPU throttling (obs-0022, 0023, 0025, 0026).\n\nNo loss was found. Interface counters on every data-path and ACK-path hop show zero errors or drops (obs-0044 to obs-0053). The drop count on r37:eth2, the bottleneck in the reference, stayed at 80, the value from the reference window (obs-0013, obs-0027, obs-0057). The shapers on r37:eth2 and r123:eth1 have counted about the same traffic as their interfaces, so they were in place during the healthy reference.\n\nThe anomaly is r23:eth1, the r23\u2192r07 backbone link on the ACK return path. Its qdisc has counted about 29,000 fewer packets than the interface has sent (qdisc 56,878 vs interface 85,849; obs-0062, obs-0063). This means it was installed after the healthy reference period. Other ACK-path hops (r07, r01, r89, r119) show empty qdisc counters (obs-0038 to obs-0041). During a load run, r23:eth1 held a backlog of 68 ACK packets (4,572 bytes; obs-0032). At the ACK rate seen, that queue adds tens of milliseconds of delay. Idle ping from r23 across this link takes about 2.0 ms, against about 0.07 ms on other links (obs-0066 vs obs-0067, obs-0068). That accounts for most of the 2 ms rise in end-to-end idle ping.\n\nRoughly the same amount of data stays in flight as in the reference (about 25 Mbps \u00d7 150 ms \u2248 38 Mbps \u00d7 100 ms \u2248 470 KB). The flow is window-limited, so extra delay on its ACKs directly lowers throughput, with no drops. Conclusion: an added delay/queueing discipline on r23:eth1 (the r23\u2013r07 link) slows the return ACKs. This raises loaded RTT and cuts single-flow throughput about 30% below the reference. No second cause was found.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0024",
+        "obs-0021",
+        "obs-0004",
+        "obs-0007",
+        "obs-0011",
+        "obs-0012",
+        "obs-0019",
+        "obs-0020",
+        "obs-0013",
+        "obs-0027",
+        "obs-0057",
+        "obs-0032",
+        "obs-0042",
+        "obs-0062",
+        "obs-0063",
+        "obs-0064",
+        "obs-0065",
+        "obs-0066",
+        "obs-0067",
+        "obs-0068",
+        "obs-0038",
+        "obs-0039",
+        "obs-0040",
+        "obs-0041",
+        "obs-0047",
+        "obs-0025"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r23:eth1, the r23\u2192r07 link on the ACK return path, as the cause. It describes a queueing discipline added there that holds back ACKs (68 packets backlogged), which throttles the window-limited sender. That matches the reference fault, where ACKs queue at a low-rate egress and throttle the sender. The answer labels the mechanism 'delay' rather than rate limiting. I still count it as found because its description of ACKs queueing and slowing down is compatible with a low forwarding rate, but this is a judgment call."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r23:eth1 and explicitly says no second cause was found. It mentions r37:eth2, the shapers and other hops only as normal or ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2081,
+      "cached_input_tokens": 1786,
+      "output_tokens": 748,
+      "total_input_tokens": 3869,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.025730199999999998
+    }
+  }
+}

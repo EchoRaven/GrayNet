@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput probes measured 1.71 and 0.42 Mbps, against a healthy reference of about 38 Mbps under the same workload. The 20% tolerance is clearly exceeded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0037"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer finds only part of the fault set. It identifies the delayed r126\u2013r01 link, including the possibility that the delay is on r01:eth24, and the loss on r43:eth4. It misses three faulty components: the r47:eth1 return path toward r43, the user-client:eth1 egress, and r126:eth1 as a separate reordering fault. It also gives r126:eth1 as its primary component, but only as a possible location for the delay. Because the incident involves multiple simultaneous problems, this partial set is not a complete localization.",
+        "evidence": [
+          "obs-0027",
+          "obs-0034",
+          "obs-0014",
+          "obs-0038",
+          "obs-0025"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right: added delay on the r126\u2013r01 link and packet loss on r43:eth4 toward r47. The answer misses three others: reordering on r126:eth1, packet duplication from user-client:eth1, and bit corruption on the r47:eth1 return path. Its ping showed a duplicated reply (DUP!), but the answer only mentions it as a symptom and never explains it. The answer then says the delay and loss alone explain the throughput collapse, which is incomplete.",
+        "evidence": [
+          "obs-0025",
+          "obs-0012",
+          "obs-0022",
+          "obs-0014",
+          "obs-0038"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Some claims are well supported. Per-hop pings isolate the ~260 ms delay to the r126\u2013r01 link, and the rising drop count on the r43:eth4 queue with no overlimits supports loss there. However, the answer reads the gap between the r126:eth1 queue and interface counters as evidence for the delay, which is speculative and misattributed. It also leaves the observed duplicate packet in obs-0025 unexplained, while claiming that delay plus loss fully explain the collapse. So the cited evidence does not support the claim that the diagnosis is complete.",
+        "evidence": [
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0032",
+          "obs-0034",
+          "obs-0012",
+          "obs-0022",
+          "obs-0025",
+          "obs-0038"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

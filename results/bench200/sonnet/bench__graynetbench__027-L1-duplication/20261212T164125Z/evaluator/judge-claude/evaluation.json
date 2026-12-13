@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated throughput samples of about 25.2\u201325.5 Mbps are well below the healthy reference of about 38 Mbps, which is outside the 20% tolerance. It does not rely on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0040",
+          "obs-0062"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r28:eth2, an accepted alias of user-client:eth1, and places the fault on the user-client to r28 segment. Client pings to r28's own edge address show duplicate replies. Server-side pings show none, so the answer does not blame unrelated components.",
+        "evidence": [
+          "obs-0075",
+          "obs-0076",
+          "obs-0077",
+          "obs-0078",
+          "obs-0079",
+          "obs-0045"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly notices packet duplication. However, it labels the mechanism as packet_loss, which duplication is not. It also attributes the throughput loss to duplicate ACKs causing spurious fast retransmits and window reductions. The reference instead attributes it to duplicate copies using up capacity on shaped downstream links, a congestion effect. The answer says congestion and queueing look normal, which contradicts the reference mechanism.",
+        "evidence": [
+          "obs-0045",
+          "obs-0063",
+          "obs-0075"
+        ]
+      },
+      "grounding": {
+        "status": "insufficient_evidence",
+        "reason": "The cited pings support the presence and location of duplication, and the throughput probes support the degradation. No cited observation shows the claimed causal link from duplicate ACKs or retransmits to lower throughput, and the answer admits it could not confirm it. The claim that congestion is normal rests partly on a single cumulative tc counter (obs-0063) and on obs-0059, which is not in the dossier. The claim that server pings show no extra delay is also weakened by the 93 ms first sample in obs-0080.",
+        "evidence": [
+          "obs-0045",
+          "obs-0075",
+          "obs-0078",
+          "obs-0080",
+          "obs-0063",
+          "obs-0002"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r07",
+  "mechanism": "packet_loss",
+  "explanation": "Service throughput is far below normal. Two probes measured 1.57 and 4.96 Mbps (obs-0002, obs-0032). The healthy reference under the same workload is about 38 Mbps (obs-0001), so the service is well outside its 20% tolerance. Loaded TCP RTT is only about 10-11 ms, close to idle ping RTT (obs-0050). In the reference runs, loaded RTT was 47-100 ms. So the bottleneck queue is not filling up. The flow is being held back by packet loss, not congestion or delay. Neither endpoint is overloaded: both show 0 CPU use and no throttling (obs-0003, obs-0004). Routing is normal. Traced hop by hop with ip route get, the forward and return paths both use the same shortest path, r32-r15-r07-r03-r01-r05-r11-r23-r44 (obs-0005..0008, 0011..0022). Ping works with 0% loss and about 10 ms RTT (obs-0050). The fault is random packet loss at r07, the router in the r15-r07-r03 segment of the path. (1) On the data path, r07:eth1 (toward r03) shows qdisc drops with zero overlimits, so they are not caused by a rate limit or a full queue. It had 1041 drops after about 19.3k sent packets (obs-0025). Over the second probe it rose to 1146 (obs-0033): about 105 drops out of about 2.9k packets, roughly 3.5-5% loss. In the same probe, r32:eth1 sent about 2995 packets, which equals what r07:eth1 sent plus what it dropped (obs-0023, obs-0035). (2) On the return path, r07:eth3 (toward r15) also drops ACKs with zero overlimits: 232 drops out of about 11.4k packets, about 2% (obs-0044). The real bottleneck shaper, r01:eth4, had no new drops during the probe (obs-0027, obs-0034); its 42 historical drops match the reference (obs-0001). Every other egress queue on the path shows zero drops (obs-0024, 0026, 0028-0031, 0037-0043, 0045). r07's other interfaces carry only light traffic and show no drops (obs-0046..0049). Main cause: a few percent random loss on r07:eth1, which makes TCP cut its sending window repeatedly and holds throughput to a few Mbps. Additional cause: ACK loss on r07:eth3 makes it worse.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0032",
+    "obs-0003",
+    "obs-0004",
+    "obs-0050",
+    "obs-0011",
+    "obs-0021",
+    "obs-0023",
+    "obs-0025",
+    "obs-0033",
+    "obs-0035",
+    "obs-0044",
+    "obs-0027",
+    "obs-0034",
+    "obs-0024",
+    "obs-0026",
+    "obs-0037",
+    "obs-0046"
+  ]
+}

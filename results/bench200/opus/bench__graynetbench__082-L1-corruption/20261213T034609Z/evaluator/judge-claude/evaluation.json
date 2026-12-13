@@ -1,0 +1,83 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes (5.2\u20139.7 Mbps) are far below the ~38 Mbps healthy reference, well outside the 20% tolerance; the answer correctly calls service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0033",
+          "obs-0039",
+          "obs-0063",
+          "obs-0082",
+          "obs-0099"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Answer names r139:eth2, an accepted alias for the r140:eth1\u2013r139:eth2 link. Byte counters place the loss between r140:eth1 tx/r139:eth2 rx and r139:eth1 tx. The answer explicitly exonerates r08:eth1 and the r140 qdisc.",
+        "evidence": [
+          "obs-0089",
+          "obs-0090",
+          "obs-0091",
+          "obs-0097",
+          "obs-0098",
+          "obs-0100",
+          "obs-0049",
+          "obs-0021",
+          "obs-0036"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies silent random packet loss (~1.4%) on this hop, not counted as queue drops, that limits single-flow TCP throughput while loaded RTT stays near idle. This matches packet loss from corrupted frames discarded at the receiver; the hedged 'policing-type' speculation does not contradict the loss mechanism.",
+        "evidence": [
+          "obs-0098",
+          "obs-0099",
+          "obs-0100",
+          "obs-0019",
+          "obs-0101",
+          "obs-0055"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited before/after deltas are accurate: r139 eth2 rx +2650 pkts/3,970,680 B vs eth1 tx +2609 pkts/3,914,398 B, with rx_dropped 42\u219246. Idle snapshots show r140 eth1 tx = r139 eth2 rx while r139 eth1 tx and downstream hops are lower. Unchanged r08 drops and zero qdisc drops with low loaded RTT distinguish this from congestion. A few IDs mentioned in the prose are not in the dossier, but they support only side claims.",
+        "evidence": [
+          "obs-0089",
+          "obs-0090",
+          "obs-0091",
+          "obs-0092",
+          "obs-0097",
+          "obs-0098",
+          "obs-0100",
+          "obs-0019",
+          "obs-0101",
+          "obs-0021",
+          "obs-0036"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated standard-workload probes measured about 18.8 Mbps. The healthy reference is about 38 Mbps, so this is roughly a 50% drop, well outside the 20% tolerance. The answer correctly rejects normal ping results as proof that service is healthy.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r16:eth2, the link toward r21:eth1, which matches the reference component and its alias. It places r16:eth2 on the forward path using the BGP AS path. It does not blame r09:eth4, r28:eth1 or the endpoints.",
+        "evidence": [
+          "obs-0006",
+          "obs-0008",
+          "obs-0010",
+          "obs-0013",
+          "obs-0025",
+          "obs-0026",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer describes a fixed-rate limit with a shallow queue that drops excess packets. This matches the reference: a policer causes congestion-type loss while backlog stays near zero. Low loaded RTT (12.7\u201314.2 ms versus 46\u2013100 ms in the healthy reference), together with rising drop and overlimit counts, fits a policer better than a deep queue. The answer claims no time pattern, and none is required.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0013",
+          "obs-0025"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The counter changes during the probe window are the main support. Between obs-0013 and obs-0025, r16:eth2 gained 192 drops and about 28k overlimits, with only a small backlog. Over the same probe, r09:eth4 sent a similar amount of traffic with no new drops, and r28:eth1 had no drops. The endpoint CPU checks show no throttling, and r21 received traffic without errors. Two minor caveats: 'only r16:eth2 among outgoing interfaces' overstates the coverage, because only three egress interfaces were checked. Also, the qdisc-versus-link byte comparison mixes sample times. Neither weakens the main inference.",
+        "evidence": [
+          "obs-0013",
+          "obs-0025",
+          "obs-0017",
+          "obs-0026",
+          "obs-0011",
+          "obs-0027",
+          "obs-0028",
+          "obs-0032",
+          "obs-0004",
+          "obs-0005"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

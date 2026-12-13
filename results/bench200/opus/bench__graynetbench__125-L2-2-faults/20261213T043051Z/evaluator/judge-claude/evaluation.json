@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Three repeated samples of about 29.2 Mbps are about 23% below the healthy reference of 37.7\u201338.1 Mbps, and the samples barely vary, so this is not normal noise.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0039"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r66:eth1 toward r65 as the duplication point. This is a two-fault case, though, and it never names the second faulty part: r50:eth1 toward r49 on the return path. It also points to the r50/r69 return-path counters as showing nothing wrong, which effectively clears a faulty component.",
+        "evidence": [
+          "obs-0027",
+          "obs-0040",
+          "obs-0032",
+          "obs-0033"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer gets duplication right but labels it packet_loss. It says the throughput cap comes from duplicate ACKs triggering needless fast retransmits, not from the extra copies using up capacity on the shaped link downstream. It does not mention the second mechanism at all: bit corruption on the return path, which causes ACKs to be discarded. The diagnosis is therefore incomplete and partly speculative.",
+        "evidence": [
+          "obs-0006",
+          "obs-0027",
+          "obs-0040",
+          "obs-0013"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The duplication claim is well supported. r66 transmits about 33k more packets on eth1 than it receives on eth2, the two-reading change shows the same pattern, upstream routers r67 and r68 balance, downstream routers carry the inflated count, and a ping shows a DUP! reply. Limits: no cited observation supports the fast-retransmit claim. The return-path counters only show that the return path is not duplicating packets; they cannot rule out corruption there.",
+        "evidence": [
+          "obs-0025",
+          "obs-0026",
+          "obs-0027",
+          "obs-0040",
+          "obs-0029",
+          "obs-0030",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

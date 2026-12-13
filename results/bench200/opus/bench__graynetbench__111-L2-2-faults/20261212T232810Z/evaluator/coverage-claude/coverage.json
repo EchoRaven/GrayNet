@@ -1,0 +1,91 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r09:eth1 toward r03; damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r37:eth1 toward r17 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r03:eth3",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is repeatedly ~9-12.5 Mbps (obs-0002/0003/0023/0034/0065) vs a healthy reference of ~38 Mbps under the same workload (obs-0001), so it is well outside the 20% tolerance. Loaded TCP RTT is only ~11 ms vs ~100 ms in the reference, and the normal bottleneck queue at r01:eth4 no longer builds (drops stay at the reference 85, backlog 0; obs-0017/0026). That pattern is loss-limited TCP, not congestion or delay. Idle ping is normal at ~10.2 ms (obs-0041), and both endpoints are idle and unthrottled (obs-0004/0005/0035/0036). The forward path r47->r09->r03->r01->r05->r17->r37 matches expected BGP shortest path and lowest-router-ID tie-breaks (obs-0006/0007/0009-0012; return obs-0008/0013), so routing is not the cause. Link tx and rx counters match at both ends of every link and show no errors. Comparing ingress and egress per router, r09, r01, r05, r17, r37 and r47 differ only by control-plane-sized amounts, and r09 stays flat (obs-0022, obs-0059, obs-0060-0064). r03 is the exception: packets received on r03:eth3 from r09 exceed packets sent on r03:eth1 toward r01 by 290 -> 465 -> 527 (obs-0027, obs-0058, obs-0066). That is about 0.6% of forwarded packets, far more than r03's control traffic. r03:eth3's rx-dropped counter keeps rising (17->20->24->27; obs-0055 also), and there is no egress queueing on r03:eth1 (obs-0016). Single-flow TCP with ~0.6% random loss at an 11 ms RTT is limited to roughly 10-16 Mbps, which matches what was measured. Conclusion: packet loss on ingress at r03:eth3 (the r09-r03 link) on the forward path is the cause.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0023",
+        "obs-0034",
+        "obs-0065",
+        "obs-0041",
+        "obs-0005",
+        "obs-0035",
+        "obs-0006",
+        "obs-0007",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0016",
+        "obs-0017",
+        "obs-0026",
+        "obs-0022",
+        "obs-0027",
+        "obs-0055",
+        "obs-0058",
+        "obs-0059",
+        "obs-0060",
+        "obs-0061",
+        "obs-0062",
+        "obs-0064",
+        "obs-0066"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer blames r03:eth3 ingress on the r09-r03 link (same link as r09:eth1) for packet loss shown by a counter gap and rising rx-dropped, with no egress queueing. That is loss attributed to the link rather than queue overflow, which is compatible with corruption whose damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer never identifies loss on r37:eth1 toward r17 or on the return/ACK path. It mentions the return path only to say routing is correct, and it treats r37 as healthy."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component blamed is r03:eth3. It is the receiving end of the faulty r09:eth1 link, so it matches reference fault 1.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1798,
+      "cached_input_tokens": 1786,
+      "output_tokens": 886,
+      "total_input_tokens": 3586,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0270752
+    }
+  }
+}

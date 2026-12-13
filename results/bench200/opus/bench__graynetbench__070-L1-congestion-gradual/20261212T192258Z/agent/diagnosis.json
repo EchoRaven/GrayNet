@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r10:eth3",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is degraded. The healthy reference (obs-0001) shows about 38 Mbps with loaded TCP RTT of 50\u2013104 ms. Three current samples of the same workload gave 28.3, 23.5 and 4.3 Mbps (obs-0002, obs-0003, obs-0037), all more than 20% below the reference. Loaded RTT reached up to 120 ms. Idle ping, which should be about 10 ms, reached 77\u201382 ms between probes (obs-0005), so the queue was building up without the service flow.\n\nRouting is normal. Hop-by-hop route lookups (obs-0004, obs-0006 to obs-0016) show the expected shortest path: r07, r01, r03, r18, r06, r09, r10, r23, r24, r22, r11, r26, r13, r02. The return path starts r02 to r13 (obs-0036). This path crosses the r10:eth3 to r23 link, which is the normal bottleneck in the reference.\n\nCause: an unmanaged traffic network is congesting that link. The unmanaged network attached at r10:eth4 (10.3.0.0/24) is sending about 36 Mbps in steady volume (rx counters in obs-0024, obs-0032 and obs-0039 rise by about 51 MB in 11 s and 79 MB in 17 s). That traffic leaves r10 on eth3 together with the service traffic and exits at r23:eth3 toward 10.4.0.0/24 (r23 eth1 rx is about 953 MB, against about 444 MB on r23 eth2 tx plus about 510 MB on r23 eth3 tx, in obs-0042). r10:eth3 is sending at about 38 Mbps, which appears to be its full capacity (obs-0017 to obs-0033). Its queue held a standing backlog of 536 KB / 424 packets even with no service flow running (obs-0017). Drops rose from 1013 to 1510 over about 36 s (obs-0017, obs-0033, obs-0040), compared with only 63 drops in the whole reference run. The service flow is therefore squeezed into the share of the link the unmanaged traffic leaves free.\n\nRuled out:\n- Other queues on the path were empty (obs-0018 to obs-0023, obs-0025 to obs-0031).\n- The other unmanaged network, on r07:eth3, is idle (obs-0041).\n- Neither endpoint is overloaded: CPU near 0 with no throttling (obs-0034, obs-0035, obs-0038).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0037",
+    "obs-0005",
+    "obs-0011",
+    "obs-0012",
+    "obs-0017",
+    "obs-0033",
+    "obs-0040",
+    "obs-0024",
+    "obs-0032",
+    "obs-0039",
+    "obs-0042",
+    "obs-0041",
+    "obs-0018",
+    "obs-0025",
+    "obs-0031",
+    "obs-0034",
+    "obs-0038",
+    "obs-0036"
+  ]
+}

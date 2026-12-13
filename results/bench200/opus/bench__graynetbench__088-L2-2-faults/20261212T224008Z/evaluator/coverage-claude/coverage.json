@@ -1,0 +1,92 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r09:eth1 toward r01."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r03:eth6 toward r07 overflows on bursts and drops packets."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r09:eth1",
+      "mechanism": "multiple",
+      "explanation": "Three throughput runs gave 2.3, 4.2 and 4.7 Mbps (obs-0002, obs-0017, obs-0032) against a healthy reference of about 38 Mbps (obs-0001), far outside the 20% tolerance. Idle client-to-server ping is about 15 ms instead of the 10 ms baseline, with 1 of 3 pings lost (obs-0008). The forward path is r09 eth1 -> r01 eth2 -> r03 eth6 -> r07 eth3 (obs-0004 to obs-0006). The return path is r07 eth1 -> r03 eth1 -> r01 eth6 -> r09 (obs-0007, obs-0014). Fault 1 is random packet loss on r09:eth1 (r09 to r01): its outbound queue keeps dropping packets while overlimits stays at 0 and backlog at 0. That is about 4.3% to 4.7% of the flow's packets across repeated samples (obs-0009, obs-0018, obs-0033). A queue that drops without being full is losing packets at random, not because of congestion. Fault 2 is extra delay plus loss on r03:eth6 (the r03-r07 link). Ping across that link takes about 5.1 ms both ways (obs-0023, obs-0029). The other hops on the path answer in under 0.1 ms (obs-0021, obs-0022, obs-0024). This explains the idle RTT rising from 10 to 15 ms; the 10 ms between r09 and the client is the normal baseline (obs-0025). The r03:eth6 queue also drops about 1.4% to 2.1% of packets with overlimits = 0 (obs-0011, obs-0019, obs-0034). Interface error counters are zero, and r03:eth6 transmit counts match r07:eth1 receive counts (obs-0027, obs-0028). Congestion is ruled out: the reference bottleneck queue r01:eth2 shows no new drops or overlimits during the probes (obs-0010, obs-0020, obs-0035), and loaded TCP RTT is about 16 ms versus about 100 ms in the reference. Endpoint overload is ruled out because both hosts are nearly idle with no CPU throttling (obs-0030, obs-0031). Routing is ruled out because forward and return routes follow the expected direct path. Conclusion: two simultaneous faults on the forward path. The main one is random loss on r09:eth1, plus extra delay and loss on r03:eth6.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0017",
+        "obs-0032",
+        "obs-0008",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0014",
+        "obs-0009",
+        "obs-0018",
+        "obs-0033",
+        "obs-0011",
+        "obs-0019",
+        "obs-0034",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0024",
+        "obs-0025",
+        "obs-0029",
+        "obs-0010",
+        "obs-0020",
+        "obs-0035",
+        "obs-0027",
+        "obs-0028",
+        "obs-0030",
+        "obs-0031"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies r09:eth1 (r09->r01) with packet loss (~4.3-4.7%); 'random' vs bursty loss is still a compatible loss mechanism."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "Answer locates r03:eth6 but attributes it to extra delay plus random loss, explicitly claiming drops occur without the queue being full and ruling out congestion; this contradicts the short-queue burst-overflow mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Only r09:eth1 and r03:eth6 are blamed, both of which are reference fault locations.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1915,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1297,
+      "total_input_tokens": 3703,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0358802
+    }
+  }
+}

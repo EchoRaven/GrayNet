@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Four probes measured 1.6\u20134.8 Mbps against a healthy reference of about 37.9 Mbps, far outside the 20% tolerance, while ping still works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0006",
+          "obs-0040",
+          "obs-0052",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "It correctly places two faults: loss at r51:eth1 and congestion at r01:eth2. It also avoids the r08:eth6 decoy. But it misses the third faulty component, r50:eth1, and treats that hop as healthy only because it shows zero drops.",
+        "evidence": [
+          "obs-0027",
+          "obs-0041",
+          "obs-0054",
+          "obs-0042",
+          "obs-0046",
+          "obs-0028",
+          "obs-0044"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The loss mechanism on r51:eth1 (drops with no backlog and no overlimits) and the bursty cross-traffic congestion on r01:eth2 are explained well. But the answer states that delay is 'not supported' and never identifies the jitter on r50:eth1 that reorders segments, so the multi-cause diagnosis is incomplete.",
+        "evidence": [
+          "obs-0041",
+          "obs-0054",
+          "obs-0045",
+          "obs-0047",
+          "obs-0049",
+          "obs-0053"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The supplied counters support the two positive claims: about 3.9% and 5.5% loss rates on r51:eth1, and about 40 Mbps of cross traffic with about 6,000 drops on r01:eth2 while no probe was running, with the traffic traced from r01:eth10 to r08:eth9. However, the claims ruling out delay and other path queues, and the return-path claim, cite observations that are not in the dossier (obs-0005, obs-0014 to obs-0017, obs-0019 to obs-0026, obs-0029, obs-0031 to obs-0035). Delay is also dismissed even though ping RTT varied from 14 to 25 ms and loaded TCP RTT varied from 48 to 105 ms.",
+        "evidence": [
+          "obs-0027",
+          "obs-0041",
+          "obs-0051",
+          "obs-0054",
+          "obs-0042",
+          "obs-0046",
+          "obs-0045",
+          "obs-0049",
+          "obs-0003",
+          "obs-0002",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples (23.6, 23.55, 26.56 Mbps) are 30-38% below the ~38 Mbps healthy reference, outside the 20% tolerance. Idle RTT of ~210 ms against a normal 10 ms confirms the degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0032",
+          "obs-0025"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names r04:eth1 (the r04-r18 link), matching the reference. The forward path is traced via r29, r04 and r18 route lookups. Hop pings show ~0.07 ms from r29 to r04 but ~200 ms across 10.200.28.0/30. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0004",
+          "obs-0013",
+          "obs-0014",
+          "obs-0026",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies a constant ~200 ms added delay on the link. The resulting higher RTT limits a single TCP flow's bandwidth-delay product and lowers throughput. This matches the reference delay mechanism. The 'steady' claim is consistent with the 200.06-200.08 ms pings.",
+        "evidence": [
+          "obs-0026",
+          "obs-0025",
+          "obs-0002",
+          "obs-0003",
+          "obs-0032"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The core claims are supported by segment pings that isolate the 200 ms to the r04-r18 link and by end-to-end RTT/throughput. Alternatives are reasonably excluded: endpoint CPU is idle, r06:eth2 matches the healthy reference, and r29:eth1 drops did not increase. Flaws: the return-path claims cite observation IDs absent from the dossier (obs-0005, 0031, 0034-0042), and a 1-packet/85-byte backlog is overstated as a 'standing backlog'. These do not undermine the delay diagnosis.",
+        "evidence": [
+          "obs-0026",
+          "obs-0027",
+          "obs-0025",
+          "obs-0029",
+          "obs-0030",
+          "obs-0033",
+          "obs-0007",
+          "obs-0045",
+          "obs-0008",
+          "obs-0044",
+          "obs-0009",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

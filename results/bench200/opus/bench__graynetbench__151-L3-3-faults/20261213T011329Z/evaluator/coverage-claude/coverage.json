@@ -1,0 +1,94 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r16:eth1 toward r04 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r06:eth1 toward r01 overflows on bursts and drops packets."
+      },
+      {
+        "index": 3,
+        "fault": "Packet duplication on user-client:eth1 toward r18; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r06:eth1",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is degraded and the cause is packet loss on the r06\u2192r01 link, at r06:eth1. Three probes measured 7.57, 7.77 and 7.31 Mbps (obs-0002, obs-0005, obs-0021). The healthy reference under the same workload is about 38 Mbps (obs-0001), so throughput is about 80% lower. That is far outside the 20% tolerance and much larger than normal variation. Loaded TCP RTT was about 15 ms, well below the healthy loaded RTT of about 47\u2013100 ms. This means the flow is not filling queues, so congestion is not the cause. TCP is backing off because packets are being lost. Route lookups show the forward path is user-client\u2192r18:eth1\u2192r06:eth1\u2192r01:eth3\u2192r04:eth5\u2192r16, and the return path uses the same routers in reverse (obs-0003, 0004, 0006, 0007, 0008, 0009, 0015). This matches the healthy path, since the reference queue was also on r01:eth3, so routing is not the cause. Along this path, only r06:eth1 (r06\u2192r01) is dropping packets. During one probe its queue counters went from 38509 sent / 1281 dropped (obs-0018) to 43517 sent / 1482 dropped (obs-0022). That is 201 drops out of about 5000 packets, roughly 4% loss. The same queue had 0 overlimits and almost no backlog (obs-0011, obs-0018, obs-0022), so these are not drops from a full queue. They look like random loss on the interface. Its interface counters show no errors (obs-0016, obs-0025). On the other forward-path hops, r18:eth1 had 0 drops (obs-0010, obs-0024). The r01:eth3 drop count stayed at 86 during the probe (obs-0012, obs-0019, obs-0023), which matches the healthy reference value. r04:eth5 and r16:eth4 queues showed no drops (obs-0013, obs-0014). Queues on the return path (r06:eth4, r01:eth5, r04:eth1) showed no drops (obs-0026, obs-0027, obs-0028). The server CPU sample was idle with no throttling (obs-0029), so it is not overloaded. I did not check the client's CPU. No other cause is supported.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0021",
+        "obs-0003",
+        "obs-0006",
+        "obs-0008",
+        "obs-0011",
+        "obs-0018",
+        "obs-0022",
+        "obs-0016",
+        "obs-0010",
+        "obs-0024",
+        "obs-0012",
+        "obs-0019",
+        "obs-0023",
+        "obs-0013",
+        "obs-0014",
+        "obs-0026",
+        "obs-0027",
+        "obs-0028",
+        "obs-0029"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer does not name corruption on r16:eth1 toward r04 or any problem with ACKs on the return path. It mentions only return-path queues, which it reports as healthy, and it never mentions r16:eth1."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names r06:eth1 (r06\u2192r01) as the cause and reports packet loss based on that queue's drop counters, which is compatible with drops from a short queue. The answer calls the loss 'random' rather than overflow, but it still places packet drops at the right queue."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer never mentions packet duplication on user-client:eth1 toward r18, and it does not name that hop as a cause."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r06:eth1, which is one of the reference faults. It names no other component as a cause.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1879,
+      "cached_input_tokens": 1786,
+      "output_tokens": 666,
+      "total_input_tokens": 3667,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.023080200000000002
+    }
+  }
+}

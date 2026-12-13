@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes show 0.0 Mbps against a healthy reference of about 38 Mbps. Idle end-to-end ping is about 128 ms against a reference of about 10 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0044",
+          "obs-0004",
+          "obs-0052"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r02:eth2 and correctly treats r04:eth3 as off-path. It does not identify the other two faulty components: the short queue on r01:eth1 and the bursty loss on r04:eth2 toward r03. It also clears r01:eth1, saying other queues show 'only small drop counts', even though r01:eth1 dropped about 2% of its packets (107/4279, then 214/9763). It leaves a 5 ms client-side delay unlocated. The environment says to report every supportable cause, so the localization is incomplete and partly wrong.",
+        "evidence": [
+          "obs-0020",
+          "obs-0046",
+          "obs-0034",
+          "obs-0008",
+          "obs-0010"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer reduces the fault to one mechanism: unmanaged cross traffic congesting the shaped r02:eth2 link. That part is plausible. However, three independent problems are present: cross-traffic congestion at r02:eth2, overflow drops in a short queue on r01:eth1, and burst loss on r04:eth2. The answer calls congestion the only dominant cause and leaves out the queue-overflow and loss mechanisms.",
+        "evidence": [
+          "obs-0022",
+          "obs-0032",
+          "obs-0045",
+          "obs-0049",
+          "obs-0033",
+          "obs-0051",
+          "obs-0020",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claim is well supported:\n- Hop-by-hop RTT rises at r04 while the direct r02-r04 and r04-r03 pings are under 0.1 ms.\n- The r02:eth2 backlog is about 563 KB, and its drop and overlimit counters keep growing.\n- About 23 Mbps of unmanaged traffic enters at r02:eth4.\nTwo material claims are not supported. First, the answer says drops grew by about 15% 'even with no test running' between obs-0022 and obs-0049. That window includes the obs-0044 throughput test (03:06:54 to 03:07:00), so the claim conflicts with the timestamps. Second, it clears r01:eth1 as having 'small' drops without comparing them to any baseline. No observation rules out r01:eth1 or r04:eth2 as additional causes.",
+        "evidence": [
+          "obs-0029",
+          "obs-0014",
+          "obs-0035",
+          "obs-0036",
+          "obs-0032",
+          "obs-0045",
+          "obs-0022",
+          "obs-0049",
+          "obs-0044",
+          "obs-0033",
+          "obs-0051",
+          "obs-0020",
+          "obs-0046"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

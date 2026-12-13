@@ -1,0 +1,67 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A BGP policy on r20 makes routes learned over r20:eth2 (toward r25) look longer, so r20 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r25's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r20:eth1",
+      "mechanism": "congestion",
+      "explanation": "Service throughput is degraded. Two probes gave 9.57 and 9.42 Mbps, against a healthy reference of about 38 Mbps (37.7 to 38.1) and an expected floor of about 30 Mbps. Loaded TCP RTT was 138 ms and 105 ms, which is within the healthy loaded range of 47 to 108 ms, so this is a capacity limit and not a latency fault. Idle ping RTT is 10.3 ms (obs-0038), matching the healthy 10.2 ms. Both endpoints are fine: CPU use is low and nothing is throttled (obs-0008, obs-0009). I traced the forward path hop by hop with route lookups: r08, r27, r20, r02, r25, r15, r05, r09, r13, r11, r04, r07, r14, r06, r24. The return path runs the same hops in reverse. Along it, r20:eth1, the link from r20 toward r02, is the only hop with abnormal queue behaviour. It shows 64 drops and 59,735 overlimits (obs-0020), then 83 drops and 74,718 overlimits (obs-0042), then 93 drops and 89,540 overlimits (obs-0052). Over the second probe it added about 10 drops and about 15,000 overlimits. Its queue backlog stays near zero, so the link looks rate-limited or capacity-constrained and is capping the single TCP flow at about 9.5 Mbps. r02:eth2 downstream carries the same bytes with no drops (obs-0054). r09:eth2 shows 43 drops (obs-0035, obs-0053), which equals the healthy reference's 43 drops (obs-0001), and its overlimits did not change during the probe. So r09:eth2 is normal. The other path queues I checked (r27:eth2, r27:eth1, r20:eth2, r25:eth2, r15:eth2, r05:eth2, r11:eth2, r04:eth2, r07:eth2, r14:eth1, r06:eth4, r13:eth2) showed zero counters. Interface error counters on r08, r24 and r20 are clean (obs-0012, obs-0013, obs-0025). The r20:eth1 constraint is the supported cause. I did not find a second independent fault, and I did not check every router on the path.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0051",
+        "obs-0038",
+        "obs-0020",
+        "obs-0042",
+        "obs-0052",
+        "obs-0054",
+        "obs-0035",
+        "obs-0053",
+        "obs-0008",
+        "obs-0009",
+        "obs-0025"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The reference fault is a BGP policy on r20:eth2 (toward r25) that inflates the AS path, so traffic goes over a lower-capacity backup path. The answer never mentions routing policy, AS-path changes or a path diversion. It blames congestion or a rate limit on r20:eth1 (toward r02), and it lists r20:eth2 only as having zero counters, which treats it as healthy. The location and the mechanism are both wrong."
+      }
+    ],
+    "blamed_healthy_component": true,
+    "blamed_reason": "The answer names r20:eth1 as the cause, calling it a congestion or capacity limit. That link is the healthy lower-capacity backup path that traffic only uses because of the BGP policy fault on r20:eth2. It has no fault of its own in the reference.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1791,
+      "cached_input_tokens": 1786,
+      "output_tokens": 566,
+      "total_input_tokens": 3579,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0206402
+    }
+  }
+}

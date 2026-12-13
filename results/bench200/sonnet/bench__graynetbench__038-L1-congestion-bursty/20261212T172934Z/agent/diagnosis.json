@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r35:eth2",
+  "mechanism": "congestion",
+  "explanation": "The service is intermittently degraded. It is not continuously broken. Repeated standard-workload probes gave 0.51, 37.9, 0.25, 0.0, 38.0, 38.0, 22.0 and 29.1 Mbps. The healthy reference is about 38 Mbps (obs-0001), so the low samples are well outside the 20% tolerance (obs-0002, obs-0043, obs-0044, obs-0059, obs-0061). Good samples match the reference, with loaded RTT around 100 ms (obs-0041, obs-0045, obs-0057).\n\nI traced the paths hop by hop. Forward: r21, r12, r40, r34, r19, r16, r35, r05, r39, r24, r32, r13, r17, r28. The return path is asymmetric. The shared bottleneck is the r35:eth2 to r05:eth2 link, which carries both the user data and unmanaged cross-traffic. Cross-traffic enters at r35:eth5 (about 318 MB received, obs-0025) and leaves at r05:eth5 (about 273 MB transmitted, obs-0026).\n\nr35:eth2 is the only queue I found that is dropping. The cumulative drop count was 36,162 (obs-0023), 41,650 (obs-0029), 48,132 (obs-0042), 61,294 (obs-0056) and 68,731 (obs-0062). The healthy reference run saw only 43 drops (obs-0001). Drops grow in the bad windows. About 13,000 accrued across the 0 Mbps probes. Drops stayed at zero during the clean 38 Mbps probe (obs-0056 to obs-0058). The queue was full, at about 525 to 562 KB backlog, during degraded samples (obs-0023, obs-0060). This is bursty cross-traffic overflowing the r35:eth2 egress queue and causing heavy tail drops. TCP then collapses to very low throughput.\n\nI ruled out other causes:\n- Interface error and drop counters were zero on every router checked along both paths (obs-0011, obs-0012, obs-0025, obs-0026, obs-0046 to obs-0055).\n- Queues on other path interfaces showed no drops (obs-0031 to obs-0039).\n- Client and server CPU were idle (obs-0007, obs-0008).\n- Ping worked with 0% loss (obs-0040).\n- Routes are stable and consistent with the BGP design.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0023",
+    "obs-0025",
+    "obs-0026",
+    "obs-0029",
+    "obs-0042",
+    "obs-0043",
+    "obs-0044",
+    "obs-0045",
+    "obs-0056",
+    "obs-0057",
+    "obs-0058",
+    "obs-0059",
+    "obs-0060",
+    "obs-0061",
+    "obs-0062",
+    "obs-0041",
+    "obs-0007",
+    "obs-0008",
+    "obs-0040"
+  ]
+}

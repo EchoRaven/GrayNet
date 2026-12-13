@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r01:eth2",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is clearly below normal. Three standard probes measured 14.6, 12.3 and 14.1 Mbps (obs-0003, obs-0004, obs-0019). The healthy reference under the same workload is about 38 Mbps (obs-0002), so the drop is roughly 60\u201365%, far outside the 20% limit. Loaded TCP RTT was only about 10 ms. Normal loaded RTT is about 48\u2013101 ms, and the healthy reference showed a large queue at the r03:eth1 bottleneck. So the flow is not filling any queue: TCP is being held back by lost packets, not congestion or added delay. Neither endpoint is overloaded: CPU use is tiny and there is no throttling (obs-0007, obs-0008). Routing looks normal. Traffic goes r05\u2192r04\u2192r03\u2192r02\u2192r01\u2192r10, and replies come back r10\u2192r01 and the same way (obs-0005, obs-0006). The healthy reference's bottleneck, r03:eth1, is on this same route, so no path has changed. The loss is at r01:eth2, the r01\u2192r10 link. Its queue had 1334 drops (obs-0013), rising to 1622 after one more probe (obs-0020). That is 288 drops out of about 16.5k packets sent, around 1.7%. Overlimits stayed at 0 and backlog was empty, so these packets are being discarded at random, not dropped by a full queue. By contrast, the r03:eth1 drop count stayed at 85, the same as the healthy reference (obs-0011, obs-0021). The r05:eth1 queue showed no drops (obs-0009, obs-0022). The r10:eth1 queue (obs-0017) and the other hops' interface stats showed no drops or errors (obs-0015, obs-0016, obs-0023\u2013obs-0026). Steady random loss of about 1.7% on r01:eth2 keeps cutting TCP's sending window, which explains the low throughput with low RTT.",
+  "evidence": [
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0019",
+    "obs-0005",
+    "obs-0006",
+    "obs-0007",
+    "obs-0008",
+    "obs-0013",
+    "obs-0020",
+    "obs-0011",
+    "obs-0021",
+    "obs-0009",
+    "obs-0022",
+    "obs-0017",
+    "obs-0015",
+    "obs-0016",
+    "obs-0023",
+    "obs-0024",
+    "obs-0025",
+    "obs-0026"
+  ]
+}

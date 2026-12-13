@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at about 3.9\u20134.2 Mbps against a healthy reference of about 38 Mbps show clear degradation, well beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0019"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r05:eth3, which matches the reference. The route lookups put this interface on the forward path. Its drop counter rose during a probe, while r01:eth4 and r09:eth1 added no drops.",
+        "evidence": [
+          "obs-0003",
+          "obs-0006",
+          "obs-0010",
+          "obs-0015",
+          "obs-0020",
+          "obs-0012",
+          "obs-0021",
+          "obs-0022"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The packet_loss label matches, but the explanation says the drops are random and 'not caused by a full queue', with the interface 'dropping packets on its own'. That contradicts the reference cause: a very short queue that overflows during bursts. The answer also blames the ~5 ms delay on r05:eth3 without showing it is part of the fault.",
+        "evidence": [
+          "obs-0015",
+          "obs-0020"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The counter changes support drops at r05:eth3. However, zero backlog in snapshots taken before and after the probe cannot show the queue never filled, because a tiny queue can overflow while holding very little. So the 'random loss, not queue overflow' claim is unsupported. The answer also cites obs-0030, obs-0031 and obs-0034, which are not in the dossier.",
+        "evidence": [
+          "obs-0015",
+          "obs-0020",
+          "obs-0028",
+          "obs-0029"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

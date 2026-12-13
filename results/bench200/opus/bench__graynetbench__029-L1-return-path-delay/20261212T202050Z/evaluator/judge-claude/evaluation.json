@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated probes showed about 21.4\u201321.8 Mbps with loaded RTT of about 293\u2013297 ms. The healthy reference was about 37.9 Mbps with 57\u2013101 ms loaded RTT. That is about a 43% drop, well past the 20% tolerance, so the answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0027",
+          "obs-0011"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth2, which matches the reference. Pinging each hop clears every other link, and only r10\u2013r11 shows about 250 ms. The answer correctly notes that r11:eth2 carries the return path. It does not blame r09:eth2 and explains that drops there also occur in the healthy baseline.",
+        "evidence": [
+          "obs-0016",
+          "obs-0017",
+          "obs-0019",
+          "obs-0020",
+          "obs-0021",
+          "obs-0024",
+          "obs-0025",
+          "obs-0023",
+          "obs-0008",
+          "obs-0004"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies about 250 ms of added delay on the return side of r11:eth2. That delay slows the returning ACKs and raises RTT. Because TCP can only have a limited amount of unacknowledged data in flight per round trip, throughput falls. This matches the reference's delay mechanism. The answer also rules out competing traffic and CPU limits on the hosts. It makes no unsupported claim about timing.",
+        "evidence": [
+          "obs-0019",
+          "obs-0024",
+          "obs-0023",
+          "obs-0029",
+          "obs-0014",
+          "obs-0015",
+          "obs-0012",
+          "obs-0013"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each main claim. Pinging each hop isolates a steady 250 ms on r10\u2013r11, and every other hop is under 0.1 ms. The r11:eth2 queue held a 232-packet backlog with no drops or overlimits, which points to deliberate holding rather than a bandwidth shortage. r10:eth2 shows no queue activity. Low traffic counts from the unmanaged networks and idle host CPUs rule out the main alternatives. The answer correctly reads the single 111 ms reply on r09\u2013r10 as a one-off spike.",
+        "evidence": [
+          "obs-0018",
+          "obs-0019",
+          "obs-0023",
+          "obs-0029",
+          "obs-0008",
+          "obs-0030",
+          "obs-0001",
+          "obs-0028"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

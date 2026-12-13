@@ -1,0 +1,25 @@
+{
+  "detected": true,
+  "component": "r87:eth2",
+  "mechanism": "packet_loss",
+  "explanation": "Service is degraded. Three standard-workload probes measured 8.36, 8.87 and 7.84 Mbps (obs-0002, obs-0004, obs-0039). The healthy reference under the same workload is about 37.4\u201338.0 Mbps (obs-0001), so throughput is about 78% lower, well beyond the 20% tolerance. Loaded TCP RTT is only about 11 ms, compared with 72\u2013107 ms in the reference. The flow is therefore not building a queue at a bandwidth bottleneck, which rules out congestion. A slow flow with near-idle RTT points to random packet loss limiting TCP's sending rate. An idle ping also lost 1 of 3 packets while RTT stayed normal at about 10.4 ms (obs-0003). BGP and route lookups give the forward path r72-r17-r54-r120-r91-r145-r141-r179-r114-r171-r29-r176-r118-r104-r144-r100-r162-r166-r74-r127-r87-r178-r15 (obs-0005, obs-0009, obs-0011). The return path differs only at r145-r75-r149-r54 (obs-0010, obs-0037). Queue counters on every forward egress hop were clean (obs-0012 to obs-0036) except two. First, r87:eth2, toward r178 on link 10.203.52.0/30, recorded 529 drops with zero overlimits and no backlog (obs-0034). Drops with no rate limiting and no queue build-up are random loss, not a full queue. Second, r176:eth3 is the normal shared bottleneck named in the reference, and its drop count still equals the reference figure of 120. Interface counters confirm the loss at r87: eth1 received 100,847 packets but eth2 sent only 99,997 (obs-0038). During one more probe, r87:eth2 sent about 2,778 more packets and dropped 53 more, about 1.9% (obs-0034 vs obs-0040). In the same window r176:eth3 showed no new drops or overlimits (obs-0041), and r72:eth1's overlimits stayed at 19,351 with zero drops (obs-0012, obs-0042). For a single TCP flow with an 11 ms RTT, about 2% loss predicts roughly 9 Mbps, which matches the measured 8 Mbps. Return-path egress queues (ACK direction) showed no drops (obs-0043 to obs-0060). Endpoint CPU showed no throttling (obs-0007, obs-0008). Routing follows the expected shortest AS paths. Conclusion: one fault, random packet loss of about 2% on r87:eth2, the r87-to-r178 link toward the server.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0039",
+    "obs-0011",
+    "obs-0037",
+    "obs-0034",
+    "obs-0040",
+    "obs-0038",
+    "obs-0022",
+    "obs-0041",
+    "obs-0012",
+    "obs-0042",
+    "obs-0007",
+    "obs-0008",
+    "obs-0059"
+  ]
+}

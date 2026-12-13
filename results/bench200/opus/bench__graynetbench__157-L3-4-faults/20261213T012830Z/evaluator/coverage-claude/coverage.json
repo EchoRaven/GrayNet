@@ -1,0 +1,111 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r03:eth3 toward r07 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "fault": "Packet reordering on r03:eth1 toward r01; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 3,
+        "fault": "A large added delay on r05:eth1 toward r01, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 4,
+        "fault": "Highly variable delay (jitter) on r07:eth1 toward r03, which reorders segments."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r05:eth1",
+      "mechanism": "delay",
+      "explanation": "Service is degraded. Three standard-workload probes gave 4.4, 21.3 and 2.7 Mbps with loaded TCP RTT of 296\u2013327 ms (obs-0002, obs-0005, obs-0054). The healthy reference is about 38 Mbps with loaded RTT of 56\u2013108 ms (obs-0001), so throughput is far outside the 20% allowance. Idle ping from client to server is about 290 ms, against a normal 10.14 ms (obs-0029 vs obs-0001). Endpoint CPU is idle and not throttled (obs-0030, obs-0031), so the endpoints are not the cause.\n\nRouting looks normal. Both directions use the same shortest AS path, r15-r07-r03-r01-r05-r11-r20 (obs-0003, 0004, 0006\u20130014).\n\nHop-by-hop idle pings show one link adding almost all of the delay. The r01<->r05 link adds a steady ~250 ms RTT when pinged from either end (obs-0035, obs-0040). Cumulative RTT from the client jumps from 30\u201356 ms at r01 to 292\u2013315 ms at r05 (obs-0063, obs-0064). Every other hop on the path answers in about 0.06 ms (obs-0032, 0036, 0037, 0038), and the 10 ms client access link is part of the normal baseline (obs-0047).\n\nThe delay is applied at r05:eth1 egress, the r05-to-r01 direction carrying returning ACKs. While background client traffic was flowing, r05:eth1 held 391 and then 412 queued ACK-sized packets (~37\u201338 KB), with no drops and no overlimits (obs-0077, obs-0085). At the same time r01:eth4, the forward-direction shaper, had an empty queue (obs-0078). That backlog matches an ACK stream held for about 250 ms. Delaying the ACKs inflates the TCP RTT to about 300 ms, so the single flow ramps up slowly within the 4 s test and throughput collapses.\n\nLoss is not an independent fault. r01:eth4 drops rose between probes, which fits shaper overflow from bursty background traffic (obs-0018, obs-0052, obs-0070). During a probe the counters did not move at all, with no new drops or overlimits (obs-0052 to obs-0055), and pings showed 0% loss.\n\nPossible secondary issue, less certain: the r07-r03 and r03-r01 hops add about 7\u201330 ms of variable delay (obs-0033, 0034, 0041, 0046, 0048, 0062, 0065, 0066). Other r03 and r01 links answer in about 0.06 ms (obs-0067, obs-0069). Small data backlogs appeared at r03:eth1 and r07:eth1 (obs-0068, obs-0087). This jitter is minor compared with the 250 ms on r05:eth1, which is the main cause of the throughput loss.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0054",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0003",
+        "obs-0009",
+        "obs-0011",
+        "obs-0035",
+        "obs-0040",
+        "obs-0063",
+        "obs-0064",
+        "obs-0032",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0047",
+        "obs-0077",
+        "obs-0078",
+        "obs-0085",
+        "obs-0052",
+        "obs-0055",
+        "obs-0033",
+        "obs-0046",
+        "obs-0062",
+        "obs-0065",
+        "obs-0068",
+        "obs-0087"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer never mentions corruption on r03:eth3 toward r07, or any ACK corruption. It puts the loss down to shaper overflow at r01:eth4."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "As a secondary issue, the answer names variable delay on the r03-r01 hop and points to a backlog at r03:eth1. That is the same link, and the jitter/reordering mechanism is compatible."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "The main diagnosis is a ~250 ms delay at r05:eth1 egress toward r01 on the ACK/return path. This is an exact match."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "As a secondary issue, the answer names variable delay (jitter) on the r07-r03 hop and points to a backlog at r07:eth1. The link and mechanism both match."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r05:eth1 and the r07-r03 and r03-r01 hops, and every one of those is a reference fault. It says outright that the r01:eth4 drops are not an independent fault.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2216,
+      "cached_input_tokens": 1786,
+      "output_tokens": 800,
+      "total_input_tokens": 4004,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0274452
+    }
+  }
+}

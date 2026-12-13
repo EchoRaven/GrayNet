@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated standard-workload probes at about 3.7\u20133.9 Mbps against a healthy reference of about 38 Mbps clearly show degraded service, far beyond the allowed 20% variation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0031",
+          "obs-0059"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r19:eth4, the egress toward r37, which matches the reference. Route lookups put r19:eth4 on the path, its qdisc shows drops, and the interface counters place the loss at r19's egress rather than on the cable. The early r09:eth5 reading is reasonably dismissed.",
+        "evidence": [
+          "obs-0017",
+          "obs-0018",
+          "obs-0061",
+          "obs-0065",
+          "obs-0067",
+          "obs-0068",
+          "obs-0069",
+          "obs-0072"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer places the loss in r19's egress queue but explicitly says the drops are 'random loss, not a full queue' and that TCP is limited 'by packet loss rather than by congestion'. The reference cause is a very short queue that overflows during bursts, which is overflow (congestion-type) drop. The answer rejects that cause, so the matching packet_loss label sits on a contradictory explanation.",
+        "evidence": [
+          "obs-0061",
+          "obs-0065"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The qdisc and interface counters do support loss inside r19:eth4's queue. They do not support the claim that the loss is random rather than overflow. Overlimits=0 only shows no shaper limit was hit, and a backlog of 0 in a snapshot cannot rule out brief burst overflow. The answer also cites observation IDs that are not in the dossier (route and queue checks for obs-0004/0005, obs-0008\u20130021, obs-0022, obs-0029, obs-0032, obs-0063/0064).",
+        "evidence": [
+          "obs-0061",
+          "obs-0065",
+          "obs-0067",
+          "obs-0068",
+          "obs-0069",
+          "obs-0070"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer says the service is healthy, which matches the reference. It bases this on repeated loaded throughput samples compared with the healthy reference, not just on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No component is blamed, which is correct for a healthy case. The answer mentions r01:eth2 only as the reference queue and calls its drops consistent with normal operation, so it does not invent a fault there.",
+        "evidence": [
+          "obs-0001",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput of about 37.9\u201338.0 Mbps is well within 20% of the roughly 38 Mbps reference. Loaded RTT follows the reference pattern of about 100 ms with an occasional run near 47 ms. Idle ping of about 10.2 ms matches the reference. The answer also correctly treats queueing and drops as normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0004",
+          "obs-0009"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each material claim. Three throughput probes match the reference distribution. Idle pings in both directions show 0% loss and TTL 53 (11 hops) each way. Endpoint CPU is idle with no throttling, which rules out endpoint overload. The answer treats the r01:eth2 queue counter as background context, not as proof of anything.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0004",
+          "obs-0009",
+          "obs-0005",
+          "obs-0006",
+          "obs-0008"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

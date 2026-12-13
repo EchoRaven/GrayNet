@@ -1,0 +1,114 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r123:eth1 toward r118, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on r113:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 3,
+        "fault": "Packet reordering on r118:eth5 toward r123; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 4,
+        "fault": "A large added delay on r01:eth20 toward r113, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 5,
+        "fault": "Bit corruption on r118:eth1 toward r01 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth20",
+      "mechanism": "multiple",
+      "explanation": "Two separate added-delay faults on the service path, about 250 ms each. Throughput fell from a healthy ~38 Mbps (obs-0001; loaded TCP RTT 46-100 ms, idle ping 10 ms) to 3.0-4.2 Mbps in four repeated probes with loaded TCP RTT of 529-547 ms (obs-0002, obs-0005, obs-0036, obs-0067). Client-to-server idle ping is 510-531 ms (obs-0021). Routing is normal shortest-path in both directions: client to server r115-r113-r01-r118-r123 and back the reverse way (obs-0003, obs-0004, obs-0006-0009), so routing is not the cause. Idle pings between neighbouring routers show about 250 ms on the r113-r01 link (obs-0018) and 250-270 ms on the r118-r123 link (obs-0020), while r115-r113 and r01-r118 are under 0.1 ms (obs-0017, obs-0019). No interface errors or drops on these links (obs-0015, obs-0016, obs-0024-0026). Direction is less certain: with light traffic, packets sat in the outgoing queues of r01:eth20 (21 packets, and 3 packets held with no change in its sent count) and r123:eth1 (62 packets, then 1) (obs-0022, obs-0023, obs-0051, obs-0053, obs-0057). That is the pattern of a queue holding every packet for a fixed time. The matching client-to-server interfaces r113:eth1 and r118:eth5 always showed an empty queue (obs-0011, obs-0013, obs-0029, obs-0030, obs-0048, obs-0050, obs-0052, obs-0054). So the delays most likely sit on the server-to-client (ACK) direction at r01:eth20 (link r01:eth20-r113:eth1) and r123:eth1 (link r123:eth1-r118:eth5). The extra ~500 ms of round-trip delay limits a single TCP flow's throughput by about the same factor. Ruled out: cross traffic (the unmanaged networks at r01:eth23 and r118:eth6 are idle, obs-0060, obs-0062), and congestion or loss at the expected bottleneck r01:eth21 (0 new drops during a full probe of about 4,500 packets, obs-0063, obs-0068; its earlier drops were from previous runs). The endpoint CPU probe was not run; the loaded RTT matches the network delay, so endpoint overload is not needed to explain the slowdown. Secondary component: r123:eth1.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0036",
+        "obs-0067",
+        "obs-0003",
+        "obs-0004",
+        "obs-0008",
+        "obs-0009",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0011",
+        "obs-0013",
+        "obs-0051",
+        "obs-0057",
+        "obs-0060",
+        "obs-0062",
+        "obs-0063",
+        "obs-0068"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r123:eth1 as a secondary component. It describes an added delay of about 250 ms in the server-to-client (ACK) direction on the r123-r118 link."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer mentions r113:eth1 only as a matching interface whose queue was always empty. It blames that link for delay at the r01:eth20 end and never mentions duplication."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer mentions r118:eth5 only as having an empty queue. It names delay on that link, attributed to r123:eth1, and never mentions reordering or out-of-order delivery."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "The answer names r01:eth20 as the primary component. It describes an added delay of about 250 ms on the return (ACK) path toward r113."
+      },
+      {
+        "index": 5,
+        "found": false,
+        "reason": "The answer calls the r01-r118 link healthy (under 0.1 ms, no errors) and never mentions corruption on r118:eth1."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r01:eth20 and r123:eth1, and both are reference fault locations. It rules out cross traffic and the r01:eth21 bottleneck and does not blame them.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2106,
+      "cached_input_tokens": 1786,
+      "output_tokens": 736,
+      "total_input_tokens": 3894,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.025615199999999998
+    }
+  }
+}

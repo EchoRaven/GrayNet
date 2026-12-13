@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes measured about 19 Mbps, against a stable healthy reference of about 38 Mbps. That is far outside the 20% tolerance. Loaded TCP RTT rose to about 340 ms, compared with 46\u2013100 ms in the reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0021",
+          "obs-0042"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r02:eth6 and treats the fault as the r02\u2013r07 link (10.200.32.0/30). This matches the reference component and its accepted alias, r07:eth1. Hop-by-hop pings show about 250 ms only on this link. All other on-path links, and the off-path r29\u2013r17 link, are under 0.1 ms. The answer does not blame any unrelated component. Its broader claim that the full return path mirrors the forward path is only partly shown in the supplied observations. However, the r02\u2192r07 return hop through eth6 is shown.",
+        "evidence": [
+          "obs-0005",
+          "obs-0012",
+          "obs-0013",
+          "obs-0028",
+          "obs-0029",
+          "obs-0030",
+          "obs-0031",
+          "obs-0032",
+          "obs-0034",
+          "obs-0048"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a fixed added delay on the link, not congestion or loss. It explains that the higher base RTT limits how well a single TCP flow can use the bottleneck, which lowers throughput. It also accounts for loaded RTT as about 260 ms of base delay plus normal queueing. This matches the reference mechanism, delay. The answer does not establish that the delay affects only the return direction, but the rubric does not require that.",
+        "evidence": [
+          "obs-0027",
+          "obs-0029",
+          "obs-0034",
+          "obs-0033",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. Segmented pings isolate about 250 ms of the 260 ms end-to-end idle RTT to the r02\u2013r07 link. The r02:eth6 qdisc shows no drops, overlimits, or backlog, which argues against congestion. Host CPU probes rule out endpoint load. Some IDs referenced in the explanation are not in the dossier (obs-0015, 0020, 0022, 0024, 0041, 0043). They support only side claims, and the supplied evidence is enough for the diagnosis.",
+        "evidence": [
+          "obs-0027",
+          "obs-0028",
+          "obs-0029",
+          "obs-0030",
+          "obs-0031",
+          "obs-0032",
+          "obs-0033",
+          "obs-0034",
+          "obs-0025",
+          "obs-0026",
+          "obs-0023",
+          "obs-0044"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

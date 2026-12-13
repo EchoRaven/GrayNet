@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes measured about 2.8\u20135.2 Mbps, against a healthy reference of about 38 Mbps, which is far outside the 20% tolerance. Loaded TCP RTT was also clearly higher than in the reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0024",
+          "obs-0036"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer places one fault on the r07:eth2\u2013r05:eth1 link and another on r01:eth3 toward r06. The reference faults are on the r05:eth1/r07:eth2 link and on r01:eth3. The answer names r07:eth2 as the primary component, but it states that round-trip pings cannot show the direction and treats the whole link as the location, which is acceptable. It also rules out r06:eth4 using the reference drop count, so it does not blame a healthy component.",
+        "evidence": [
+          "obs-0016",
+          "obs-0013",
+          "obs-0014",
+          "obs-0015",
+          "obs-0017",
+          "obs-0031",
+          "obs-0037",
+          "obs-0023",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer finds only two of the three causes: added delay on the r05/r07 link and packet loss on r01:eth3. It misses the jitter on r07:eth2 toward r05, which reorders segments. It also calls the delay a \"fixed added delay\", even though its own pings vary (157\u2013166 ms per hop and 162\u2013178 ms end to end). That variation is consistent with the jitter it missed. The claim that the two faults together explain the throughput drop therefore gives an incomplete account of the multiple-fault mechanism.",
+        "evidence": [
+          "obs-0016",
+          "obs-0005",
+          "obs-0037"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the causes the answer does claim. The hop-by-hop pings isolate about 160 ms on the r07\u2013r05 hop, while every other hop is under 0.1 ms and the client edge shows its normal 10 ms. Zero backlog and zero drops on r07:eth2 and r05:eth1 argue against congestion queueing. On r01:eth3, drops rose by 125 during a probe while overlimits stayed at zero, the queue stayed empty and the NIC showed no errors, which supports loss that is not caused by queue overflow. The r06:eth4 drop count matches the reference, so ruling it out is supported. The \"fixed\" delay description is not supported, because the cited pings vary. The claim that the same path is used both ways is supported only for the last hop: the return route was checked only on r05 (obs-0004), not on r07, r06 or r01.",
+        "evidence": [
+          "obs-0013",
+          "obs-0014",
+          "obs-0015",
+          "obs-0016",
+          "obs-0017",
+          "obs-0018",
+          "obs-0019",
+          "obs-0020",
+          "obs-0025",
+          "obs-0026",
+          "obs-0031",
+          "obs-0035",
+          "obs-0037",
+          "obs-0023",
+          "obs-0027",
+          "obs-0004"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

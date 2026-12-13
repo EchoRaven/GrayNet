@@ -1,0 +1,23 @@
+{
+  "detected": true,
+  "component": "r14:eth1",
+  "mechanism": "delay",
+  "explanation": "Throughput is degraded: 17.9 and 18.9 Mbps in two probes (obs-0002, obs-0042), against ~38 Mbps in the healthy reference (obs-0001). That is below the 20% tolerance. Loaded TCP RTT is 343-349 ms, against 47-100 ms in the reference. Idle ping RTT from user-client to user-server is a steady 260 ms (obs-0044), against ~10 ms normally. A flat, jitter-free 250 ms excess on an idle path is a fixed added delay, not queueing. Per-hop pings from r11 localize it to the r01-r14 link. Pings to routers along the path, including r01's address 10.200.8.1 (obs-0051 to obs-0054), return in 0.1-0.3 ms. Pings to r14's eth1 address 10.200.4.2 and to 10.2.0.1 take about 250-320 ms (obs-0055, obs-0056). Pinging r01's link address 10.200.4.1 from r14 also takes about 250 ms (obs-0057). Pinging user-server from r14 takes 0.08 ms (obs-0058), so the server side is fine. The r14:eth1 egress queue holds a persistent backlog of about 350 small packets (obs-0012, obs-0060), with zero backlog at r01:eth2 (obs-0040). That is consistent with a delay stage on r14:eth1, which sits on the r14 to r01 return (ACK) direction, so the delay shows up as TCP RTT. With about 260 ms of RTT, the single TCP flow cannot fill the pipe, which explains the throughput loss. Routing is normal (BGP paths consistent, no loops). Endpoint CPU is idle (obs-0008, obs-0009). r11:eth1 shows 1904 to 2060 egress drops (obs-0013, obs-0046) and r27:eth2 shows 6284 to 8327 drops (obs-0026, obs-0045). r27:eth2 is also the bottleneck queue in the healthy reference (obs-0001, which logged 79 drops), so the queue is normal bottleneck behavior and I can't establish it as an independent fault. The forward path is r11, r21, r17, r23, r34, r09, r27, r10, r28, r15, r13, r16, r01, r14.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0042",
+    "obs-0044",
+    "obs-0051",
+    "obs-0053",
+    "obs-0055",
+    "obs-0056",
+    "obs-0057",
+    "obs-0058",
+    "obs-0012",
+    "obs-0060",
+    "obs-0040",
+    "obs-0026",
+    "obs-0045"
+  ]
+}

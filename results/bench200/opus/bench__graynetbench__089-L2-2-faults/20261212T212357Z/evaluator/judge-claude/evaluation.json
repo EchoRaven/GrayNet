@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports degradation. Repeated probes are well below the 20% tolerance around the ~38 Mbps healthy reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0051",
+          "obs-0055"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "It identifies r02:eth1 as the congested link and the r04-r03 link (leaning toward r04:eth1) as the second fault site. Both match the reference, and no healthy component is blamed.",
+        "evidence": [
+          "obs-0043",
+          "obs-0052",
+          "obs-0008",
+          "obs-0046",
+          "obs-0047",
+          "obs-0041",
+          "obs-0057"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The cross-traffic congestion at r02:eth1 is correctly explained. The second fault is called intermittent extra delay. The reference says it is packet reordering, which causes spurious retransmissions. The answer never mentions out-of-order delivery or retransmissions, so half of the multi-fault mechanism is wrong.",
+        "evidence": [
+          "obs-0008",
+          "obs-0046",
+          "obs-0047",
+          "obs-0033"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claim is well supported by rising qdisc drops and backlog on r02:eth1 and burst counters on r02:eth3. The second-fault claims rely on observations that were not supplied (obs-0009, 0011, 0012, 0015, 0026-0031, 0034, 0036, 0037, 0049, 0050). The cited data shows pings in two clusters, about 0 ms or about 20 ms. That does not tell plain delay apart from reordering. Clean interface error counters rule out loss but do not support the conclusion 'delay, not packet loss'.",
+        "evidence": [
+          "obs-0021",
+          "obs-0040",
+          "obs-0042",
+          "obs-0044",
+          "obs-0052",
+          "obs-0056",
+          "obs-0038",
+          "obs-0039",
+          "obs-0046"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

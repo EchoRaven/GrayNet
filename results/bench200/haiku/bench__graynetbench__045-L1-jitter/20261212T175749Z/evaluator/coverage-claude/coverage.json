@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Highly variable delay (jitter) on r09:eth2, which reorders segments and inflates RTT variance. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r09:eth2",
+      "mechanism": "congestion",
+      "explanation": "Service throughput is far below the healthy reference. Two standard probes gave 5.7 and 4.9 Mbps against a healthy reference of about 38 Mbps (obs-0003, obs-0047 vs obs-0002), roughly 85% below the 20% tolerance. Idle end-to-end ping to 10.2.0.2 averaged about 39 ms (24.7 to 59 ms) against a 10.3 ms idle baseline (obs-0041). The path is forced by the topology: the only route from r32 into the r12/r14 region runs r32-r29-r09-r24-r06-r23-r30-r28-r12, and the byte counters on each hop match the service flow (obs-0005, obs-0008, obs-0011 through obs-0022); the route lookups show a single next hop at each router (obs-0039, obs-0040, obs-0064, obs-0065). Ping localises the added delay. Pings to r29 (10.200.188.1, 10.07 ms) and r09 eth3 (10.200.84.1, 10.09 ms) are normal (obs-0051, obs-0052), but pings to r24 eth3 (10.200.80.2, the far end of r09:eth2) jump to 18.7 to 60.6 ms with high jitter (obs-0053). Downstream hops are similarly inflated (r24 eth2, r23, r30, r12: 17 to 65 ms; obs-0054 to obs-0057), which is consistent with the queue being at r09:eth2 and not further along. The r09:eth2 egress queue holds a standing backlog: 46,934 bytes/31 packets (obs-0037), 19,682/13 (obs-0058), 36,336/24 (obs-0060), 13,626/9 (obs-0061), 18,168/12 (obs-0062). Its sent counter rose about 340 KB in 0.43 s during one interval (obs-0058 to obs-0060), i.e. roughly 6 Mbps, while the link is capacity-limited at a rate far below the ~40 Mbps healthy operation. The queue absorbs the excess without loss: r09:eth2 shows zero drops and zero overlimits (obs-0024, obs-0049, obs-0058 to obs-0062), so the flow is held back by queueing and congestion control rather than by discards. The healthy bottleneck, r12:eth1, shows no backlog during the faulty probe, and its drop and overlimit counters do not change across the probe (obs-0042 vs obs-0048: drops 41 and overlimits 164123 in both), so the constriction is upstream of r12. TCP on user-client shows cwnd 36 segments, pacing about 15.8 Mbps, delivery rate about 9.2 Mbps, minimum RTT 15 ms and smoothed RTT about 40 ms (obs-0034). That window is far smaller than a 38 Mbps flow would need at this RTT, which fits a sender that is congestion-limited. The TCP counters also show retransmissions and many DSACK duplicates with reordering (193 retransmits, 192 DSACK duplicates, reord_seen 2061 in obs-0034). These are not explained by drops on this path, so I report them as an unattributed secondary symptom rather than a separate cause. Ruled out: endpoint overload (user-client and user-server CPU use is about 0.1% and 5% of allocation; obs-0031, obs-0032). Packet loss as a primary cause (no interface drops on the path; ip link dropped counters are 0 at r09, r24, r32, r29; obs-0005, obs-0008, obs-0011). Routing as a primary cause (single best path with a stable next hop and no alternate path or change visible in the route lookups). The unmanaged networks at r29 and r32 were quiet during the probes (obs-0005, obs-0008), so they do not explain the load. I did not reach the link capacity from configuration, which is not visible through these tools. The capacity inference comes from the observed queue and rate behaviour.",
+      "evidence": [
+        "obs-0002",
+        "obs-0003",
+        "obs-0047",
+        "obs-0041",
+        "obs-0051",
+        "obs-0052",
+        "obs-0053",
+        "obs-0054",
+        "obs-0055",
+        "obs-0056",
+        "obs-0057",
+        "obs-0037",
+        "obs-0058",
+        "obs-0060",
+        "obs-0061",
+        "obs-0062",
+        "obs-0024",
+        "obs-0049",
+        "obs-0042",
+        "obs-0048",
+        "obs-0034",
+        "obs-0031",
+        "obs-0032",
+        "obs-0011",
+        "obs-0005",
+        "obs-0008",
+        "obs-0064",
+        "obs-0065"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer names the right interface, r09:eth2, but gives the wrong mechanism. It says the cause is congestion: a link limited to a low rate, with a standing queue. It does mention 'high jitter' in the ping results and the TCP reordering counters, but it calls the reordering an 'unattributed secondary symptom' and never says variable delay or jitter on that link is the cause. Congestion and rate limiting do not match jitter/reordering."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component the answer blames is r09:eth2, which is the reference fault location. It says the other hops and r12:eth1 are healthy or rules them out, and it does not blame any other component.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2388,
+      "cached_input_tokens": 1786,
+      "output_tokens": 571,
+      "total_input_tokens": 4176,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0237252
+    }
+  }
+}

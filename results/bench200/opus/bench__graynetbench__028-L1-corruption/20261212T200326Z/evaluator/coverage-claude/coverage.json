@@ -1,0 +1,77 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r05:eth1 toward r04: damaged packets are discarded at the receiving side without counting as queue drops. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth1",
+      "mechanism": "packet_loss",
+      "explanation": "What's wrong: throughput is well below normal. Four probes under the standard workload gave 6.5, 6.3, 6.0 and 6.8 Mbps (obs-0003, obs-0004, obs-0030, obs-0037). The healthy reference under the same workload is about 38 Mbps (obs-0002), so the service is far outside its 20% tolerance.\n\nWhy it isn't queueing or slow endpoints: loaded TCP RTT is only about 11 ms. In the healthy reference it is 43\u2013101 ms, with a queue building at r03:eth1. So packets are not sitting in queues. The flow is never allowed to grow large enough to fill the bottleneck. Neither endpoint is short of CPU, idle or under load: user-client uses about 0.02 cores; user-server uses under 8% of its 0.1-core allocation with no throttling (obs-0005, obs-0006, obs-0038).\n\nWhy it isn't routing: the forward path is r05:eth1 \u2192 r04 \u2192 r03 \u2192 r02 \u2192 r01:eth3 and the return path is the reverse (obs-0007, obs-0009 to obs-0014). That is the expected shortest AS path, with the tie broken toward the lower router ID. It is also the path whose r03:eth1 queue the healthy reference measured.\n\nWhere the loss is: comparing packets received and sent at each hop in the forward direction, every hop passes on almost everything it receives except r04. r05:eth1 sent 99,050 packets and r04:eth2 received 99,050, so the link into r04 is clean. But r04:eth1 sent only 98,724 (obs-0021, obs-0022). r03:eth2 then received all 98,724, so the r04\u2013r03 link itself is clean too (obs-0023). The other hops (r03, r02, r01) show only small gaps, and at r03 those match normal queue drops. Comparing r04 before and after a probe (obs-0027, obs-0032), the gap between packets received on eth2 and sent on eth1 grew by 58 packets out of about 5,400. That is roughly 1% loss inside r04 on this path. Only 3 of those were counted as receive drops on eth2; the rest disappeared without showing up in any counter. Over the same period, the gaps at r03, r02 and r01 grew by only 7, 1 and 9 packets (obs-0023/0033, obs-0024/0034, obs-0025/0035).\n\nHow it affects TCP: the sender shows retransmitted segments (17 of 776, retransmitted bytes 24,616), a congestion window held at about 10\u201311 packets and ssthresh 8 (obs-0039). That is what steady random loss does to TCP: it keeps shrinking the window. About 1\u20132% loss at an 11 ms RTT limits a single TCP flow to around 6\u201312 Mbps, which matches the measured throughput.\n\nConclusion: r04 is silently dropping forwarded packets on the client-to-server direction, between receiving them on eth2 and sending them out eth1. The likely spot is r04's egress toward r03 (r04:eth1). The return direction through r04 shows no loss. The counters can't separate r04:eth1 egress from r04:eth2 ingress, but the eth2 receive-drop counter accounts for only 3 of the 58 lost packets. I found no other supportable fault: routing, endpoint CPU and the reference congestion point at r03:eth1 all look normal.",
+      "evidence": [
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0030",
+        "obs-0037",
+        "obs-0005",
+        "obs-0006",
+        "obs-0038",
+        "obs-0007",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0024",
+        "obs-0025",
+        "obs-0027",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034",
+        "obs-0035",
+        "obs-0039"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The fault is corruption on the r05:eth1\u2013r04:eth2 link. The answer says outright that this link is clean ('the link into r04 is clean'). It blames r04:eth1, which is r04's egress toward r03 and sits on a different link. The answer does mention that the drops might happen at r04:eth2 ingress, but it plays that down and its final component is r04:eth1. It also calls the cause silent loss inside the router, not corruption on the r05\u2013r04 link."
+      }
+    ],
+    "blamed_healthy_component": true,
+    "blamed_reason": "The answer blames r04:eth1, r04's egress toward r03, for packet loss. That interface is not in the reference fault list, which places the fault on r05:eth1 toward r04.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2181,
+      "cached_input_tokens": 1786,
+      "output_tokens": 634,
+      "total_input_tokens": 3969,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0239502
+    }
+  }
+}

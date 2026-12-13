@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Three throughput samples are about 38 Mbps, which matches the healthy reference and is well within the 20% tolerance. This agrees with the no-fault reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0009"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer does not blame any component. It mentions r04:eth5 only as a likely path queue that looks normal. Its backlog is zero, and the reference also shows drops there.",
+        "evidence": [
+          "obs-0008",
+          "obs-0001"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Loaded TCP RTT matches the loaded reference, and idle ping matches the idle reference. It explains the brief ping spike as queue draining: that ping started right as a throughput probe finished, and a later idle ping was clean. Endpoint CPU shows no throttling.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0009",
+          "obs-0004",
+          "obs-0007",
+          "obs-0005",
+          "obs-0006",
+          "obs-0010"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated same-workload probes back the healthy verdict, compared like-for-like against the reference. Separate idle ping and resource probes rule out other explanations. Two claims check out against the data. First, the spike ping started at about the same moment the probe ended (19:38:27.41). Second, TTL 57 fits the 7-router path r20-r19-r01-r04-r30-r29-r28. The drop counter is cumulative, so it supports 'normal' only weakly, but the case does not rest on it.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0009",
+          "obs-0004",
+          "obs-0007",
+          "obs-0008",
+          "obs-0005",
+          "obs-0006",
+          "obs-0010"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

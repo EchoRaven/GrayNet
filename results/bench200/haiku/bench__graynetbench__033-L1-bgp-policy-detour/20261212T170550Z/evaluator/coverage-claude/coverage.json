@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A BGP policy on r20 makes routes learned over r20:eth2 (toward r25) look longer, so r20 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r25's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r25",
+      "mechanism": "routing",
+      "explanation": "Symptom: under the standard single-flow workload, throughput is 9.32 and 9.40 Mbps (obs-0003, obs-0064) against a healthy reference of 37.95-38.04 Mbps (obs-0001). That is about 75% below reference, far outside the 20% tolerance. Loaded TCP RTT was 141.6 ms in one probe and 104.3 ms in another (obs-0003, obs-0064), against a healthy loaded RTT of about 99-101 ms. The RTT is not consistently elevated, so throughput is the primary signal. Idle ping was not used for comparison. Endpoints are not overloaded (obs-0073, obs-0074). All BGP sessions are Established (obs-0049, obs-0050), so session state alone does not explain the fault.\n\nPath: user-client's route goes via r08 to r27 (obs-0006, obs-0005). r08's BGP best path for 10.2.0.0/24 is a 14-AS path through r27, r20, r02, r25, r15, r05, r09, r13, r11, r04, r07, r14, r06, r24 (obs-0005). The kernel forwarding path matches it: r20 next hop is r02 (obs-0041), r02 next hop is r25 (obs-0042), r25 next hop is r15 (obs-0043), and so on. A shorter 13-AS path exists because r20 and r25 are directly adjacent (r20:eth2 to r25:eth3).\n\nRouting cause: r20's BGP table holds two candidates for 10.2.0.0/24 (obs-0053). Via r02 the path is 12 AS entries and it is selected (\"AS Path\"). Via r25 the path is 16 entries, because r25's own AS 65025 is repeated six times (\"65025 65025 65025 65025 65025 65025 ...\"). The same six-fold repetition appears on every route r25 advertises to r20 (for example 10.200.12.0/30 and 10.200.16.0/30 in obs-0053). This points to an outbound AS-path prepend on r25 toward r20. r25 itself still reaches 10.2.0.0/24 directly via r15 with a 10-AS path (obs-0054). The prepend makes r20 prefer the detour via r02, so the forward data flow leaves the direct, unshaped r20-r25 link (obs-0068, obs-0069 show it carries no qdisc traffic).\n\nDownstream effect: the detour crosses r20:eth1 (r20 to r02). That link's qdisc shows heavy rate-limiting. Drops and overlimits climb across samples taken without any probe running: 66 drops and 66,415 overlimits (obs-0021), then 134 drops and 126,130 overlimits (obs-0055), then 143 drops and 155,600 overlimits (obs-0065). During a 12-second window around one probe, r20:eth1 carried about 11.2 MB, roughly 7.4 Mbps, which matches the throughput the probe measured. r02:eth2 shows overlimits but no drops (obs-0022, obs-0066). r09:eth2, the baseline bottleneck that the healthy reference expects (85 drops, large backlog, obs-0001), shows no new drops or overlimits during the probe window (static at 85 drops and 142,572 overlimits, obs-0026, obs-0067), so it is not the active limiter.\n\nTCP view (obs-0075): the flow's delivery rate is 9.5 Mbps and its pacing rate is 11.6 Mbps. Minimum RTT is 10.1 ms and smoothed RTT is 99 ms, which means a standing queue at the bottleneck. Retransmissions are 2 of 1393 segments, so this is capacity-limited rather than loss-collapsed.\n\nReturn path: r25 reaches 10.1.0.2 directly via r20 (obs-0070), and r20 forwards to r27 (obs-0072). The return path is therefore asymmetric and avoids r02 and r20:eth1, as the operational context allows.\n\nRuled out: unmanaged traffic networks show essentially no traffic (obs-0033 r27:eth3 and obs-0039 r09:eth5 each carry about 866 bytes). Endpoint CPU is low (obs-0073, obs-0074).\n\nCaveat: the configured rate of r20:eth1 is not readable, so its narrow capacity is inferred from its behaviour. The prepend is inferred from the AS-path pattern, not from config. I did not change any configuration. The primary cause is the r25 routing policy that pulls the service onto the narrower r20:eth1 detour. The narrow link's congestion is its consequence, not a separate fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0064",
+        "obs-0005",
+        "obs-0006",
+        "obs-0041",
+        "obs-0042",
+        "obs-0043",
+        "obs-0049",
+        "obs-0050",
+        "obs-0053",
+        "obs-0054",
+        "obs-0068",
+        "obs-0069",
+        "obs-0070",
+        "obs-0072",
+        "obs-0021",
+        "obs-0055",
+        "obs-0065",
+        "obs-0022",
+        "obs-0066",
+        "obs-0026",
+        "obs-0067",
+        "obs-0033",
+        "obs-0039",
+        "obs-0073",
+        "obs-0074",
+        "obs-0075"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer says routes r25 advertises to r20 over the direct r20-r25 link carry an inflated AS path (65025 repeated six times). It says this routing policy makes r20 send the service over the narrower detour via r02 even though the direct link is healthy. The reference explicitly accepts blaming r25's advertisements, so both the location and the mechanism match."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer describes the rate limiting on r20:eth1 only as a consequence of the routing change, not as a separate fault. It rules out r09:eth2, the unmanaged traffic networks and the endpoints. It names no other cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2709,
+      "cached_input_tokens": 1786,
+      "output_tokens": 419,
+      "total_input_tokens": 4497,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0222902
+    }
+  }
+}

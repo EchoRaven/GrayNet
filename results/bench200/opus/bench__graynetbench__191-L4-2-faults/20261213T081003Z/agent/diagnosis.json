@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r28:eth1",
+  "mechanism": "routing",
+  "explanation": "The slowdown is real. Three standard-workload probes measured about 9.4 Mbps each (obs-0002, obs-0005, obs-0020). The healthy reference was about 38 Mbps (obs-0001), so throughput is about 75% lower, far outside the 20% tolerance. The low results were consistent across all three samples, so this is not normal variation.\n\nCause: r28:eth1, the r28 side of the r28\u2013r03 backbone link (10.200.88.0/30), has been administratively shut down. Its flags no longer include UP and its operstate is DOWN (obs-0011, obs-0019). The peer port r03:eth6 shows NO-CARRIER / LOWERLAYERDOWN (obs-0012). FRR on r03 shows the admin state is still up, but the link went down at 08:11:20, which is after the healthy reference window (obs-0030). As a result, r28's eBGP session to r03 dropped and is stuck in Active with 0 prefixes (obs-0008).\n\nEffect on routing: in the healthy reference, the busy queue was r03:eth1 (obs-0001), which means traffic normally went r39 \u2192 r28 \u2192 r03 \u2192 r01. Now r39 sends to r28 (obs-0003), and r28 sends to r05 over eth2 (obs-0006). From there traffic goes r05 \u2192 r01 (obs-0009) \u2192 r08 (obs-0017) \u2192 r31 (obs-0018). Return traffic goes r31 \u2192 r08 \u2192 r01 \u2192 r05 (obs-0004, obs-0007, obs-0010).\n\nThe backup path has much less capacity. During the probe, the overlimits counter on r28:eth2 rose sharply, from 64511 to 78941. The counter on r05:eth1 also rose, from 27373 to 30304 (obs-0013/0021, obs-0014/0022). This shows the flow is being held back by a rate limit on the r28\u2013r05 / r05\u2013r01 links, which reroutes onto a slower path can cause. These queues show no drops, so packet loss is not the mechanism.\n\nRuled out: endpoint overload, since both hosts show no CPU load and no throttling (obs-0026, obs-0027). The edge queues on r39 also look normal (obs-0025, obs-0029).\n\nFix: bring r28:eth1 back up so BGP can restore the r28\u2013r03 path.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0020",
+    "obs-0003",
+    "obs-0006",
+    "obs-0008",
+    "obs-0011",
+    "obs-0012",
+    "obs-0019",
+    "obs-0030",
+    "obs-0009",
+    "obs-0017",
+    "obs-0018",
+    "obs-0013",
+    "obs-0021",
+    "obs-0014",
+    "obs-0022",
+    "obs-0026",
+    "obs-0027"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples (~24.6, 27.7, 25.9 Mbps) are 27-35% below the ~38 Mbps healthy reference, outside the 20% tolerance; degradation is correctly detected.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Answer names r23:eth1 (r23->r07 link on the ACK return path), matching the reference. Route lookups show the return path through r23 eth1 to r07, and other ACK-path hop qdiscs are empty.",
+        "evidence": [
+          "obs-0004",
+          "obs-0007",
+          "obs-0011",
+          "obs-0032",
+          "obs-0038",
+          "obs-0066",
+          "obs-0067"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The reference mechanism is congestion: a very low forwarding rate on r23:eth1 that queues ACKs. The answer labels it 'delay' and concludes an added delay discipline is the cause. It never identifies a rate or capacity bottleneck, so the causal mechanism is wrong even though ACK queueing is mentioned.",
+        "evidence": [
+          "obs-0032",
+          "obs-0066"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Many cited IDs (obs-0003, 0006, 0008-0010, 0022, 0023, 0026, 0035, 0036, 0044-0053) are absent from the dossier, so the claims about the data path, absent cross-traffic and host CPU are unsupported. The r123:eth1 shaper claim also has no supporting observation. The RTT range '143-156 ms' omits obs-0024's 103.6 ms. The ACK backlog and the ~2 ms small-packet ping fit a low-rate bottleneck at least as well as pure delay, and the answer does not tell the two apart.",
+        "evidence": [
+          "obs-0024",
+          "obs-0032",
+          "obs-0062",
+          "obs-0063",
+          "obs-0066"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

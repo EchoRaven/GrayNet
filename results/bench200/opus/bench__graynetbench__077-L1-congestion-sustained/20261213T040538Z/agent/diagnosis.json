@@ -1,0 +1,26 @@
+{
+  "detected": true,
+  "component": "r01:eth3",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is consistently ~15 Mbps (14.8, 15.0, 14.9 Mbps) against a healthy reference of ~38 Mbps under the same workload, well outside the 20% tolerance. Loaded TCP RTT (88-111 ms) is in line with healthy loaded RTT (47-109 ms), idle ping is normal (10.3 ms, 0% loss), and endpoints show near-zero CPU with no throttling, so delay, loss and endpoint overload are ruled out. Routing is the normal symmetric shortest path r177-r111-r55-r27-r13-r03-r01-r04-r09-r19-r39-r79-r144. The only loaded queue on the path is r01:eth3 (r01->r04), the same bottleneck seen in the healthy reference. Unmanaged traffic enters r01 on eth6 at ~25 Mbps (rx counter grew ~14 MB in ~4.5 s) and exits at r04:eth7 (tx ~381 MB), so it shares r01:eth3 with the service. Without the probe running, r01:eth3 already carried ~25 Mbps. During a probe it carried ~38 Mbps in total, and overlimits rose by ~33k, while r177:eth1 carried only the service flow (~13.6 Mbps). The cross-traffic uses about two-thirds of the r01->r04 link's ~38-40 Mbps capacity, leaving the service flow ~15 Mbps. This is congestion at r01:eth3 from competing unmanaged traffic, not a routing, loss, or endpoint problem.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0038",
+    "obs-0016",
+    "obs-0018",
+    "obs-0030",
+    "obs-0036",
+    "obs-0037",
+    "obs-0039",
+    "obs-0040",
+    "obs-0041",
+    "obs-0042",
+    "obs-0043",
+    "obs-0047",
+    "obs-0044",
+    "obs-0045",
+    "obs-0046"
+  ]
+}

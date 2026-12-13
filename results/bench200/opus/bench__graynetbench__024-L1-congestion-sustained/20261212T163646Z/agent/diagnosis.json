@@ -1,0 +1,25 @@
+{
+  "detected": true,
+  "component": "r17:eth2",
+  "mechanism": "congestion",
+  "explanation": "Throughput is about 15 Mbps in three probes (obs-0002, obs-0003, obs-0045), against a healthy reference of about 38 Mbps under the same workload (obs-0001). That is far outside the 20% tolerance. Idle ping is a normal ~10.2 ms (obs-0049), and neither endpoint is short of CPU (obs-0006, obs-0007). The forward path is r02-r11-r01-r18-r05-r14-r17-r19-r25-r15-r03-r26-r27 (route lookups obs-0004 to obs-0025). The only congested queue on it is r17:eth2, the r17->r19 link. It holds about 544 KB of backlog, and its drop count keeps rising: 321, 334, then 390 (obs-0032, obs-0042, obs-0046). An unmanaged traffic network on r17:eth4 sends a steady ~24.8 Mbps into r17, with or without the probe running (obs-0041, obs-0043, obs-0047). That traffic leaves through r17:eth2 and exits at the unmanaged network on r19:eth5 (obs-0059), so it shares the r17->r19 link with the service flow. r17:eth2 averaged about 33 Mbps over the measured window (obs-0042 to obs-0046), which suggests a capacity near 40 Mbps. The ~25 Mbps of outside traffic leaves about 15 Mbps for the service flow, matching the measured throughput. In the healthy reference this same queue lost only 64 packets while the flow reached ~38 Mbps, so this volume of outside traffic is new. Other hops were checked and are clean. r02:eth1 is shaped but has no drops or backlog (obs-0026, obs-0044, obs-0048). The remaining forward-path queues and the return-path queues checked (r27:eth1, r17:eth1, r19:eth2, r25:eth3, r13:eth2, r10:eth2, r20:eth1, r02:eth3) are empty with no drops (obs-0027 to obs-0031, obs-0033 to obs-0039, obs-0051, obs-0052, obs-0054 to obs-0058). Return-path queues on r26:eth1, r03:eth1, r15:eth4, r14:eth1 and r05:eth1 were not checked. The unmanaged network on r02:eth4 is idle (obs-0053). Diagnosis: congestion on the r17->r19 link (r17:eth2) caused by cross traffic from the unmanaged network on r17:eth4.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0045",
+    "obs-0018",
+    "obs-0032",
+    "obs-0042",
+    "obs-0046",
+    "obs-0041",
+    "obs-0043",
+    "obs-0047",
+    "obs-0059",
+    "obs-0049",
+    "obs-0044",
+    "obs-0048",
+    "obs-0006",
+    "obs-0007"
+  ]
+}

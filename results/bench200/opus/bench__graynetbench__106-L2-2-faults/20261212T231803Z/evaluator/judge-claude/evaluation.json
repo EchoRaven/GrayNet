@@ -1,0 +1,66 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three standard probes measured 0, 4.8 and 0 Mbps. The healthy reference is about 38 Mbps, so service is clearly degraded beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0035"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies r10:eth1 (the r10\u2013r02 link), which is one of the two faulty locations. It explicitly calls r09:eth2 healthy, but that interface is the second fault. Its 820 drops occur with zero overlimits and zero backlog, so they do not come from normal queue overflow.",
+        "evidence": [
+          "obs-0023",
+          "obs-0027",
+          "obs-0036"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The explanation of congestion from unmanaged cross-traffic entering at r10:eth3 and overloading the r10:eth1 queue is sound. However, the answer gives congestion as the only cause. It misses the packet loss on r09:eth2 and wrongly attributes those drops to the service flow's own traffic.",
+        "evidence": [
+          "obs-0024",
+          "obs-0027",
+          "obs-0028",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r10 interface and qdisc counters support the congestion claim. Over about 4.8 s, about 28 MB arrived on r10:eth3 and about 24 MB left r10:eth1, while the queue held a standing backlog of about 560 KB and drops kept rising. Three problems remain. (1) The answer cites observation IDs that are not in the dossier (obs-0006, 0007, 0010, 0013, 0017, 0018, 0025, 0026, 0031). (2) It dismisses r09:eth2 without support, and calls 820 drops 'a few hundred.' (3) That interface's drops come with zero overlimits and zero backlog, which contradicts the claim that the flow's own traffic caused them.",
+        "evidence": [
+          "obs-0019",
+          "obs-0023",
+          "obs-0024",
+          "obs-0027",
+          "obs-0037",
+          "obs-0036"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

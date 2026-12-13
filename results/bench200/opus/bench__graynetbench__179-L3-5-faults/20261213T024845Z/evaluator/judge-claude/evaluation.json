@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Four repeated probes gave about 3.0\u20134.2 Mbps with a loaded RTT of about 530\u2013547 ms. The healthy reference is about 38 Mbps with a loaded RTT of about 46\u2013100 ms. Connectivity still works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0036",
+          "obs-0067",
+          "obs-0021"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places two return-path delays at r01:eth20 and r123:eth1. It misses three affected components: r113:eth1 (duplication), r118:eth5 (reordering) and r118:eth1 (corruption). It also treats r113:eth1 and r118:eth5 as clean because their queues were empty. The diagnosis is therefore incomplete, and part of it is misleading.",
+        "evidence": [
+          "obs-0018",
+          "obs-0020",
+          "obs-0022",
+          "obs-0023",
+          "obs-0011",
+          "obs-0013"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer labels the problem 'multiple' but explains only two added-delay faults on the ACK path. It does not mention packet duplication, reordering or bit corruption. It also says the roughly 500 ms of delay fully explains the slowdown, which wrongly excludes the other active causes.",
+        "evidence": [
+          "obs-0018",
+          "obs-0020",
+          "obs-0021",
+          "obs-0057"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claims are well supported by the neighbor pings (about 250 ms on r113\u2013r01 and r118\u2013r123, under 0.1 ms on the other hops) and by the persistent backlog on r01:eth20 and r123:eth1. However, the claim of 'no interface errors or drops on these links' relies on obs-0015, obs-0016 and obs-0024 to obs-0026, which are not in the dossier. Empty qdisc queues on r113:eth1 and r118:eth5 do not rule out duplication, reordering or corruption. The claim that the delay reduces throughput 'by about the same factor' is also not supported: throughput fell about 12\u00d7, while loaded RTT rose only about 5\u20136\u00d7.",
+        "evidence": [
+          "obs-0018",
+          "obs-0020",
+          "obs-0022",
+          "obs-0023",
+          "obs-0011",
+          "obs-0013",
+          "obs-0063",
+          "obs-0068"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

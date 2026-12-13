@@ -1,0 +1,90 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r01:eth9 toward r25."
+      },
+      {
+        "index": 2,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r04:eth1 periodically."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth9",
+      "mechanism": "multiple",
+      "explanation": "Throughput is well below the healthy reference of about 38 Mbps (obs-0001): repeated probes gave 8.1, 0.0, 29.8 and 0.0 Mbps (obs-0002, obs-0004, obs-0022, obs-0026). The 0 Mbps runs had loaded RTTs of 129-141 ms, which suggests TCP stalling on retransmission timeouts. Traffic to the server goes r47->r11->r04->r01->r25->r43 (obs-0003, obs-0011 to obs-0014). Return traffic goes r43->r06->r02->r04->r11->r47 (obs-0005, obs-0028, obs-0016), and those return queues show no drops (obs-0027, obs-0029 to obs-0032). Neither endpoint is short on CPU (obs-0033, obs-0034).\nCause 1 (packet loss, r01:eth9, the r01->r25 link): the queue drops about 6% of packets (+46 of about 750, +464 of about 7,600 during a probe, +90 of about 1,600) while reporting zero overlimits and no backlog (obs-0009, obs-0020, obs-0024, obs-0037). Drops without queue buildup look like a configured random-loss impairment, not congestion. The queue has counted only about 28 MB while the interface has sent about 123 MB (obs-0017), which suggests it was installed recently. Loss of about 6% is enough on its own to hold a single TCP flow to a few Mbps.\nCause 2 (congestion, r04:eth1, the r04->r01 link): this link also carries unmanaged traffic that enters r04 on eth13 and heads for 10.4.0.0 behind r01, at about 19-25 Mbps (obs-0016, obs-0021, obs-0025). The shaped queue keeps dropping even with no probe running: +6,890 drops in about 21 s while idle and +13,683 in the next 30 s, with overlimits rising and the backlog full at about 565 KB (obs-0008, obs-0019, obs-0023, obs-0036). During the healthy reference window this queue dropped only 85 packets. The extra cross traffic leaves little room for the service flow and adds congestion drops on top of the loss at r01:eth9.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0022",
+        "obs-0026",
+        "obs-0003",
+        "obs-0011",
+        "obs-0012",
+        "obs-0009",
+        "obs-0020",
+        "obs-0024",
+        "obs-0037",
+        "obs-0017",
+        "obs-0008",
+        "obs-0019",
+        "obs-0023",
+        "obs-0036",
+        "obs-0016",
+        "obs-0021",
+        "obs-0025",
+        "obs-0027",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer's Cause 1 blames r01:eth9 (the r01->r25 link) for packet loss. It describes the loss as a configured impairment with drops but no queue buildup, so it is not attributing the drops to congestion. Loss is a compatible mechanism, even though the answer calls it random rather than bursty."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer's Cause 2 blames congestion on the shaped link r04:eth1 (r04->r01). It attributes the congestion to unmanaged cross traffic entering on r04 eth13, which matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r01:eth9 and r04:eth1. Both are reference faults. It mentions the return-path queues and the endpoint CPUs only to rule them out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1832,
+      "cached_input_tokens": 1786,
+      "output_tokens": 490,
+      "total_input_tokens": 3620,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0193252
+    }
+  }
+}

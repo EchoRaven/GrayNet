@@ -1,0 +1,78 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Competing traffic increases step by step on the shaped link r06:eth2, so the service gets gradually worse. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r06:eth2",
+      "mechanism": "congestion",
+      "explanation": "Throughput is degraded and the cause is congestion on r06:eth2, the r06\u2192r07 backbone link on the forward path. Under the same standard workload, the healthy reference (obs-0001) is about 38 Mbps across five flows, with loaded TCP RTT of 48\u2013113 ms. Three current samples were 27.6 Mbps (obs-0002), 16.8 Mbps (obs-0003) and 3.6 Mbps (obs-0032). All three are below the 20% tolerance (about 30.4 Mbps) and kept getting worse. Idle ping RTT is normal at 10.2 ms (obs-0044), so basic connectivity is fine. Neither endpoint is overloaded: CPU use is near zero and there is no throttling (obs-0006, obs-0007). Route lookups show the forward path is r23\u2192r22\u2192r21\u2192r05\u2192r06(eth2)\u2192r07(eth1)\u2192r01(eth6)\u2192r68\u2192r67\u2192r66 (obs-0004, obs-0008 to obs-0018). In r07's BGP table, the route via r01 wins over the route via r63 by the normal router-ID tie-break between two equal 4-hop AS paths (obs-0019), so routing is working as designed. On the forward path, only r06:eth2 shows real queue pressure: 2645 drops and about 950k overlimits (obs-0024). Every other egress queue checked has no drops (obs-0020 to obs-0029). Over about 8.8 s spanning one probe, r06:eth2 sent about 43 MB, roughly 39 Mbps (obs-0031 to obs-0035). The test flow only accounts for about 2 MB of that, based on the change at r23:eth1 (obs-0030, obs-0036). During that window, r06:eth2 dropped another 322 packets (obs-0024 to obs-0034). The extra traffic comes from the unmanaged network on r06:eth8: it received about 600 MB (obs-0037), and almost the same amount leaves r07:eth7 toward the unmanaged network 10.4.0.0/24 (obs-0038). So this cross-traffic uses the same r06\u2192r07 link as the service. Even with no probe running, r06:eth8 was still receiving about 37 Mbps (obs-0037 to obs-0042), and r06:eth2 dropped 196 more packets (obs-0034 to obs-0043). The healthy reference saw only 63 drops on this queue across a whole reference run. The unmanaged traffic alone nearly fills the r06\u2192r07 link, so the service's TCP flow loses packets at that queue and gets only a small share of the bandwidth. I found no supporting evidence for a second cause such as a routing fault, endpoint overload, or loss elsewhere on the path.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0032",
+        "obs-0044",
+        "obs-0006",
+        "obs-0007",
+        "obs-0004",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0019",
+        "obs-0020",
+        "obs-0024",
+        "obs-0025",
+        "obs-0030",
+        "obs-0031",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0042",
+        "obs-0043"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r06:eth2 and says the mechanism is congestion from competing cross-traffic (entering from the unmanaged network on r06:eth8). It also notes that the service kept getting worse over time. Both the link and the mechanism match the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only cause the answer blames is r06:eth2. It mentions r06:eth8 and r07:eth7 only to trace where the cross-traffic comes from and goes, not as separate faults. It explicitly rules out other causes.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1945,
+      "cached_input_tokens": 1786,
+      "output_tokens": 305,
+      "total_input_tokens": 3733,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0161902
+    }
+  }
+}

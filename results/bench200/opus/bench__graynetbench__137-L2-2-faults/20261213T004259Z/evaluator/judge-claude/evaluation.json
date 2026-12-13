@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes (1.3 and 7.8 Mbps) are far below the ~38 Mbps healthy reference, and idle RTT is elevated, so the service is degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0036",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies both faulty components, r19:eth5 (r19\u2192r39) and r79:eth3 (r79\u2192r129), matching the reference, and explicitly clears r01:eth3 and the endpoints.",
+        "evidence": [
+          "obs-0014",
+          "obs-0016",
+          "obs-0032",
+          "obs-0037",
+          "obs-0044",
+          "obs-0046",
+          "obs-0049"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Gives two independent mechanisms: non-congestive packet loss on r19:eth5 (drops with no overlimits or backlog) and added, highly variable delay (jitter) on r79:eth3. This matches the reference's burst loss plus jitter. Omitting the burst pattern and reordering does not make it wrong.",
+        "evidence": [
+          "obs-0032",
+          "obs-0037",
+          "obs-0049",
+          "obs-0044"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The drop-counter delta during a probe (116 drops out of ~3,550 packets sent) with zero overlimits supports the loss claim. Per-hop pings (~10.2 ms up to r79's eth3 address, ~20.7 ms to r129's address) and the jittery direct r79\u2192r129 ping localize the delay, with r19\u2192r39 at 0.05 ms and r01:eth3 at baseline as contrasts. Minor flaw: the explanation cites obs-0004, obs-0006 to obs-0022 and obs-0051, which are not supplied, so the same-return-path and 'non-default queue' claims are unsupported but not material.",
+        "evidence": [
+          "obs-0032",
+          "obs-0037",
+          "obs-0039",
+          "obs-0029",
+          "obs-0040",
+          "obs-0042",
+          "obs-0043",
+          "obs-0044",
+          "obs-0045",
+          "obs-0046",
+          "obs-0049",
+          "obs-0050"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

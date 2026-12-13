@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r91:eth1",
+  "mechanism": "multiple",
+  "explanation": "Throughput is severely degraded: 1.82 and 1.82 Mbps in two standard-workload probes (obs-0002, obs-0024) vs 37.8-38.1 Mbps in the healthy reference (obs-0001), far outside the 20% tolerance. Routing is the normal shortest path (tie broken by router ID): r16-r80-r12-r10-r95-r63-r91-r45-r42-r36-r94-r20-r01-r39-r22-r08-r82 (obs-0003, obs-0004, obs-0006). Neither endpoint is CPU-limited (obs-0036, obs-0037).\n(1) Primary cause, packet loss at r91:eth1 (r91->r45): this egress queue dropped 70 and then 44 more packets during one probe. That is about 2.3% of packets, with 0 backlog and 0 overlimits, so these are random drops, not queue overflow (obs-0013, obs-0025). The link itself is clean: r91:eth1 tx packets equal r45:eth3 rx packets, so the drops happen in r91's egress queue (obs-0032, obs-0033). Its qdisc counters were reset recently (about 8 MB counted vs 117 MB transmitted on the link), which suggests a changed queue. At about 2.3% loss and about 45 ms RTT, standard TCP is limited to about 2 Mbps, which matches the observed 1.8 Mbps. No other hop on the path is dropping packets (obs-0010, obs-0012, obs-0015, obs-0020, obs-0021, obs-0026-0031).\n(2) Secondary cause, added and variable delay at r39:eth2 (r39->r22): idle end-to-end ping is 22-47 ms vs the ~10 ms reference (obs-0035). Client-to-r39 is a normal 10.2 ms (obs-0050), but client-to-r22 is 24-29 ms (obs-0051). Direct r39<->r22 pings show 17-32 ms with large variation from both ends (obs-0041, obs-0049), while r22's queue toward r39 is inactive (obs-0044). So the delay is added on r39:eth2, whose qdisc counters were also reset recently (8 MB vs 118 MB link tx) (obs-0028, obs-0045). Loaded TCP RTT of 45-48 ms falls inside the healthy loaded range, but only because the lossy flow is too slow to build queues.\nOpen questions: r22:eth1 adds a steady 5 ms per-hop RTT (obs-0042) and was also recently reset (obs-0053); it is not certain whether this is the normal baseline. r10:eth2 and r63:eth1 show no loss or delay at this traffic rate (obs-0026, obs-0027, obs-0038, obs-0048, obs-0052).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0024",
+    "obs-0003",
+    "obs-0006",
+    "obs-0013",
+    "obs-0025",
+    "obs-0032",
+    "obs-0033",
+    "obs-0015",
+    "obs-0030",
+    "obs-0035",
+    "obs-0050",
+    "obs-0051",
+    "obs-0041",
+    "obs-0049",
+    "obs-0044",
+    "obs-0028",
+    "obs-0045",
+    "obs-0036",
+    "obs-0037"
+  ]
+}

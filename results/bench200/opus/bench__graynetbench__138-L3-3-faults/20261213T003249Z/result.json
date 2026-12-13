@@ -1,0 +1,328 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-138",
+    "status": "invalid",
+    "baseline": [
+      37.65447685447001,
+      37.87075914428926,
+      38.12063789363931,
+      37.975797626819876,
+      37.9533714086936
+    ],
+    "incident": [
+      22.53494807329469,
+      11.964300446356042,
+      13.78873078338272,
+      12.74754999012553,
+      37.32564053314665
+    ],
+    "recovery": [
+      37.96164323916654,
+      38.0158805753114,
+      38.00195365776873,
+      37.973096448315204,
+      37.96726128638974
+    ],
+    "validation": {
+      "valid": false,
+      "reasons": [
+        "agent_window:no_repeatable_degradation"
+      ],
+      "baseline_median": 37.9533714086936,
+      "incident_median": 13.78873078338272,
+      "recovery_median": 37.973096448315204,
+      "baseline_cv": 0.004039480224364443,
+      "relative_change": 0.6366928609608508,
+      "affected_fraction": 0.8,
+      "recovery_deviation": 0.0005197177191243322,
+      "temporal": null
+    },
+    "error": null,
+    "cleanup_errors": [],
+    "agent_status": "completed",
+    "agent_answer": {
+      "detected": true,
+      "component": "r02:eth3",
+      "mechanism": "multiple",
+      "explanation": "The network is degraded. Healthy throughput under the standard workload is about 38 Mbps with a loaded TCP RTT of about 100 ms (obs-0001). Three samples here gave 37.1, 15.4 and 11.2 Mbps (obs-0002, obs-0003, obs-0021). Two of the three are far outside the 20% tolerance. The loaded RTT in the bad samples was only about 21 ms, so the flow was not filling the normal bottleneck. Something other than ordinary queueing was limiting it. Idle client-to-server ping was 30\u201365 ms against a normal of about 10 ms (obs-0004). Routing is normal: traffic goes r11\u2192r01\u2192r02\u2192r04 and comes back r04\u2192r02\u2192r01\u2192r11 (obs-0005/0006/0007/0008/0010). Endpoint CPU is idle (obs-0029/0030). The client-side access link adds the expected steady 10 ms (obs-0015).\n\nCause 1 (main cause), r02:eth3, which carries data from r02 toward r04: delay is added to some packets, and this reorders them. Pings from r02 to r04 return in either about 0.1 ms or exactly about 20.1 ms (obs-0013, obs-0039, obs-0041). The reverse pings from r04 to r02 never show this (obs-0027, obs-0040). The r02:eth3 queue has no backlog and no drops (obs-0018, obs-0045), so the 20 ms is not queueing behind other traffic. The live client TCP flow shows heavy reordering (reord_seen 7681, reordering 91) and 54 spurious retransmissions (dsack_dups 54) (obs-0034). This forces needless congestion-window cuts and lowers throughput.\n\nCause 2, r04:eth1, which carries return traffic from r04 toward r02, including the server's acknowledgements: packets are being dropped. The queue drop counter went from 2120 to 2212 during one test. That is 92 drops out of about 5,150 packets sent (about 1.8%), with no backlog at any time (obs-0020, obs-0022). Drops without a queue mean this is not congestion. Pings from r04 to r02 also lost a packet (obs-0040).\n\nThe r01:eth1 queue is the normal shared bottleneck. Its drop count has stayed at the reference value of 85 (obs-0009, obs-0023, obs-0042). Its occasional ping spikes (obs-0012, obs-0037, obs-0043) fit normal cross-traffic queueing, and I do not consider it a fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0021",
+        "obs-0004",
+        "obs-0013",
+        "obs-0039",
+        "obs-0041",
+        "obs-0027",
+        "obs-0018",
+        "obs-0045",
+        "obs-0034",
+        "obs-0020",
+        "obs-0022",
+        "obs-0040",
+        "obs-0009",
+        "obs-0042",
+        "obs-0007",
+        "obs-0008",
+        "obs-0029"
+      ]
+    },
+    "agent_error": null,
+    "classification": null,
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r04:eth1",
+    "mechanism": "multiple",
+    "component_aliases": [
+      "r02:eth3",
+      "r02:eth1",
+      "r01:eth1"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "3 independent problems degrade the service at the same time. (1) Packet loss on r04:eth1 toward r02 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog. (2) Bit corruption on r02:eth1 toward r01 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream. (3) Packet reordering on r02:eth3 toward r04; out-of-order delivery triggers spurious retransmissions. A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "opus",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.33508,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "r08",
+                  "r09",
+                  "r10",
+                  "r11",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "85a05eef7cdf151ed17a61ad521789453291e6be7e5323f5bd3f8f9d7c679828",
+    "tool_definitions_sha256": "3315480ecfbc4ca56b8fd7f7cd3b5baecb57e74d898767042e5aeb888d0448dd",
+    "runtime_sha256": "916d191361f3e747714f840c2ca7e09e47782e6f0945b417ba73e97f6370a415",
+    "environment_sha256": "ae57539a5b5491132b43049fab6ece898a563cdb620658979ccd0204fc70d4bc",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "completed",
+    "container_name": "graynet-agent-fc34abd73ee3",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-fc34abd73ee3"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 128.04617725871503,
+    "cleanup_errors": [],
+    "event_count": 191,
+    "resolved_model": "claude-opus-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": true,
+      "references": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0021",
+        "obs-0004",
+        "obs-0013",
+        "obs-0039",
+        "obs-0041",
+        "obs-0027",
+        "obs-0018",
+        "obs-0045",
+        "obs-0034",
+        "obs-0020",
+        "obs-0022",
+        "obs-0040",
+        "obs-0009",
+        "obs-0042",
+        "obs-0007",
+        "obs-0008",
+        "obs-0029"
+      ],
+      "invalid_references": [],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "throughput_probe",
+        "throughput_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "resource_probe"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 45,
+    "successful_tool_calls": 45,
+    "usage": {
+      "input_tokens": 24,
+      "cache_creation_input_tokens": 24979,
+      "cached_input_tokens": 143545,
+      "output_tokens": 9069,
+      "total_input_tokens": 168548,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 47,
+      "list_cost_usd": 0.33508
+    }
+  }
+}

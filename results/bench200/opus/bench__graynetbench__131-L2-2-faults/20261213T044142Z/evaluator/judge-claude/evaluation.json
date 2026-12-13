@@ -1,0 +1,66 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~21-22 Mbps with ~310-325 ms loaded RTT vs a ~38 Mbps / ~100 ms healthy reference correctly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly places the delay on the r145-r147 link, most likely at r147:eth1, but misses the second faulty component (r01:eth19 toward r97, i.e. the r01-r97 return link). It presents the diagnosis as complete with a single location.",
+        "evidence": [
+          "obs-0014",
+          "obs-0023",
+          "obs-0018",
+          "obs-0012"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Gives only 'delay' and says the added RTT alone explains the throughput loss. It omits the concurrent bit corruption that discards ACKs on the return path, so the causal account is incomplete and wrongly claims a single cause.",
+        "evidence": [
+          "obs-0014",
+          "obs-0023",
+          "obs-0028",
+          "obs-0030"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The 200 ms hop pings support the delay claim. But the path-symmetry claim cites observations not in the dossier (obs-0004/0005/0007-0010). No observation checks error or drop counters on r01:eth19 or r97:eth1, so the claim that delay is the only cause is unsupported. Attributing the delay to r147:eth1 rests only on that interface having an active queue.",
+        "evidence": [
+          "obs-0012",
+          "obs-0014",
+          "obs-0017",
+          "obs-0018",
+          "obs-0023"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

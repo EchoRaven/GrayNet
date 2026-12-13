@@ -1,0 +1,469 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-076",
+    "status": "error",
+    "baseline": [
+      37.96748272132272,
+      37.9751607294813,
+      37.99839822749499,
+      37.874936304543546,
+      37.40270752297318
+    ],
+    "incident": [
+      6.27302897737895,
+      10.97751339467653,
+      8.62621903306995,
+      8.363675882195176,
+      7.841468001875534
+    ],
+    "recovery": [],
+    "validation": null,
+    "error": "CommandError: agent-window integrity failed: CommandError: command failed (1): docker exec clab-graynet-gnb-076-user-client ping -c 3 -W 1 10.2.0.2: PING 10.2.0.2 (10.2.0.2) 56(84) bytes of data.\n\n--- 10.2.0.2 ping statistics ---\n3 packets transmitted, 0 received, 100% packet loss, time 2047ms",
+    "cleanup_errors": [],
+    "agent_status": "completed",
+    "agent_answer": {
+      "detected": true,
+      "component": "r87:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "Service is degraded. Three standard-workload probes measured 8.36, 8.87 and 7.84 Mbps (obs-0002, obs-0004, obs-0039). The healthy reference under the same workload is about 37.4\u201338.0 Mbps (obs-0001), so throughput is about 78% lower, well beyond the 20% tolerance. Loaded TCP RTT is only about 11 ms, compared with 72\u2013107 ms in the reference. The flow is therefore not building a queue at a bandwidth bottleneck, which rules out congestion. A slow flow with near-idle RTT points to random packet loss limiting TCP's sending rate. An idle ping also lost 1 of 3 packets while RTT stayed normal at about 10.4 ms (obs-0003). BGP and route lookups give the forward path r72-r17-r54-r120-r91-r145-r141-r179-r114-r171-r29-r176-r118-r104-r144-r100-r162-r166-r74-r127-r87-r178-r15 (obs-0005, obs-0009, obs-0011). The return path differs only at r145-r75-r149-r54 (obs-0010, obs-0037). Queue counters on every forward egress hop were clean (obs-0012 to obs-0036) except two. First, r87:eth2, toward r178 on link 10.203.52.0/30, recorded 529 drops with zero overlimits and no backlog (obs-0034). Drops with no rate limiting and no queue build-up are random loss, not a full queue. Second, r176:eth3 is the normal shared bottleneck named in the reference, and its drop count still equals the reference figure of 120. Interface counters confirm the loss at r87: eth1 received 100,847 packets but eth2 sent only 99,997 (obs-0038). During one more probe, r87:eth2 sent about 2,778 more packets and dropped 53 more, about 1.9% (obs-0034 vs obs-0040). In the same window r176:eth3 showed no new drops or overlimits (obs-0041), and r72:eth1's overlimits stayed at 19,351 with zero drops (obs-0012, obs-0042). For a single TCP flow with an 11 ms RTT, about 2% loss predicts roughly 9 Mbps, which matches the measured 8 Mbps. Return-path egress queues (ACK direction) showed no drops (obs-0043 to obs-0060). Endpoint CPU showed no throttling (obs-0007, obs-0008). Routing follows the expected shortest AS paths. Conclusion: one fault, random packet loss of about 2% on r87:eth2, the r87-to-r178 link toward the server.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0039",
+        "obs-0011",
+        "obs-0037",
+        "obs-0034",
+        "obs-0040",
+        "obs-0038",
+        "obs-0022",
+        "obs-0041",
+        "obs-0012",
+        "obs-0042",
+        "obs-0007",
+        "obs-0008",
+        "obs-0059"
+      ]
+    },
+    "agent_error": null,
+    "classification": null,
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r87:eth2",
+    "mechanism": "packet_loss",
+    "component_aliases": [
+      "r178:eth3"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "Random packet loss on r87:eth2 toward r178; its drop counter rises without a queue backlog. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "opus",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.6998787999999999,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "r08",
+                  "r09",
+                  "r10",
+                  "r11",
+                  "r12",
+                  "r13",
+                  "r14",
+                  "r15",
+                  "r16",
+                  "r17",
+                  "r18",
+                  "r19",
+                  "r20",
+                  "r21",
+                  "r22",
+                  "r23",
+                  "r24",
+                  "r25",
+                  "r26",
+                  "r27",
+                  "r28",
+                  "r29",
+                  "r30",
+                  "r31",
+                  "r32",
+                  "r33",
+                  "r34",
+                  "r35",
+                  "r36",
+                  "r37",
+                  "r38",
+                  "r39",
+                  "r40",
+                  "r41",
+                  "r42",
+                  "r43",
+                  "r44",
+                  "r45",
+                  "r46",
+                  "r47",
+                  "r48",
+                  "r49",
+                  "r50",
+                  "r51",
+                  "r52",
+                  "r53",
+                  "r54",
+                  "r55",
+                  "r56",
+                  "r57",
+                  "r58",
+                  "r59",
+                  "r60",
+                  "r61",
+                  "r62",
+                  "r63",
+                  "r64",
+                  "r65",
+                  "r66",
+                  "r67",
+                  "r68",
+                  "r69",
+                  "r70",
+                  "r71",
+                  "r72",
+                  "r73",
+                  "r74",
+                  "r75",
+                  "r76",
+                  "r77",
+                  "r78",
+                  "r79",
+                  "r80",
+                  "r81",
+                  "r82",
+                  "r83",
+                  "r84",
+                  "r85",
+                  "r86",
+                  "r87",
+                  "r88",
+                  "r89",
+                  "r90",
+                  "r91",
+                  "r92",
+                  "r93",
+                  "r94",
+                  "r95",
+                  "r96",
+                  "r97",
+                  "r98",
+                  "r99",
+                  "r100",
+                  "r101",
+                  "r102",
+                  "r103",
+                  "r104",
+                  "r105",
+                  "r106",
+                  "r107",
+                  "r108",
+                  "r109",
+                  "r110",
+                  "r111",
+                  "r112",
+                  "r113",
+                  "r114",
+                  "r115",
+                  "r116",
+                  "r117",
+                  "r118",
+                  "r119",
+                  "r120",
+                  "r121",
+                  "r122",
+                  "r123",
+                  "r124",
+                  "r125",
+                  "r126",
+                  "r127",
+                  "r128",
+                  "r129",
+                  "r130",
+                  "r131",
+                  "r132",
+                  "r133",
+                  "r134",
+                  "r135",
+                  "r136",
+                  "r137",
+                  "r138",
+                  "r139",
+                  "r140",
+                  "r141",
+                  "r142",
+                  "r143",
+                  "r144",
+                  "r145",
+                  "r146",
+                  "r147",
+                  "r148",
+                  "r149",
+                  "r150",
+                  "r151",
+                  "r152",
+                  "r153",
+                  "r154",
+                  "r155",
+                  "r156",
+                  "r157",
+                  "r158",
+                  "r159",
+                  "r160",
+                  "r161",
+                  "r162",
+                  "r163",
+                  "r164",
+                  "r165",
+                  "r166",
+                  "r167",
+                  "r168",
+                  "r169",
+                  "r170",
+                  "r171",
+                  "r172",
+                  "r173",
+                  "r174",
+                  "r175",
+                  "r176",
+                  "r177",
+                  "r178",
+                  "r179",
+                  "r180",
+                  "r181",
+                  "r182",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "e73b920bad2a38e0301b13be943633f803f2eee3c2e6dc0a167bbb87010f4d78",
+    "tool_definitions_sha256": "c554e7ccc2a2bb06ee4fd2b44e1da1bc5972fb002f9a493ed29b65c2b7b9b1cc",
+    "runtime_sha256": "9abad96bb928d727faabff905d9696894bb20ad7546b298d9a38856e74726803",
+    "environment_sha256": "feaa6ab96aba680f8e38e2e2656e3b7e1478be1ece3f9fa86f998f0d4153f7da",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "completed",
+    "container_name": "graynet-agent-66b237e4c249",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-66b237e4c249"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 147.52974630519748,
+    "cleanup_errors": [],
+    "event_count": 200,
+    "resolved_model": "claude-opus-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": true,
+      "references": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0039",
+        "obs-0011",
+        "obs-0037",
+        "obs-0034",
+        "obs-0040",
+        "obs-0038",
+        "obs-0022",
+        "obs-0041",
+        "obs-0012",
+        "obs-0042",
+        "obs-0007",
+        "obs-0008",
+        "obs-0059"
+      ],
+      "invalid_references": [],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "run_command",
+        "throughput_probe",
+        "throughput_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "resource_probe",
+        "resource_probe",
+        "run_command"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 60,
+    "successful_tool_calls": 60,
+    "usage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 82847,
+      "cached_input_tokens": 449019,
+      "output_tokens": 9788,
+      "total_input_tokens": 531886,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 62,
+      "list_cost_usd": 0.6998787999999999
+    }
+  }
+}

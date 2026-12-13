@@ -1,0 +1,96 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r18:eth2 toward r19; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r04:eth4 toward r18 overflows on bursts and drops packets."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth4",
+      "mechanism": "multiple",
+      "explanation": "Service is degraded beyond the 20% tolerance: three probes gave 12.5, 12.7 and 13.9 Mbps (obs-0002, obs-0003, obs-0052) vs a healthy reference of ~37.97 Mbps under the same workload (obs-0001). Loaded TCP RTT is ~25-27 ms, far BELOW the reference loaded RTT of ~100 ms, meaning the flow is no longer filling the normal bottleneck queue at r01:eth2 (its drops stay at 109 and overlimits are frozen at 144480 across probes, obs-0022/obs-0056) - TCP is being held back by loss, not by bandwidth. Forward and return paths are symmetric and unchanged: r11-r10-r02-r01-r04-r18-r19-r20 (obs-0004..0018), so routing is not the cause. Endpoints are idle and not throttled (obs-0050, obs-0051, obs-0053).\n\nCause 1 (primary) - packet loss plus added delay on r04:eth4 (r04->r18 link 10.200.52.0/30): its egress queue counters started well after the link counters (48k qdisc packets vs 123k link tx packets, obs-0023 vs obs-0027), which indicates a queue was set up after the healthy reference. It keeps dropping packets, 149 -> 262 across one probe interval (obs-0023, obs-0054), with overlimits 0 and a tiny backlog (~8-9 packets), so these are random losses rather than queue overflow (~0.35% loss). With ~25 ms RTT, that loss rate caps a single TCP flow at roughly 10-14 Mbps, which matches the measured throughput. The link also carries a constant ~5 ms RTT (obs-0033, obs-0045, obs-0060), while every other hop is ~0.07 ms (obs-0035, obs-0036, obs-0037, obs-0038, obs-0039, obs-0043, obs-0046). The normal 10 ms baseline comes from the client edge, r11:eth3 (obs-0044), whose queue counters match its link counters from the start (obs-0048/obs-0049).\n\nCause 2 - intermittent delay (jitter) on r18:eth2 (r18->r19, 10.200.96.0/30): its queue counters also restart at the same point as r04:eth4's (49k packets, obs-0024 vs link obs-0029). It holds a standing backlog of 10-14 packets even while idle (obs-0024, obs-0055). Pings across this link alternate between ~0.06 ms and ~20 ms (obs-0034, obs-0059), and a later sample of 3 pings all came back at ~0.07 ms (obs-0058), which fits intermittent rather than constant delay. End-to-end idle ping is 15-35 ms vs the 10.16 ms reference (obs-0006): the extra 5 ms from r04:eth4 plus intermittent 20 ms from r18:eth2. The jitter raises RTT and can reorder packets, which further lowers TCP throughput.\n\nConclusion: two faults on the forward path. The main one is random packet loss (with ~5 ms extra delay) at r04:eth4; the second is intermittent ~20 ms delay at r18:eth2.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0052",
+        "obs-0004",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0013",
+        "obs-0022",
+        "obs-0056",
+        "obs-0023",
+        "obs-0027",
+        "obs-0054",
+        "obs-0033",
+        "obs-0045",
+        "obs-0060",
+        "obs-0024",
+        "obs-0029",
+        "obs-0055",
+        "obs-0034",
+        "obs-0059",
+        "obs-0058",
+        "obs-0006",
+        "obs-0044",
+        "obs-0048",
+        "obs-0049",
+        "obs-0035",
+        "obs-0036",
+        "obs-0043",
+        "obs-0050",
+        "obs-0051",
+        "obs-0053"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer blames r18:eth2 (r18->r19) for intermittent delay/jitter that 'can reorder packets'; jitter/reordering is a compatible mechanism class at the correct link."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "Answer points at r04:eth4 but explicitly attributes the drops to 'random losses rather than queue overflow' (plus added delay), contradicting the reference short-queue overflow mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Only r04:eth4 and r18:eth2 are blamed, both reference fault locations; r01:eth2 and r11:eth3 are described as normal baseline, not causes.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2228,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1300,
+      "total_input_tokens": 4016,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0375052
+    }
+  }
+}

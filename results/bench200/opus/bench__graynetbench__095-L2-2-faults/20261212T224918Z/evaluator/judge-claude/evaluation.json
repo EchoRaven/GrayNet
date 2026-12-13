@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples (12.2, 2.9, 2.1 Mbps) are far below the ~38 Mbps healthy reference, well outside the 20% allowance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0032"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Both faulty components match the reference: r13:eth1 on the r13\u2013r01 link and user-client:eth1 on the client\u2013r17 link. r01:eth1 queuing and the user-server CPU cap are not blamed.",
+        "evidence": [
+          "obs-0041",
+          "obs-0043",
+          "obs-0054",
+          "obs-0035",
+          "obs-0009",
+          "obs-0028",
+          "obs-0031"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Cause 1 is explained as variable delay on r13:eth1 that reorders packets, so TCP sees false loss and retransmits needlessly; this matches the reference. Cause 2 is identified as packet duplication on the client link. The answer explains the harm through DSACKs and false loss signals rather than wasted capacity on a shaped link, but this is still a plausible causal mechanism.",
+        "evidence": [
+          "obs-0049",
+          "obs-0041",
+          "obs-0054"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Reordering is well supported: RTT is steady to r13 but varies from r01 onward, direct pings across the r13\u2013r01 link show 0.1 ms vs 20 ms, the live flow shows reordering, reord_seen and DSACK counters, and r13:eth1's queue counters fall far below its interface counters. Duplication is supported by duplicate replies on the r17\u2013client hop and by user-client:eth1's queue counters falling below its interface counters while r17:eth3's match. Caveats: the claim that duplicates appear only when the path includes the client link is contradicted by clean r13- and r07-to-client pings, which also cross that link; and obs-0016, obs-0018 and obs-0019 are cited but not in the dossier. These do not undermine the core claims.",
+        "evidence": [
+          "obs-0036",
+          "obs-0037",
+          "obs-0041",
+          "obs-0043",
+          "obs-0049",
+          "obs-0008",
+          "obs-0017",
+          "obs-0035",
+          "obs-0054",
+          "obs-0045",
+          "obs-0048",
+          "obs-0046",
+          "obs-0047",
+          "obs-0055"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

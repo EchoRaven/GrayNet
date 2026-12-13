@@ -1,0 +1,94 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r21:eth1 toward r02; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Packet reordering on r03:eth5 toward r09; out-of-order delivery triggers spurious retransmissions."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r03:eth5",
+      "mechanism": "multiple",
+      "explanation": "Service is badly degraded. Three standard-workload probes measured 1.83, 2.08 and 1.57 Mbps (obs-0002, obs-0003, obs-0046). The healthy reference is about 37.7\u201338.0 Mbps (obs-0001), so throughput is roughly 95% below normal, far outside the 20% limit. Loaded TCP RTT was low (15\u201320 ms), so this is not a queueing or congestion problem. Forward and return paths are symmetric: r48 -> r21 -> r02 -> r03 -> r09 -> r45 (obs-0004, 0005, 0007-0014). I found two separate faults on this path.\n\n(1) r03:eth5 (r03 -> r09 link) adds intermittent delay of about 20 ms to some packets, which puts them out of order. Most single-hop pings on other links answer in about 0.06 ms. Pings across this link show about one packet in three taking about 20 ms (obs-0035, obs-0040, obs-0039), and r03 is the hop that sends the delayed traffic out eth5. End-to-end idle ping also varied between 10 and 30 ms, against a normal 10 ms (obs-0006). Live counters on r03:eth5 grow with the service flow (obs-0018, 0042, 0049). They show a backlog but no drops, which fits packets being held back rather than lost.\n\n(2) r21:eth1 (r21 -> r02 link) duplicates packets. Pings from r21 to r02 return DUP replies (obs-0034, obs-0041), and the end-to-end ping also got a DUP (obs-0006). Interface counters show r21 sending about 4,100 more packets out eth1 (90,412) than it receives on eth7 (86,286), with no other source of that traffic (obs-0021, obs-0022, obs-0047).\n\nEffect on TCP: the client socket shows reordering:32, reord_seen:67, dsack_dups:226, bytes_retrans of 149 KB out of 692 KB sent, and cwnd:4 / ssthresh:3 (obs-0051). Duplicated and reordered segments trigger false loss signals and needless retransmissions, so the sender keeps shrinking its sending window and throughput collapses. No real congestion was found: the qdiscs on r48:eth1 and r02:eth2 show no unusual drops, and the 64 drops on r02:eth2 match the healthy reference (obs-0015, obs-0017, obs-0001). The other hops have clean, low-latency pings (obs-0036, 0037, 0038). I listed r03:eth5 as the main component; r21:eth1 is a second, separate cause.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0046",
+        "obs-0006",
+        "obs-0035",
+        "obs-0039",
+        "obs-0040",
+        "obs-0034",
+        "obs-0041",
+        "obs-0021",
+        "obs-0022",
+        "obs-0047",
+        "obs-0049",
+        "obs-0042",
+        "obs-0051",
+        "obs-0017",
+        "obs-0015",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0004",
+        "obs-0007",
+        "obs-0009",
+        "obs-0011",
+        "obs-0012",
+        "obs-0005",
+        "obs-0008",
+        "obs-0010",
+        "obs-0013",
+        "obs-0014"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies r21:eth1 (r21->r02) as duplicating packets, citing DUP replies and counter mismatch."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer identifies r03:eth5 (r03->r09) as adding intermittent delay that causes out-of-order delivery/reordering and spurious retransmissions."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Only r03:eth5 and r21:eth1 are blamed; r48:eth1, r02:eth2 and other hops are explicitly ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2007,
+      "cached_input_tokens": 1786,
+      "output_tokens": 347,
+      "total_input_tokens": 3795,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0173402
+    }
+  }
+}

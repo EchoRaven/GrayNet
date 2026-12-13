@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three throughput samples of about 6.7, 9.2 and 7.3 Mbps are far below the stable healthy reference of about 38 Mbps. It also notes that idle ping is normal, so reachability alone is not taken as health.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0049",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer names r05:eth6 / the r05\u2013r15 link, which matches one reference fault location. But it says this link is the only root cause and says other causes on the path were ruled out. That leaves out the second faulty component, r07:eth6 toward r21. A complete diagnosis needs both locations.",
+        "evidence": [
+          "obs-0031",
+          "obs-0036",
+          "obs-0038",
+          "obs-0040",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The flap mechanism is right: loss of carrier causes BGP session resets, route withdrawals and rerouting. But the reference has two independent problems. The answer leaves out packet reordering on r07:eth6, which causes spurious retransmissions. It explicitly presents the flap as the single root cause, so the causal explanation is incomplete and in part false.",
+        "evidence": [
+          "obs-0031",
+          "obs-0038",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The flap claim is well supported. The interface is seen in NO-CARRIER and then UP, and the BGP session to that peer resets repeatedly while the other sessions stay stable. However, the claims about the forward path and about clean counters along the rest of the path cite observations that are not in the dossier (obs-0005, obs-0009 to obs-0011, obs-0024, obs-0026 to obs-0030 and others). No supplied observation tests for reordering or retransmissions on r07:eth6. Clean queues and error counters cannot rule out reordering. So the claim that other causes were ruled out is not supported.",
+        "evidence": [
+          "obs-0020",
+          "obs-0046",
+          "obs-0048",
+          "obs-0025",
+          "obs-0031",
+          "obs-0036"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

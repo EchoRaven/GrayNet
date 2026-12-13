@@ -1,0 +1,64 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two probes measured about 9.5 Mbps, well below the healthy reference of about 38 Mbps. The answer correctly reports degraded service even though connectivity works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r20:eth1, the r20\u2013r02 link, as rate-limited. That link is the healthy lower-capacity backup path. The fault is r20's route selection, which avoids the direct r20:eth2\u2013r25:eth3 link. The answer's own hop list (r20, r02, r25) shows this detour, but it never notices it. It treats the backup link, not r20's routing toward r25, as the faulty component.",
+        "evidence": [
+          "obs-0020",
+          "obs-0042",
+          "obs-0052",
+          "obs-0054"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The 'congestion' label is an accepted alias. However, the explanation says the r20:eth1 link itself is capacity-constrained or rate-limited and is the root fault. It never explains why traffic uses that path instead of the direct r20\u2013r25 link. Pointing to the bottleneck queue restates the symptom and misses the routing or path-selection cause.",
+        "evidence": [
+          "obs-0020",
+          "obs-0052"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r20:eth1 qdisc counters do show growing drops and overlimits. But the hop-by-hop route lookups, the claim that the return path is symmetric, and the zero counters on many other queues have no supplied observations. One claim contradicts the data: a loaded RTT of 138 ms is not within the healthy 47\u2013108 ms range. Nothing examines BGP paths, so nothing rules out a routing cause.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0020",
+          "obs-0042",
+          "obs-0052",
+          "obs-0054"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

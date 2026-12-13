@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated samples of about 8.1 Mbps against a healthy reference of about 38 Mbps are well outside the 20% tolerance, and the answer correctly calls the service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0023"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names user-server as the affected component, matching the reference, and explicitly clears the backbone path without blaming any router.",
+        "evidence": [
+          "obs-0004",
+          "obs-0006",
+          "obs-0010",
+          "obs-0028",
+          "obs-0024",
+          "obs-0025"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer infers an endpoint window limit but blames it on CPU starvation from a 0.1-core cap. The reference cause is a receive buffer limit set too small. The matching label does not fix an explanation that gives a different cause.",
+        "evidence": [
+          "obs-0020",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The network-side evidence soundly rules out loss, queueing and shaping. But the claimed CPU cause is unsupported: the resource probes show about 7.6% utilization of the cap and zero throttled periods, and the answer admits it never saw saturation. No cited observation separates CPU starvation from a small receive buffer.",
+        "evidence": [
+          "obs-0020",
+          "obs-0026",
+          "obs-0024",
+          "obs-0025",
+          "obs-0029",
+          "obs-0030"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

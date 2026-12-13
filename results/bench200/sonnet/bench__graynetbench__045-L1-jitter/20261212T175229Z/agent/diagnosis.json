@@ -1,0 +1,24 @@
+{
+  "detected": true,
+  "component": "r09:eth2",
+  "mechanism": "congestion",
+  "explanation": "Throughput is degraded: two standard probes gave 5.18 and 5.16 Mbps (obs-0002, obs-0067), against a healthy reference of about 38 Mbps (obs-0001). That is roughly 87% below reference and well outside the 20% tolerance. The result is stable across repeated samples, so it is not normal variation. Neither endpoint is the cause: the client and server CPU are idle and not throttled (obs-0006, obs-0007). BGP and routing are not at fault either. The ~16-hop forward and return paths (obs-0004 to obs-0034, BGP AS path in obs-0035) follow the only physical chain between the two halves of the backbone (r23-r30-r28-r12-r14), so they are the natural paths and not a detour. Idle ping from the client is 38\u201358 ms (obs-0058), against a healthy ~10 ms. I pinged hops along the forward path to find where the extra delay starts. Up to r09 (obs-0059, obs-0065) the RTT is a clean 10.1 ms with no jitter. At the next hop past r09's eth2, the r24 side of that link, it jumps to 23\u201339 ms with heavy jitter (obs-0063, obs-0064). Later hops stay around 35\u201345 ms (obs-0060 to obs-0062, obs-0069, obs-0070). So a single step of about 20\u201330 ms of queueing delay is added at the r09:eth2 \u2192 r24:eth3 link (10.200.80.0/30). r09:eth2's egress queue shows a persistent standing backlog of 11\u201320 packets (15\u201330 KB) even outside probe runs (obs-0038, obs-0047, obs-0066). Its sent-byte counter climbs quickly, including during the probe (57.3 MB to 63.2 MB, obs-0066 to obs-0068). The backlog drained to 0 only after the probe finished (obs-0068). This means the link is saturated or capacity-limited, with shared traffic filling the queue. The other forward-path egress queues I checked (r29, r24, r06, r23, r30, r28, r14, r19, r31, r04, r13, r22, r08, r07, r09:eth3) show no queueing or drops. r12:eth1 shows 57 drops (obs-0026), exactly matching the healthy reference count of 57 (obs-0001), so it is normal. Interface error and drop counters are clean (obs-0044 to obs-0046, obs-0071). The loaded TCP RTT of 39\u201343 ms is below the healthy loaded RTTs (56\u2013103 ms) while throughput collapsed. That pattern points to a capacity bottleneck holding the flow to about 5 Mbps, not to a larger queue on a healthy link. Root cause: congestion at r09:eth2 (the r09\u2013r24 link). I could not tell whether the cause is reduced link capacity or competing unmanaged traffic, because I could not read the queue configuration.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0067",
+    "obs-0006",
+    "obs-0007",
+    "obs-0035",
+    "obs-0058",
+    "obs-0059",
+    "obs-0065",
+    "obs-0063",
+    "obs-0064",
+    "obs-0038",
+    "obs-0047",
+    "obs-0066",
+    "obs-0068",
+    "obs-0026"
+  ]
+}

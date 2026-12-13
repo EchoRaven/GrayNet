@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput samples of about 0.5\u20130.75 Mbps are far below the healthy reference of about 38 Mbps, and loaded RTT is about 215 ms, higher than every healthy run.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0007",
+          "obs-0037"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places the delay on r04:eth1 and finds a drop problem on r13:eth1. It misses the packet loss on r08:eth3 toward r28. It also blames r13:eth1 for the duplication, but the duplication is on user-client:eth1. Because it attributes a fault to the wrong component and leaves out two of the four faulty components, the localization is not correct.",
+        "evidence": [
+          "obs-0025",
+          "obs-0039",
+          "obs-0030",
+          "obs-0038",
+          "obs-0016",
+          "obs-0034",
+          "obs-0035"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer is right that added delay on the return path through r04:eth1 slows TCP. However, it says the r13:eth1 drops are 'not caused by congestion' and that the queue 'never hit its limits'. The actual cause there is a very short queue that overflows on bursts, so this claim is wrong. It also treats duplication as part of the r13 problem, and it never identifies the r08:eth3 loss.",
+        "evidence": [
+          "obs-0021",
+          "obs-0025",
+          "obs-0030",
+          "obs-0038"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claim is well supported. Hop pings show 15 ms at r07 and 200 ms from r04 to r01; the downstream links measure under 0.1 ms; and the queue on r04:eth1 carries return traffic while r01:eth3 sent nothing. The claim that r13 drops are not queue-related rests only on overlimits=0 and two backlog snapshots of 0. Those snapshots cannot rule out short bursts overflowing a small queue. The duplication claim relies on a small counter gap of 48 packets between r13:eth1 tx and r07:eth3 rx. Pings to r13 itself also showed no duplicates, so this does not show where the duplication happens. None of the cited observations examines r08:eth3.",
+        "evidence": [
+          "obs-0020",
+          "obs-0021",
+          "obs-0025",
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0029",
+          "obs-0039",
+          "obs-0030",
+          "obs-0038",
+          "obs-0015",
+          "obs-0016",
+          "obs-0034",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

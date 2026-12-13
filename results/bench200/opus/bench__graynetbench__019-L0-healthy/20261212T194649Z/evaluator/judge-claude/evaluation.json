@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer says service is not degraded, which matches the healthy reference. It bases this on repeated throughput measurements under the standard workload, not just on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer reports no affected component and does not blame any router, link or host. That is right for a healthy case.",
+        "evidence": [
+          "obs-0001",
+          "obs-0006",
+          "obs-0007"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput is within about 0.3% of the reference, well inside the 20% tolerance. Loaded TCP RTT is compared with the loaded reference range, and idle ping is compared with idle ping. Its note that an intermittent problem outside the test window cannot be fully ruled out is a fair caveat, not a false claim.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0005"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited figures match the observations. Throughput was 37.96, 38.06 and 38.05 Mbps against a reference of 37.96 to 38.01 Mbps. Loaded RTTs of 100.9, 98.3 and 44.9 ms fall inside the reference range of 42.7 to 110.1 ms. Idle ping averaged 10.207 ms with 0% loss against a 10.21 ms reference. Both endpoints showed negligible CPU use and no throttling. Together these rule out degradation on the path and overload at the endpoints.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0005",
+          "obs-0006",
+          "obs-0007"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service: two probes measured about 5 Mbps against a healthy reference of about 38 Mbps.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0047"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r09:eth2, which matches the reference component. The hop pings support this: RTT is normal up to r09 (about 10 ms) and becomes inflated and erratic starting at the far end of r09:eth2. The route lookups confirm that the service path uses this link.",
+        "evidence": [
+          "obs-0051",
+          "obs-0052",
+          "obs-0053",
+          "obs-0064",
+          "obs-0065"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer says the cause is congestion on a capacity-limited link. The reference cause is highly variable delay (jitter) that reorders segments. The answer saw the reordering signals, including reord_seen 2061, 192 DSACK duplicates and spurious retransmits, but dismissed them as an unexplained secondary symptom. It therefore chose the wrong causal mechanism.",
+        "evidence": [
+          "obs-0034",
+          "obs-0053"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The cited observations do not support a capacity-limited congestion link. r09:eth2 shows zero overlimits and zero drops, and its backlog is small and fluctuating. No capacity was ever measured; the roughly 6 Mbps rate is just what the throttled flow sent, not the link's limit. The idle pings vary widely, from 18 to 60 ms, which points to jitter rather than a standing queue. The TCP reordering and DSACK evidence also contradicts the congestion conclusion, and the answer does not account for it.",
+        "evidence": [
+          "obs-0024",
+          "obs-0037",
+          "obs-0049",
+          "obs-0058",
+          "obs-0060",
+          "obs-0034",
+          "obs-0041",
+          "obs-0053"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

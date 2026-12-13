@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Probes measured 0, 11.0, 0 and 8.6 Mbps against a healthy reference of about 38 Mbps, which is far outside the 20% band.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0030",
+          "obs-0045"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places loss at r06:eth1 and congestion at r01:eth2, and it blames no unrelated component. It misses the third affected component, user-client:eth1, where packets are duplicated. The diagnosis says it is complete ('two causes'), so the location set is incomplete.",
+        "evidence": [
+          "obs-0005",
+          "obs-0010",
+          "obs-0012",
+          "obs-0015"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right: congestion from unmanaged cross-traffic at r01:eth2, and loss at r06:eth1. The answer misses the duplication mechanism entirely. In obs-0005 the ping shows a DUP reply, but the answer treats it only as more loss and concludes there are just two causes. It also calls the r06:eth1 loss 'steady', which the reference does not support (it describes the loss as bursty).",
+        "evidence": [
+          "obs-0005",
+          "obs-0010",
+          "obs-0021",
+          "obs-0027",
+          "obs-0031",
+          "obs-0047",
+          "obs-0012",
+          "obs-0025",
+          "obs-0032",
+          "obs-0042"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support both causes the answer does claim. On r06:eth1, the drop counter rises while backlog stays at 0, which separates link loss from queue overflow. On r01:eth2, the queue fills to about 560 KB and drops climb during bursts, which lines up with heavy rx on r01:eth3 and tx on r07:eth4. The route lookups confirm the path, and the resource and reverse-queue checks rule out other explanations. One weakness: the answer cites the duplicate in obs-0005 as evidence of loss when it actually shows duplication.",
+        "evidence": [
+          "obs-0004",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008",
+          "obs-0010",
+          "obs-0047",
+          "obs-0012",
+          "obs-0018",
+          "obs-0041",
+          "obs-0028",
+          "obs-0033",
+          "obs-0034",
+          "obs-0005"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

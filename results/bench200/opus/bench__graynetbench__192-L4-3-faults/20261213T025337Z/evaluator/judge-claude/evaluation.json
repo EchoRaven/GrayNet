@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes (9.2\u201315 Mbps) versus a ~38 Mbps healthy reference clearly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0054",
+          "obs-0081"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly identifies r30:eth2 (r30\u2013r38) but this is a multi-fault case. The answer dismisses r48:eth3 as secondary/unconfirmed and not explaining the degradation, and never identifies the flapping r54:eth3\u2013r56 link. The diagnosis is incomplete.",
+        "evidence": [
+          "obs-0071",
+          "obs-0078",
+          "obs-0089",
+          "obs-0052",
+          "obs-0055"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Variable delay (jitter) on r30:eth2 causing reordering and TCP backoff matches one reference cause. However, the answer treats the r48:eth3 tail drops with no overlimits (the signature of short-queue burst overflow) as a minor possibility, and omits the link-flap and reconvergence-onto-backup mechanism entirely.",
+        "evidence": [
+          "obs-0052",
+          "obs-0055",
+          "obs-0080",
+          "obs-0082"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The claims the answer makes are supported by its citations. Pings across r30\u2013r38 vary between 4.7 and 23 ms while adjacent links answer in about 0.07 ms. Pings from r38 onward are a steady 5.2 ms. r30:eth2 shows no drops, overlimits, backlog, or link errors, which rules out congestion. The r48:eth3 drop counts are reported accurately.",
+        "evidence": [
+          "obs-0071",
+          "obs-0075",
+          "obs-0078",
+          "obs-0089",
+          "obs-0077",
+          "obs-0086",
+          "obs-0087",
+          "obs-0065",
+          "obs-0070",
+          "obs-0032",
+          "obs-0051",
+          "obs-0058",
+          "obs-0083",
+          "obs-0076"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

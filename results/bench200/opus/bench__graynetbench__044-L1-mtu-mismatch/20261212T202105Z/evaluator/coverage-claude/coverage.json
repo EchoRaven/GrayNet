@@ -1,0 +1,70 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r01:eth6 has a smaller MTU than its peer r26:eth1. Full-size packets toward it are silently discarded while small packets such as pings pass. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth6",
+      "mechanism": "packet_loss",
+      "explanation": "Service throughput has failed completely. Three standard-workload probes measured 0.0 Mbps (obs-0002, obs-0003, obs-0023), compared with about 38 Mbps in the healthy reference (obs-0001). Idle ping still works at about 10 ms (obs-0004), so basic connectivity is up. Neither endpoint is overloaded: both use almost no CPU and are not throttled (obs-0006, obs-0007). On the client, ss (obs-0012) shows every connection stuck: the handshake and small packets were acknowledged, but each full 1448-byte-MSS data segment was retransmitted repeatedly and never acknowledged (lost:11, backoff 5-8, cwnd 1, bytes_acked 38). That pattern means large packets are being dropped while small ones get through. Both directions use the same path: r28 -> r26 -> r01 -> r12 -> r14 (obs-0005, obs-0008 to obs-0011, obs-0033 to obs-0035). Every interface on that path has MTU 1500 except r01:eth6, which faces r26 on the r01-r26 link (10.200.20.0/30) and has MTU 1400 (obs-0029). Its peer, r26:eth1, has MTU 1500 (obs-0014). So 1500-byte data frames from r26 arrive at r01:eth6 larger than its MTU and are discarded. The receive-drop count on r01:eth6 was 215 (obs-0029), and the transmit-drop count on r26:eth1 on the same link rose from 172 to 214 after a probe (obs-0014, obs-0025). No other hop showed this: the other path interfaces had no drops (obs-0013, obs-0015 to obs-0017, obs-0024, obs-0026 to obs-0028, obs-0030 to obs-0032), and the 108 queue drops on r01:eth3 (obs-0020) match the healthy reference (obs-0001). I found no congestion or routing problem. The single cause is an MTU mismatch on r01:eth6 (1400 vs 1500 on the r01-r26 link) that silently drops full-size TCP data packets.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0023",
+        "obs-0004",
+        "obs-0006",
+        "obs-0007",
+        "obs-0012",
+        "obs-0005",
+        "obs-0008",
+        "obs-0009",
+        "obs-0034",
+        "obs-0014",
+        "obs-0025",
+        "obs-0029",
+        "obs-0020"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r01:eth6 on the r01-r26 link and says its MTU (1400) is smaller than the peer r26:eth1 (1500). It says this silently drops full-size packets while small packets and pings get through, which matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer names one cause only. It mentions r01:eth3 and the other path interfaces only to rule them out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1711,
+      "cached_input_tokens": 1786,
+      "output_tokens": 263,
+      "total_input_tokens": 3499,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0141802
+    }
+  }
+}

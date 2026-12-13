@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r01:eth5",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput client->server is ~0.26-1.04 Mbps (obs-0002, obs-0005, obs-0022, obs-0035) versus a healthy reference of ~37-38 Mbps under the same workload (obs-0001), far outside the 20% tolerance. Loaded TCP RTT stays at ~10-12 ms, the same as the idle ping (obs-0038, ~10.2 ms), instead of the ~99-109 ms seen under load in the healthy reference. So the slowdown is not congestion or queueing. The r04:eth1 queue that built up in the reference has no backlog and no new drops (obs-0016, obs-0027). Forward and return paths are both r53-r16-r04-r01-r15-r58 (obs-0003/0004, obs-0006 to obs-0013). On the forward path, two egress queues drop packets steadily with no backlog, which looks like random loss rather than queue overflow. (1) r01:eth5 (toward r15): drops 472->542->628 while sent packets went 8878->9707->11149, about 6-8% loss (obs-0017, obs-0024, obs-0037). (2) r16:eth1 (toward r04): drops 339->365->431 while sent packets went 9301->10199->11719, about 3-4% loss (obs-0015, obs-0023, obs-0036). Combined loss of ~8-10% at a 10 ms RTT holds single-flow TCP to well under 1 Mbps, while ping still succeeds. No interface errors on the path (obs-0020, obs-0021, obs-0026). Return-path egress queues carrying ACKs show no drops (obs-0028 to obs-0032). Endpoints are not CPU-limited (obs-0033, obs-0034). Both faults are packet loss: the primary one is r01:eth5, and r16:eth1 (r16-r04 link) is a second, separate loss point.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0022",
+    "obs-0035",
+    "obs-0038",
+    "obs-0003",
+    "obs-0004",
+    "obs-0008",
+    "obs-0006",
+    "obs-0015",
+    "obs-0023",
+    "obs-0036",
+    "obs-0017",
+    "obs-0024",
+    "obs-0037",
+    "obs-0016",
+    "obs-0027",
+    "obs-0020",
+    "obs-0026",
+    "obs-0029",
+    "obs-0030",
+    "obs-0033",
+    "obs-0034"
+  ]
+}

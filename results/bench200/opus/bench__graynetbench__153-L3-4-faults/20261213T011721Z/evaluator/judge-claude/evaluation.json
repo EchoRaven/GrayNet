@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports that service is degraded. Repeated probes measured 0.76\u20133.3 Mbps, far below the healthy reference of about 38 Mbps under the same workload.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0064",
+          "obs-0081"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer finds the r11\u2013r13 link correctly: loss on r11:eth2 and added delay on the link. It misses the duplication faults on user-client:eth1 and r09:eth3. It also explicitly sets aside the duplicate replies seen on the client edge as minor and unconfirmed, so two of the four affected components are not reported.",
+        "evidence": [
+          "obs-0028",
+          "obs-0058",
+          "obs-0055",
+          "obs-0040"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly explains the added delay on the r11\u2013r13 link and the rising loss on r11:eth2 with no queue build-up. It does not identify packet duplication as a cause and treats the DUP! replies as incidental, so it gives only two of the four mechanisms. It also cannot say which direction carries the delay.",
+        "evidence": [
+          "obs-0055",
+          "obs-0040",
+          "obs-0065",
+          "obs-0082",
+          "obs-0028",
+          "obs-0058"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay and loss claims are well supported by the per-hop pings and the rising qdisc drop counter. Several other claims are not. The full hop-by-hop path and the claim that routing is symmetric rely on observations missing from the dossier; only three route lookups (obs-0003, obs-0004, obs-0017) were supplied. The claim that edge counters match exactly cites obs-0079 and obs-0080, which are also not in the dossier. The answer dismisses the duplication evidence in obs-0028 and obs-0058 instead of explaining it.",
+        "evidence": [
+          "obs-0003",
+          "obs-0004",
+          "obs-0017",
+          "obs-0028",
+          "obs-0058",
+          "obs-0070"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

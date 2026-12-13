@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated probes at about 1.8\u20132.6 Mbps against a healthy reference of about 38 Mbps are a clear degradation, well outside the 20% tolerance. The answer correctly reports an anomaly.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0031"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r09:eth1, the link from r09 toward r01, which matches the reference. Routing shows this interface is on the forward path. Per-hop pings isolate the variable delay to this link: r09\u2192r01 alternates between about 0.08 and 30 ms, while r09:eth2, the r01\u2013r02, r02\u2013r03 and r03\u2013r04 links, and the client access link all stay steady. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0007",
+          "obs-0042",
+          "obs-0029",
+          "obs-0038",
+          "obs-0043",
+          "obs-0039",
+          "obs-0040",
+          "obs-0041",
+          "obs-0028"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains that variable extra delay on r09:eth1 makes packets arrive out of order. The sender treats the reordered packets as lost and keeps cutting its window. This matches the reference: reordering under a delay mechanism, causing spurious retransmissions. The answer also correctly rules out congestion, because loaded RTT (about 21\u201325 ms) is far below the reference loaded RTT (54\u2013108 ms), and it rules out real loss because the queue shows no drops.",
+        "evidence": [
+          "obs-0029",
+          "obs-0038",
+          "obs-0004",
+          "obs-0002",
+          "obs-0001",
+          "obs-0008",
+          "obs-0035"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. Repeated probes show the throughput drop. Bimodal per-packet ping on r09\u2192r01 contrasts with steady pings on neighboring links. The r09:eth1 queue shows zero drops and a backlog, and its counters differ from the interface's TX bytes. Low loaded RTT argues against congestion. CPU probes rule out endpoint throttling. Reordering is inferred rather than directly measured, but it is a reasonable reading of per-packet delay jitter. The cross-traffic claim cites obs-0014 to obs-0018, which are not in the dossier, and the 'no errors on path interfaces' claim is only shown for r09:eth1. These gaps do not affect the main diagnosis.",
+        "evidence": [
+          "obs-0029",
+          "obs-0038",
+          "obs-0043",
+          "obs-0039",
+          "obs-0040",
+          "obs-0041",
+          "obs-0026",
+          "obs-0036",
+          "obs-0005",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

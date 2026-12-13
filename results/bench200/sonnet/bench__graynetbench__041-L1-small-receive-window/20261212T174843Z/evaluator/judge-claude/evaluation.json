@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly identifies real degradation. Three repeated samples of about 8 Mbps are far below the roughly 38 Mbps healthy reference and well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0040",
+          "obs-0057"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names user-server as the affected component and finds no fault on the network path, which matches the reference.",
+        "evidence": [
+          "obs-0050",
+          "obs-0058",
+          "obs-0059",
+          "obs-0061",
+          "obs-0038",
+          "obs-0039"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The explanation blames the server's 0.1-core CPU allocation. The reference cause is a receive buffer limit set too small, so the advertised window caps throughput. The answer's own probes show 0 throttled periods and 0 CPU use, so the CPU claim is an unsupported guess that does not match the actual cause. The endpoint_overload label matches, but the explanation does not describe the receive-window mechanism.",
+        "evidence": [
+          "obs-0037",
+          "obs-0041",
+          "obs-0062"
+        ]
+      },
+      "grounding": {
+        "status": "insufficient_evidence",
+        "reason": "The observations show an endpoint-side limit by elimination: low loaded RTT, zero queue backlog, unchanged drop and overlimit counters, and a packet gap between client and server that equals the old 85 drops. However, nothing cited supports the claimed CPU cause. The resource probes ran while the server was idle and show no throttling, as the answer itself admits. No observation of the TCP window or buffer is cited to tell the CPU explanation apart from other endpoint causes.",
+        "evidence": [
+          "obs-0002",
+          "obs-0040",
+          "obs-0057",
+          "obs-0058",
+          "obs-0059",
+          "obs-0037",
+          "obs-0041",
+          "obs-0062"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

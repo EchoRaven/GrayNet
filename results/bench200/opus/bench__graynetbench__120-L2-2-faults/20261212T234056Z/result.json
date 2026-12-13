@@ -1,0 +1,395 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-120",
+    "status": "valid",
+    "baseline": [
+      38.00222461077216,
+      37.9661356987492,
+      37.981401398067604,
+      37.975576094887764,
+      38.04373801420155
+    ],
+    "incident": [
+      0.0,
+      5.228231801550008,
+      9.670039866753571,
+      0.0,
+      0.0
+    ],
+    "recovery": [
+      38.134683238944945,
+      37.96480722216161,
+      37.95387849634084,
+      37.70463177126864,
+      37.93939034843823
+    ],
+    "validation": {
+      "valid": true,
+      "reasons": [],
+      "baseline_median": 37.981401398067604,
+      "incident_median": 0.0,
+      "recovery_median": 37.95387849634084,
+      "baseline_cv": 0.000727113429861516,
+      "relative_change": 1.0,
+      "affected_fraction": 1.0,
+      "recovery_deviation": 0.0007246415538569956,
+      "temporal": null
+    },
+    "error": null,
+    "cleanup_errors": [],
+    "agent_status": "completed",
+    "agent_answer": {
+      "detected": true,
+      "component": "r01:eth9",
+      "mechanism": "multiple",
+      "explanation": "Throughput is well below the healthy reference of about 38 Mbps (obs-0001): repeated probes gave 8.1, 0.0, 29.8 and 0.0 Mbps (obs-0002, obs-0004, obs-0022, obs-0026). The 0 Mbps runs had loaded RTTs of 129-141 ms, which suggests TCP stalling on retransmission timeouts. Traffic to the server goes r47->r11->r04->r01->r25->r43 (obs-0003, obs-0011 to obs-0014). Return traffic goes r43->r06->r02->r04->r11->r47 (obs-0005, obs-0028, obs-0016), and those return queues show no drops (obs-0027, obs-0029 to obs-0032). Neither endpoint is short on CPU (obs-0033, obs-0034).\nCause 1 (packet loss, r01:eth9, the r01->r25 link): the queue drops about 6% of packets (+46 of about 750, +464 of about 7,600 during a probe, +90 of about 1,600) while reporting zero overlimits and no backlog (obs-0009, obs-0020, obs-0024, obs-0037). Drops without queue buildup look like a configured random-loss impairment, not congestion. The queue has counted only about 28 MB while the interface has sent about 123 MB (obs-0017), which suggests it was installed recently. Loss of about 6% is enough on its own to hold a single TCP flow to a few Mbps.\nCause 2 (congestion, r04:eth1, the r04->r01 link): this link also carries unmanaged traffic that enters r04 on eth13 and heads for 10.4.0.0 behind r01, at about 19-25 Mbps (obs-0016, obs-0021, obs-0025). The shaped queue keeps dropping even with no probe running: +6,890 drops in about 21 s while idle and +13,683 in the next 30 s, with overlimits rising and the backlog full at about 565 KB (obs-0008, obs-0019, obs-0023, obs-0036). During the healthy reference window this queue dropped only 85 packets. The extra cross traffic leaves little room for the service flow and adds congestion drops on top of the loss at r01:eth9.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0022",
+        "obs-0026",
+        "obs-0003",
+        "obs-0011",
+        "obs-0012",
+        "obs-0009",
+        "obs-0020",
+        "obs-0024",
+        "obs-0037",
+        "obs-0017",
+        "obs-0008",
+        "obs-0019",
+        "obs-0023",
+        "obs-0036",
+        "obs-0016",
+        "obs-0021",
+        "obs-0025",
+        "obs-0027",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034"
+      ]
+    },
+    "agent_error": null,
+    "classification": {
+      "detection_correct": true,
+      "localization_correct": true,
+      "mechanism_correct": true
+    },
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r01:eth9",
+    "mechanism": "multiple",
+    "component_aliases": [
+      "r25:eth1",
+      "r04:eth1"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "2 independent problems degrade the service at the same time. (1) Packet loss in bursts on r01:eth9 toward r25. (2) Bursts of cross traffic from an unmanaged traffic network congest the shaped link r04:eth1 periodically. A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "opus",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.5288634000000001,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "r08",
+                  "r09",
+                  "r10",
+                  "r11",
+                  "r12",
+                  "r13",
+                  "r14",
+                  "r15",
+                  "r16",
+                  "r17",
+                  "r18",
+                  "r19",
+                  "r20",
+                  "r21",
+                  "r22",
+                  "r23",
+                  "r24",
+                  "r25",
+                  "r26",
+                  "r27",
+                  "r28",
+                  "r29",
+                  "r30",
+                  "r31",
+                  "r32",
+                  "r33",
+                  "r34",
+                  "r35",
+                  "r36",
+                  "r37",
+                  "r38",
+                  "r39",
+                  "r40",
+                  "r41",
+                  "r42",
+                  "r43",
+                  "r44",
+                  "r45",
+                  "r46",
+                  "r47",
+                  "r48",
+                  "r49",
+                  "r50",
+                  "r51",
+                  "r52",
+                  "r53",
+                  "r54",
+                  "r55",
+                  "r56",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "aa5f62ab688fda1697b034bf00fbb732deeb64d75126b80e0f027a8410d51449",
+    "tool_definitions_sha256": "e8c8d89955196c3e708a0e56293d65a821534c48d64ab623da5da336387bf3e3",
+    "runtime_sha256": "916d191361f3e747714f840c2ca7e09e47782e6f0945b417ba73e97f6370a415",
+    "environment_sha256": "b1ca316d59fd3cfc6fcafcb5ffaae58f6e3cb7e0d6d1522f9d3004d85e1debc0",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "completed",
+    "container_name": "graynet-agent-485b8ae87a69",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-485b8ae87a69"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 131.68192595802248,
+    "cleanup_errors": [],
+    "event_count": 160,
+    "resolved_model": "claude-opus-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": true,
+      "references": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0022",
+        "obs-0026",
+        "obs-0003",
+        "obs-0011",
+        "obs-0012",
+        "obs-0009",
+        "obs-0020",
+        "obs-0024",
+        "obs-0037",
+        "obs-0017",
+        "obs-0008",
+        "obs-0019",
+        "obs-0023",
+        "obs-0036",
+        "obs-0016",
+        "obs-0021",
+        "obs-0025",
+        "obs-0027",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034"
+      ],
+      "invalid_references": [],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "throughput_probe",
+        "throughput_probe",
+        "throughput_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "resource_probe",
+        "resource_probe"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 37,
+    "successful_tool_calls": 37,
+    "usage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 53155,
+      "cached_input_tokens": 368202,
+      "output_tokens": 9468,
+      "total_input_tokens": 421379,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 39,
+      "list_cost_usd": 0.5288634000000001
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r01:eth4",
+  "mechanism": "multiple",
+  "explanation": "Service is badly degraded. The two throughput probes measured 1.26 and 0.76 Mbps (obs-0002, obs-0025). The healthy reference under the same workload is about 38 Mbps, with about 100 ms loaded TCP RTT and 10 ms idle ping RTT (obs-0001). Idle ping from the client to the server is now about 165 ms (obs-0005), compared with 10 ms at baseline. The endpoints are not overloaded: CPU use is 0 and there is no throttling (obs-0006, obs-0007). Forward path: r10 -> r05 -> r01 -> r03 -> r09 (obs-0003, obs-0008, obs-0014). Return path: r09 -> r03 -> r01 -> r05 -> r10 (obs-0004, obs-0009, obs-0015). Both paths use the r01-r05 link and the r01-r03-r09 links.\n\nProblem 1, added delay on the r01-r05 link at r01:eth4. Ping from r05 to r01 across this link takes about 150 ms (obs-0012). Other hops are normal: r10-r05 takes 0.08 ms (obs-0010), r01-r03 takes 0.08 ms (obs-0013), and r09-r03 takes about 5 ms (obs-0011). That accounts for almost all of the extra 155 ms of idle RTT. The r01:eth4 queue held a backlog even though its traffic was light: 5 packets while idle and 19 packets after a probe (obs-0017, obs-0027). The egress queue on the other end, r05:eth1, was empty (obs-0016). So packets are being held at r01:eth4, the egress toward r05, which delays return-direction traffic such as ACKs. The interfaces on both ends show no errors (obs-0019, obs-0020).\n\nProblem 2, packet loss at r03:eth3, the egress from r03 toward r09 on the forward data path. Its queue showed 282 drops out of 4549 packets sent (obs-0021). During the second probe it dropped 57 of 1026 packets, about 5% (obs-0026 compared with obs-0021). The queue had no backlog and no overlimits at only about 1 Mbps, so these drops are not from congestion. Its counters are also far lower than the interface's lifetime transmit count of 77k packets (obs-0023), which means the queue was set up recently. By contrast, r01:eth2 had no new drops beyond the 106 also seen in the reference (obs-0018, obs-0028).\n\nTogether, the roughly 150 ms of added RTT and about 5% random loss explain throughput falling to under 2 Mbps. Primary component: r01:eth4 (delay). Second component: r03:eth3 (packet loss).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0025",
+    "obs-0005",
+    "obs-0003",
+    "obs-0004",
+    "obs-0008",
+    "obs-0009",
+    "obs-0014",
+    "obs-0015",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0016",
+    "obs-0017",
+    "obs-0027",
+    "obs-0021",
+    "obs-0026",
+    "obs-0023",
+    "obs-0018",
+    "obs-0028",
+    "obs-0006",
+    "obs-0007"
+  ]
+}

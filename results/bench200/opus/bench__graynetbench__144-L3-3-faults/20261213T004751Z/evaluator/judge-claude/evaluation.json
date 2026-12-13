@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two throughput probes (~2.6 and ~2.3 Mbps) compared against a ~37.9 Mbps healthy reference under the same workload clearly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly localizes burst loss to r06:eth1 and jitter to the r03:eth1\u2013r01 link, but omits the third independent fault on r04:eth1 toward r05 (corruption). It presents its two causes as a complete account and treats r04's egress as clean based only on its qdisc drop counter.",
+        "evidence": [
+          "obs-0016",
+          "obs-0025",
+          "obs-0030",
+          "obs-0033",
+          "obs-0036",
+          "obs-0017",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Gives the right mechanisms for the two causes it identifies: non-congestive packet discard on r06:eth1 (drops with 0 overlimits and an empty backlog), and variable delay on r03\u2013r01 that reorders segments. It does not identify the bit-corruption mechanism on r04:eth1 and credits all the throughput collapse to loss plus reordering, so the causal account is incomplete.",
+        "evidence": [
+          "obs-0025",
+          "obs-0029",
+          "obs-0033",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The claims the answer makes are well supported. The r06:eth1 drop delta during the probe (132 of ~3,700 packets, 0 overlimits) and the idle ping loss to r04 support non-congestive loss. r05:eth2's counters did not change, which rules out normal bottleneck congestion. Per-hop pings isolate the jitter to r03\u2013r01 while the other hops stay under 0.1 ms. The ss output confirms retransmits, a small cwnd and reordering. The answer correctly labels the r03:eth1 backlog point as an inference.",
+        "evidence": [
+          "obs-0016",
+          "obs-0025",
+          "obs-0018",
+          "obs-0026",
+          "obs-0030",
+          "obs-0031",
+          "obs-0032",
+          "obs-0033",
+          "obs-0034",
+          "obs-0036",
+          "obs-0029",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

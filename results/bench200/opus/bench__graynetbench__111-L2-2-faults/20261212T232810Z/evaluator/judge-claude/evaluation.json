@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples (~9-12.5 Mbps) versus a ~38 Mbps healthy reference under the same workload correctly establish degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0023",
+          "obs-0034",
+          "obs-0065"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "r03:eth3 (the r09-r03 link) matches one reference fault, but the answer misses the second fault on r37:eth1 toward r17 on the return path and explicitly declares r37 healthy.",
+        "evidence": [
+          "obs-0027",
+          "obs-0058",
+          "obs-0066",
+          "obs-0064"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The reference has two independent causes: corruption on r09->r03 and return-path ACK loss on r37->r17. The answer gives a single forward-path packet-loss explanation, does not identify corruption, and omits the return-path loss.",
+        "evidence": [
+          "obs-0027",
+          "obs-0066",
+          "obs-0064"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r03 forwarding gap supports a forward-path discard. However, the claim that r37 differs only by control-plane amounts is contradicted by obs-0064: r37:eth3 rx 64493 vs r37:eth1 tx 64156, a ~337-packet gap comparable to the r03 gap. The claim that counters match on every link is not established either.",
+        "evidence": [
+          "obs-0064",
+          "obs-0062",
+          "obs-0027",
+          "obs-0058",
+          "obs-0066"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

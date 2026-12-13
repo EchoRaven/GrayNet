@@ -1,0 +1,95 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Highly variable delay (jitter) on r06:eth2 toward r07, which reorders segments."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss in bursts on r01:eth1 toward r02."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth1",
+      "mechanism": "multiple",
+      "explanation": "Throughput is badly degraded. Three standard-workload probes measured 4.4, 1.6 and 2.1 Mbps (obs-0002, obs-0004, obs-0026). The healthy reference under the same workload is about 38 Mbps (obs-0001), so throughput is 89\u201396% low, far outside the 20% tolerance. Routing is normal and is not the cause. Forward traffic goes r16\u2192r01\u2192r02\u2192\u2026\u2192r07\u2192r08 (obs-0003, obs-0006, obs-0007, obs-0008), and return traffic from r08 goes back through r07 on the same chain (obs-0005). Both endpoints are idle and are not being throttled (obs-0024, obs-0025, obs-0027), so the endpoints are not overloaded. I found two faults on the path. (1) Packet loss on r01:eth1, the r01\u2192r02 link (primary cause). This queue's counters were reset after the reference runs: it shows only about 15\u201320 MB sent, while the interface itself has sent 125 MB (obs-0018). It has 564 drops, rising to 700 (obs-0010, obs-0028). That is about 4\u20135% of forwarded packets, and the count rose by 136 out of about 3,000 packets during one probe. The queue shows zero overlimits and zero backlog, so these are not drops from a full queue. They are random losses at a low rate on an uncongested link, which is what collapses TCP throughput. For comparison, the expected bottleneck shaper on r04:eth2 has shown no new drops or overlimits since the reference (obs-0013, obs-0031), and the r16:eth1 queue has no drops (obs-0030). (2) Extra delay and jitter on the r06:eth2 link to r07. This queue was also reset after the reference (obs-0015, obs-0029). Ping across r06\u2194r07 varies from 7 to 26 ms (obs-0033, obs-0039, obs-0042). Every other backbone hop I tested answers in about 0.06 ms (obs-0032, obs-0034, obs-0035, obs-0036, obs-0037, obs-0038). The other queues on this link and the edge are idle (obs-0040, obs-0043). As a result, end-to-end ping from client to server is 16\u201342 ms (average 26.8 ms) with large jitter (obs-0021), compared with a reference idle ping of 10.2 ms. Delay that varies this much makes packets arrive out of order and lengthens TCP recovery, which further reduces throughput.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0026",
+        "obs-0003",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0010",
+        "obs-0028",
+        "obs-0018",
+        "obs-0013",
+        "obs-0031",
+        "obs-0030",
+        "obs-0015",
+        "obs-0029",
+        "obs-0033",
+        "obs-0039",
+        "obs-0042",
+        "obs-0032",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0040",
+        "obs-0043",
+        "obs-0021",
+        "obs-0024",
+        "obs-0025",
+        "obs-0027"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names extra delay and jitter on the r06:eth2 link toward r07 as fault (2). It says this variable delay makes packets arrive out of order, which matches the reference's location and its jitter/reordering mechanism."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names packet loss on r01:eth1, the r01\u2192r02 link, as the primary cause. It attributes the loss to that link rather than to a full queue. It calls the losses random instead of bursty, but the mechanism is still packet loss, so it is compatible."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer brings up the r04:eth2 shaper, the r16:eth1 queue, routing, and the endpoints only to say they are healthy or not the cause. Its only blamed components are r01:eth1 and r06:eth2, and both are in the reference.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1933,
+      "cached_input_tokens": 1786,
+      "output_tokens": 532,
+      "total_input_tokens": 3721,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0206702
+    }
+  }
+}

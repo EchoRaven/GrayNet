@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly identifies degraded service. Repeated throughput probes measured about 22.6 Mbps, compared with a healthy reference of about 38 Mbps, which is well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0034",
+          "obs-0059"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r10:eth1, the client router's first hop toward r34. The actual faulty component is r34:eth2 (equivalently, the r22:eth2 side of the r22\u2013r34 link). The answer never checked the queue on r34:eth2. It wrongly concludes that r10:eth1 is the active constraint.",
+        "evidence": [
+          "obs-0047",
+          "obs-0057",
+          "obs-0060",
+          "obs-0055"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer describes a reduced forwarding rate that makes the flow queue and caps throughput near that rate, raising loaded RTT without extra propagation delay. That is semantically the reference's congestion mechanism. However, the answer attaches it to the wrong interface.",
+        "evidence": [
+          "obs-0059",
+          "obs-0035",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The cited evidence does not show a shaper on r10:eth1. Its queue has zero backlog and zero drops, and overlimits rose by only about 790 during a probe that sent 28 MB. Byte counters only show that the flow passes through r10:eth1; they do not show that it is limited there. The answer never inspected the queues on the intermediate path interfaces, including r34:eth2, so the evidence does not separate its claimed location from the real bottleneck further along the path. Ruling out r27:eth1 does not establish r10:eth1.",
+        "evidence": [
+          "obs-0047",
+          "obs-0057",
+          "obs-0060",
+          "obs-0058",
+          "obs-0061",
+          "obs-0054",
+          "obs-0055"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

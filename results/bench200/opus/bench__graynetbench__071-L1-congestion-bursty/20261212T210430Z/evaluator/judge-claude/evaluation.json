@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. It compares repeated probes (0, 23.4, 37.8 and 0 Mbps) with a healthy reference of about 38 Mbps and notes that three of the four samples fall outside the 20% tolerance. It also compares idle ping with idle ping (44\u201392 ms against about 10 ms). It does not rely on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0031",
+          "obs-0037",
+          "obs-0006"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "It identifies the r01:eth10 egress (the r01\u2192r50 link), which matches the reference component. Route lookup confirms the service path uses eth10. Queues on the other path interfaces it checked (r05:eth1, r50:eth4, r54:eth3) are empty, so no unrelated component is blamed.",
+        "evidence": [
+          "obs-0008",
+          "obs-0015",
+          "obs-0036",
+          "obs-0013",
+          "obs-0016",
+          "obs-0017"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It identifies congestion from bursty competing traffic that enters at r01:eth11 and shares the r01:eth10 link, which causes queueing and drops. It says service recovers when bursts ease (37.8 Mbps), which matches the reference's intermittent congestion. The closing phrase 'permanently full queue' overstates the case and conflicts with the backlog of 0 in obs-0039. It is a peripheral inconsistency, though, because the body of the answer explicitly describes bursts and recovery.",
+        "evidence": [
+          "obs-0035",
+          "obs-0038",
+          "obs-0036",
+          "obs-0039",
+          "obs-0031",
+          "obs-0037"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The counter deltas check out. r01:eth11 received about 51.6 MB in about 9.9 s (about 42 Mbps). r01:eth10 sent about 41.5 MB (about 36 Mbps) and dropped about 5,547 packets during the 0 Mbps probe. The link counters in obs-0019 and obs-0021 show the cross traffic, with r50:eth4 plus r50:eth8 transmit roughly equal to r50:eth1 receive. Full backlogs while idle (obs-0015, obs-0036) separate congestion from endpoint or routing causes. Some routing and queue claims cite observation IDs that are not in the dossier, and 'permanently full' is contradicted by obs-0022 and obs-0039. Even so, the central causal claims are well supported by the supplied observations.",
+        "evidence": [
+          "obs-0019",
+          "obs-0021",
+          "obs-0035",
+          "obs-0038",
+          "obs-0036",
+          "obs-0039",
+          "obs-0015",
+          "obs-0022"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

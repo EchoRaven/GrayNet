@@ -1,0 +1,113 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on user-client:eth1 toward r29; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "A large added delay on r04:eth1 toward r01, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 3,
+        "fault": "A very short queue on r13:eth1 toward r07 overflows on bursts and drops packets."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r08:eth3 toward r28; drops rise without a queue backlog."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth1",
+      "mechanism": "multiple",
+      "explanation": "Throughput is 0.50, 0.50 and 0.75 Mbps, against a healthy reference of about 38 Mbps under the same workload. Loaded TCP RTT is about 215 ms, against 48-105 ms in healthy runs. Idle ping is 215 ms, against about 10 ms normally. The forward path is r29-r13-r07-r04-r08-r28 and the return path is r28-r08-r04-r01-r15-r29, so routing is as expected. There are two separate faults. (1) Delay: there is about 200 ms of added delay on the r04<->r01 link, most likely on r04:eth1 sending toward r01 on the return path. Pinging each hop shows 15 ms at r07 and 215 ms at r04 and beyond. r04 reaches r07 in 0.08 ms, but reaches r01 (10.200.8.1) in 200 ms and r29 in 200 ms. The r01->r15 and r15->r29 links are each under 0.1 ms. Ping cannot tell which direction holds the delay, but r04:eth1's queue is forwarding the return traffic (735 packets in one test) with packets waiting, while r01:eth3 has sent nothing. (2) Packet loss: r13:eth1, sending toward r07 on the forward data path, dropped about 11% of packets (103 of 943 during one test, 627 in total). Its queue had no backlog and never hit its limits, so the drops are not caused by congestion. It also duplicates packets: duplicate ping replies appear from r07 onward, and r07:eth3 received more packets than r13:eth1 sent. The r07:eth2 drops (89) match the healthy reference and are normal. Together, the 200 ms extra RTT and about 11% loss on the data direction explain the throughput collapse.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0007",
+        "obs-0037",
+        "obs-0003",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0025",
+        "obs-0026",
+        "obs-0027",
+        "obs-0028",
+        "obs-0029",
+        "obs-0039",
+        "obs-0030",
+        "obs-0038",
+        "obs-0034",
+        "obs-0035",
+        "obs-0022"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer places duplication at r13:eth1/r07, not at user-client:eth1 toward r29. That link is never mentioned."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names about 200 ms of added delay on r04:eth1 toward r01 on the return path, matching the reference."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The location r13:eth1 is right, but the answer says the queue had no backlog, never hit its limits, and the drops are not from congestion. This contradicts the queue-overflow mechanism."
+      },
+      {
+        "index": 4,
+        "found": false,
+        "reason": "r08:eth3 is not blamed. r08 appears only as a hop in the route."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only components blamed are r04:eth1 and r13:eth1, and both are faulty in the reference. The duplication claimed at r13/r07 is a wrong mechanism but does not add a new component. The r07:eth2 drops are treated as normal.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1810,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1417,
+      "total_input_tokens": 3598,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0377552
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth2 periodically."
+      },
+      {
+        "index": 2,
+        "fault": "A large added delay on r52:eth2 toward r53, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 3,
+        "fault": "Packet reordering on r53:eth1 toward r52; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss in bursts on r39:eth2 toward r38. Decoys that must not be blamed: An unmanaged traffic network sends light steady traffic over r54:eth1, which stays below that link's capacity."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r53:eth1",
+      "mechanism": "multiple",
+      "explanation": "The network is degraded. Two separate faults are cutting service throughput. Two repeated throughput probes measured 0.0 Mbps with a loaded TCP RTT of about 383 ms (obs-0002, obs-0053). The healthy reference under the same workload is about 38 Mbps with a loaded RTT of 43\u2013101 ms (obs-0001). Idle client-to-server ping was 373\u2013393 ms against a normal ~10 ms (obs-0007, obs-0058). The endpoints are not the cause: both use almost no CPU and show no throttling (obs-0008, obs-0009).\n\nPaths: the forward path is r54\u2192r53\u2192r52\u2192r03\u2192r02\u2192r01\u2192r08\u2192r07\u2192r39\u2192r38\u2192r37 (obs-0003, 0005, 0010, 0011, 0016\u20130019, 0022, 0023). The return path is r37\u2192r36\u2192r35\u2192r34\u2192r06\u2192r05\u2192r04\u2192r03\u2192r52\u2192r53\u2192r54 (obs-0004, 0006, 0012\u20130014, 0020, 0021). Both paths cross the r53\u2013r52 link.\n\nFault 1 (main cause), added delay on the r53:eth1 \u2194 r52:eth2 link: an idle ping between these neighbours takes 250\u2013270 ms in repeated samples (obs-0025, obs-0055). Every other adjacent link on both paths answers in about 0.05\u20130.1 ms (obs-0024, 0026\u20130028, 0034\u20130037, 0041\u20130047). r03 and r37 ping the client at 260\u2013280 ms, while r03 reaches r37's server-side gateway in 0.2 ms (obs-0065, obs-0067, obs-0064). r54 reaches the same gateway in about 250 ms (obs-0063). The user-client edge link contributes the normal ~10 ms (obs-0061). The link is not dropping packets: r53:eth1 tx and r52:eth2 rx byte counts match exactly, with no errors (obs-0038, obs-0039). It shows no queue backlog either (obs-0030, 0031, 0051, 0052). That points to a fixed delay on the link, not congestion. RTT can't tell me which direction carries the delay, but the service crosses the link both ways.\n\nFault 2, congestion on r01:eth2 toward r08: unmanaged traffic enters at r01:eth10 (about 687 MB received, obs-0048) and leaves at r08:eth9 (about 595 MB sent, obs-0049). This keeps the r01:eth2 queue full at about 564 KB with heavy drops. Drops climbed from 54,152 to 62,293, then 82,492, then 99,024 between 03:34:25 and 03:36:19 (obs-0032, 0040, 0054, 0066), about 20,000 drops per 45\u201350 s. The reference run saw only 64 drops on this queue (obs-0001). While the queue was full, r01\u2192r08 ping rose to 60\u2013112 ms (obs-0029). When the bursts paused it fell back to 0.05 ms (obs-0056, obs-0068). The extra ~120 ms seen end to end matches this queueing. With an RTT already above 250 ms from the r53\u2013r52 delay, losing about 15% of packets on this queue (rough estimate from the counters) leaves almost no throughput.\n\nNot causes: heavy unmanaged traffic also crosses r54:eth1, but that queue shows no drops (obs-0059). The server-side edge queue is idle (obs-0060).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0053",
+        "obs-0007",
+        "obs-0058",
+        "obs-0008",
+        "obs-0009",
+        "obs-0025",
+        "obs-0055",
+        "obs-0024",
+        "obs-0026",
+        "obs-0027",
+        "obs-0028",
+        "obs-0034",
+        "obs-0063",
+        "obs-0064",
+        "obs-0065",
+        "obs-0067",
+        "obs-0061",
+        "obs-0038",
+        "obs-0039",
+        "obs-0030",
+        "obs-0031",
+        "obs-0029",
+        "obs-0032",
+        "obs-0040",
+        "obs-0054",
+        "obs-0066",
+        "obs-0048",
+        "obs-0049",
+        "obs-0056",
+        "obs-0068",
+        "obs-0059"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies congestion on r01:eth2 toward r08 caused by unmanaged cross traffic, with bursty queue drops and RTT rising during bursts."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer identifies a fixed added delay on the r53:eth1 <-> r52:eth2 link, which is the same hop with a compatible mechanism."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "Answer points at r53:eth1 but blames delay only. It never mentions reordering or out-of-order delivery, so the mechanism does not match."
+      },
+      {
+        "index": 4,
+        "found": false,
+        "reason": "Answer never blames r39:eth2 or loss toward r38. r39 appears only as a hop on the forward path."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer explicitly rules out the decoy r54:eth1 because its queue shows no drops. It blames only the r53/r52 link and r01:eth2, which are both reference fault locations.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2432,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1103,
+      "total_input_tokens": 4220,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.034585199999999997
+    }
+  }
+}

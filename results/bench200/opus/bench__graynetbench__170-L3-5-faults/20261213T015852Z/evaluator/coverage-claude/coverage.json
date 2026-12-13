@@ -1,0 +1,125 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r24:eth1 toward r19 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "fault": "Packet reordering on r61:eth1 toward r01; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 3,
+        "fault": "A very short queue on r19:eth5 toward r24 overflows on bursts and drops packets."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r19:eth1 toward r01 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 5,
+        "fault": "Packet duplication on user-client:eth1 toward r63; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r19",
+      "mechanism": "multiple",
+      "explanation": "Service is degraded. Three probes gave 7.8, 1.6, 1.8 and 2.3 Mbps (obs-0002, 0003, 0024, 0035). The healthy reference under the same workload is about 38 Mbps (obs-0001), so throughput is far below the 20% tolerance. Loaded TCP RTT is only 24\u201327 ms, compared with 48\u2013100 ms in the reference. The flow is not filling the queue at the normal bottleneck (r01:eth4). Its queue shows no new drops and stays empty (obs-0014, obs-0027). So the slowdown comes from loss and reordering, not congestion. Both endpoints are idle and not throttled (obs-0031, obs-0032), so this is not an endpoint problem.\n\nRouting is normal and the same in both directions: client \u2192 r63 \u2192 r61 \u2192 r01 \u2192 r19 \u2192 r24 \u2192 server (obs-0004 to obs-0011).\n\nFaults found:\n(1) r19:eth5 (r19\u2192r24, data direction) drops packets in its queue with zero overlimits. These are random drops, not overflow from congestion. Across probes, drops rose by 19 per ~5,063 packets and then 67 per ~6,228 packets, about 0.4\u20131.1% (obs-0015, obs-0025, obs-0036). No other forward-path hop added drops (obs-0028, obs-0029, obs-0030).\n(2) r19:eth1 (r19\u2192r01, the ACK/return direction) also drops without overlimits. Drops went 473 \u2192 571 \u2192 679, about 1.7\u20132% of ACKs (obs-0020, obs-0026, obs-0037). This also shows in interface counters: r24 receives about 75.7k packets from the server, but r01:eth4 receives only about 75.0k (obs-0057, obs-0058).\n(3) Extra delay on the r19\u2013r24 link. Pings across it take a steady 5.1 ms in both directions; other backbone hops take about 0.06 ms (obs-0041, obs-0042, obs-0047, obs-0048). End-to-end idle ping is 15 ms against a 10 ms baseline (obs-0038, obs-0044).\n(4) Separately, the r61\u2013r01 link (the queue on r61:eth1) causes 20 ms delay spikes on some packets in both ping directions (obs-0040, obs-0045, obs-0046). The client also saw a duplicate ping reply arriving 20 ms late (obs-0038). The sender's TCP socket shows 1,378 reordering events, 774 DSACK duplicates and 92 retransmits (obs-0052). That means packets are being reordered and duplicated, which triggers false loss signals and shrinks TCP's sending window. The r61:eth1 queue counters (obs-0013, obs-0029) are much lower than its interface counters, the same pattern as r19:eth1, r19:eth5 and r24:eth1. This suggests their queue settings were put in place recently. That is an inference.\n\nTogether, random loss on both r19 interfaces, extra delay toward r24, and reordering/duplication on r61\u2192r01 keep the TCP flow far below the healthy 38 Mbps.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0024",
+        "obs-0035",
+        "obs-0004",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0014",
+        "obs-0015",
+        "obs-0020",
+        "obs-0025",
+        "obs-0026",
+        "obs-0027",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0044",
+        "obs-0045",
+        "obs-0046",
+        "obs-0047",
+        "obs-0048",
+        "obs-0052",
+        "obs-0057",
+        "obs-0058",
+        "obs-0013",
+        "obs-0029",
+        "obs-0031",
+        "obs-0032"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer does not attribute corruption or loss to r24:eth1 toward r19. It mentions the r19\u2013r24 link only for added delay, and r24:eth1 only as an aside about queue settings."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Item (4) blames the r61:eth1 queue on the r61\u2192r01 link for reordering, which leads to spurious retransmissions and DSACKs."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "Item (1) blames r19:eth5 (r19\u2192r24) for queue drops. The answer calls them random rather than overflow, but it places packet drops at the right queue."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "Item (2) blames r19:eth1 (r19\u2192r01, ACK/return direction) for drops without overlimits, which matches loss on the return path."
+      },
+      {
+        "index": 5,
+        "found": false,
+        "reason": "The answer blames duplication on r61\u2192r01, not on user-client:eth1 toward r63, so the location is wrong."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Every component the answer blames (r19:eth5, r19:eth1, the r19\u2013r24 link, r61:eth1) is in the reference fault list. The extra delay it gives for the r19\u2013r24 link is the wrong mechanism, but that link is not a healthy component. The answer also blames the endpoints (client and server) for nothing.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2379,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1022,
+      "total_input_tokens": 4167,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0327002
+    }
+  }
+}

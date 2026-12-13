@@ -1,0 +1,84 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Under the same workload, repeated probes gave 0.76, 37.96, 23.68, 18.22, 0.0 and 30.61 Mbps, against a healthy reference of about 38 Mbps. Several of these samples fall well below the 80% floor. Reachability alone was not used as the test.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0033",
+          "obs-0038",
+          "obs-0039",
+          "obs-0043",
+          "obs-0044"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r35:eth2, the egress toward r05, which matches the reference component. It traces the forward path through r35 and finds r35:eth2 is the only path queue with backlog and drops. The other path interfaces and the r05:eth2 and r12:eth2 qdiscs show no errors or queue activity, so no unrelated component is blamed.",
+        "evidence": [
+          "obs-0007",
+          "obs-0012",
+          "obs-0013",
+          "obs-0019",
+          "obs-0020",
+          "obs-0021",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies congestion: unmanaged traffic entering at r35:eth5 shares and saturates the shaped r35:eth2 queue. That causes queueing delay and tail drops, and TCP loss recovery then collapses the service's throughput. It also describes the degradation as intermittent and erratic, which matches the reference. It does not need to reconstruct the burst schedule.",
+        "evidence": [
+          "obs-0012",
+          "obs-0040",
+          "obs-0045",
+          "obs-0041",
+          "obs-0042",
+          "obs-0046",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited counter deltas check out. r35:eth5 received about 22 Mbps between obs-0012 and obs-0040, and about 21 Mbps between obs-0040 and obs-0045. r35:eth2 sent about 28 Mbps and about 25 Mbps over the matching windows. Drops on r35:eth2 rose from 51,902 to 96,666 in about 135 seconds, or roughly 330 per second, against about 3.4 per second in the reference. Ping RTT reached 116 ms while idle RTT is 10 ms, and the throughput samples were repeated. Routing and endpoint CPU were reasonably ruled out using route tables, BGP state and resource probes. There are two minor overstatements. First, the backlog does not 'sit at' the cap: it was 0 in obs-0035 and obs-0042 and 413 KB in obs-0046, which actually supports the intermittent pattern. Second, 'about 3 minutes' is closer to 2.25 minutes. Neither changes the conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0012",
+          "obs-0020",
+          "obs-0035",
+          "obs-0037",
+          "obs-0040",
+          "obs-0041",
+          "obs-0042",
+          "obs-0045",
+          "obs-0046",
+          "obs-0004",
+          "obs-0047",
+          "obs-0028",
+          "obs-0029"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

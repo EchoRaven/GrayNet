@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports no degradation, which matches the healthy reference. It bases this on repeated throughput samples compared with the healthy reference, not on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0008"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No faulty component is named. The answer notes the user-server CPU utilization and throttling but explicitly says they are not a degrading fault, because throughput matches the reference.",
+        "evidence": [
+          "obs-0007",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the behavior is normal. Throughput samples (37.95\u201338.06 Mbps) fall within the reference range (37.93\u201338.06 Mbps). Loaded RTT is compared with the loaded reference RTT, not the idle RTT. Idle ping (10.2 ms) matches the idle reference (10.3 ms). The answer also treats the earlier RTT spike as transient. Its guess that the probe's own flow caused the spike is weak: according to the timestamps, the obs-0004 probe ended just before the obs-0005 ping began. However, this guess is hedged with 'probably' and is ancillary, so it does not change the healthy conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0005",
+          "obs-0008",
+          "obs-0009"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Three repeated throughput probes match the five-run healthy reference under the same workload. Loaded RTT is consistent with or below the reference, and the clean idle ping matches the idle reference. Together these support the conclusion that service is healthy. The resource probe is cited correctly and is not overinterpreted. The only weakly supported claim is the attribution of the transient ping spike to the probe's own flow, and the conclusion does not depend on it.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0008",
+          "obs-0009",
+          "obs-0007"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

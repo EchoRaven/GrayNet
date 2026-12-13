@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Four repeated throughput samples under the standard workload match the healthy reference (about 38 Mbps) and stay well within the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010",
+          "obs-0011"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer does not invent a faulty component. It checks the reference bottleneck r03:eth2 and the forward and return next hops, and treats each as normal.",
+        "evidence": [
+          "obs-0008",
+          "obs-0009",
+          "obs-0012"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the reference. Loaded TCP RTT alternates between about 48 ms and about 100 ms, as it does in the reference, which is normal queueing. Idle ping on a repeat run is 10.2 ms, matching the 10.157 ms reference. The answer treats the earlier elevated ping as a temporary effect, not a fault. This matches the reference diagnosis that normal queueing is not a fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0007"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each material claim. The repeated throughput and RTT samples are compared with the reference under the same workload, and the repeat idle ping was taken to check the anomalous earlier ping. The endpoint CPU probes rule out throttling. The cumulative drop counter is used only as context, not as proof. The answer's explanation for the earlier elevated ping is suitably hedged.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010",
+          "obs-0011",
+          "obs-0007",
+          "obs-0005",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two repeated probes measured about 3.9 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance, so the answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0042"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r06:eth1, the r06\u2013r14 link, which matches the reference component. The route lookups place r06:eth1 on the forward path. The answer also clears r01:eth3, the healthy-reference bottleneck queue, without blaming it.",
+        "evidence": [
+          "obs-0016",
+          "obs-0018",
+          "obs-0029",
+          "obs-0043",
+          "obs-0024",
+          "obs-0041"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The packet_loss label matches. However, the explanation calls the loss random and says the drops are 'not tail drops from congestion' because backlog was 0. The reference cause is a very short queue on r06:eth1 that overflows during bursts, so the drops are queue-overflow drops. The explanation therefore contradicts the actual causal mechanism.",
+        "evidence": [
+          "obs-0029",
+          "obs-0033",
+          "obs-0040",
+          "obs-0043"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The rising qdisc drop counter on r06:eth1 during the probe supports the claim that loss occurs at that interface. The flat r01:eth3 counter supports clearing that queue. But the claim that the drops are not queue overflow rests on backlog=0 snapshots taken outside the bursts, and obs-0043 was taken just after the probe ended. These snapshots cannot rule out a short queue overflowing during bursts. The low loaded RTT does not show that the loss is random either. Some path claims also cite observations that are not in the dossier.",
+        "evidence": [
+          "obs-0043",
+          "obs-0042",
+          "obs-0029",
+          "obs-0024",
+          "obs-0041"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

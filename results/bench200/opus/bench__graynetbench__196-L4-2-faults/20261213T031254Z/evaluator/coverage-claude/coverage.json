@@ -1,0 +1,91 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r07:eth1 toward r19 is down; routing fails over to a longer path across a lower-capacity backup link."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r52:eth2 toward r28 overflows on bursts and drops packets. Decoys that must not be blamed: An unmanaged traffic network sends light steady traffic over r39:eth1, which stays below that link's capacity."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r07:eth1",
+      "mechanism": "multiple",
+      "explanation": "Service is degraded. Four probes measured 9.52 Mbps each (obs-0002, 0005, 0038, 0048). The healthy reference is about 37.9 Mbps (obs-0001), so throughput is down about 75%, well outside the 20% tolerance. Loaded TCP RTT fell from about 101 ms to about 56 ms. That means the flow no longer fills the large queue that limits it in healthy runs, so the slowdown is not caused by too much queueing.\n\nCause 1 (main cause, a link failure that changed the route): r07:eth1, the r07\u2013r19 link, is administratively down. It has no UP flag and operstate is DOWN (obs-0059), and a ping across it fails (obs-0058). The link had already sent about 110 MB, so it was part of the normal service path. With it down, the r07\u2013r19 eBGP session is stuck in Active state with one dropped connection on both sides (obs-0055, obs-0057). The healthy route r07 \u2192 r19 \u2192 r50 is equally short and wins the tie on the lower router ID. Instead, r07 now uses the detour r07:eth4 \u2192 r55 \u2192 r50. Traced forward path: r39 \u2192 r18 \u2192 r71 \u2192 r07 \u2192 r55 \u2192 r50 \u2192 r09 \u2192 r01 \u2192 r69 \u2192 r41 \u2192 r56 \u2192 r77 \u2192 r52 \u2192 r28 \u2192 r59 (obs-0003, 0004, 0007\u20130017, BGP AS path in obs-0054). The detour link has lower capacity. During a probe, the r07:eth4 queue gained about 6,900 overlimits and built a backlog (obs-0021, 0040, 0045, 0049), and r55:eth3 also gained overlimits (obs-0022, 0041, 0047, 0051). The flow is now capped near 9.5 Mbps. The healthy bottleneck at r01:eth3 gained no new overlimits or drops: it stays at 143,953 overlimits and 107 drops, the same 107 drops as the reference (obs-0025, 0043, obs-0001).\n\nCause 2 (packet loss): r52:eth2, the r52 \u2192 r28 egress, is still on the forward path and keeps dropping packets. It dropped 240, then 290, 315, and 372 packets (obs-0035, 0042, 0046, 0050, 0063). That is about 0.6\u20130.7% of packets, including 25 drops during a single probe. It shows zero overlimits and an almost empty backlog, so these are not drops from a full queue. Its queue counters (about 69\u201385 MB) are far below the interface's own transmit count (185 MB, obs-0053), which means the queue on this interface was replaced after the healthy reference. It is the only queue on the path with ongoing drops.\n\nRuled out:\n- The cross traffic from the unmanaged network on r39:eth4 shares r39:eth1, but r39:eth1 shows no drops and no new overlimits (obs-0018, 0030, 0044).\n- The return route from r59 to the client is normal (obs-0006).\n\nNo changes were made.\n\nRecommended fixes, not yet done or tested:\n- Bring r07:eth1 back up so BGP returns to the r07 \u2192 r19 \u2192 r50 path.\n- Investigate the queue change and packet loss on r52:eth2.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0038",
+        "obs-0048",
+        "obs-0008",
+        "obs-0009",
+        "obs-0054",
+        "obs-0055",
+        "obs-0057",
+        "obs-0058",
+        "obs-0059",
+        "obs-0021",
+        "obs-0040",
+        "obs-0045",
+        "obs-0049",
+        "obs-0022",
+        "obs-0051",
+        "obs-0025",
+        "obs-0043",
+        "obs-0035",
+        "obs-0042",
+        "obs-0046",
+        "obs-0050",
+        "obs-0053",
+        "obs-0063",
+        "obs-0030",
+        "obs-0044"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r07:eth1, the link from r07 to r19, as administratively down. It says BGP fails over to the detour r07:eth4 \u2192 r55 \u2192 r50, which runs over a lower-capacity link. That matches the reference location and mechanism."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names r52:eth2, the r52 \u2192 r28 egress, as a separate cause of packet loss. It points to drops in that interface's queue and says the queue was changed after the reference run. This is the right location, and queue drops are compatible with a short queue that overflows on bursts. The answer does say the drops are 'not from a full queue', but it still attributes the drops to the queue on that link."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer describes the overlimits on r07:eth4 and r55:eth3 as effects of the reroute in Cause 1, not as separate faults. It explicitly rules out the decoy r39:eth1 and the return route.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2229,
+      "cached_input_tokens": 1786,
+      "output_tokens": 809,
+      "total_input_tokens": 4017,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.027690199999999998
+    }
+  }
+}

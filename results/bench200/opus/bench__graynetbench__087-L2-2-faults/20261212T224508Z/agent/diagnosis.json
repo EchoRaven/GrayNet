@@ -1,0 +1,33 @@
+{
+  "detected": true,
+  "component": "r04:eth1",
+  "mechanism": "multiple",
+  "explanation": "Service is badly degraded: the standard workload reached 0.63, 0.0 and 0.0 Mbps (obs-0002, obs-0009, obs-0022), against a healthy reference of about 38 Mbps (obs-0001). That is far outside the 20% tolerance. The endpoints are not the cause: CPU use on both hosts was about 0 and there was no throttling (obs-0007, obs-0008, obs-0010). Routing is normal. Traffic goes r04\u2192r03\u2192r02\u2192r01 and returns r01\u2192r02\u2192r03\u2192r04 (obs-0004, obs-0005). I found two faults on the forward data path, plus one unresolved anomaly.\n\n(1) Packet loss on r04:eth1, r04's link toward r03 and the first backbone hop. The qdisc counters on this interface were reset recently. Its sent count is about 12 MB, while the link counter shows about 119 MB (obs-0011 vs obs-0015). Since the reset it had dropped 430 of 8,337 packets (about 5%) with 0 overlimits and an empty backlog. So the drops come from loss, not from a full queue. During one probe its drops rose from 430 to 517 while sent rose by 2,169 packets, about 4% loss (obs-0011 \u2192 obs-0023). For comparison, the r03:eth1 queue, the one named in the healthy reference, stayed at 43 drops, which matches the reference (obs-0012, obs-0025). The client's TCP connection was stuck at cwnd 1 and ssthresh 2, with retransmits and an RTO backoff (obs-0026).\n\n(2) Intermittent delay on r02:eth1, r02's link toward r01. Its qdisc counters were reset around the same time as r04:eth1's. They show a standing backlog of 3\u20135 packets with no drops, even at very low throughput (obs-0013, obs-0024). That pattern points to packets being held by a delay, not a full queue. Ping RTTs from the client to r03 and r02 were a steady 10.1 ms (obs-0033, obs-0034). Pings that cross the r02\u2192r01 hop sometimes took 30 ms (obs-0006, obs-0035, obs-0036). Pings from r02 itself to r01 and to the server sometimes jumped from 0.08 ms to 20 ms (obs-0037, obs-0038). The r03\u2192r02 hop showed no such jumps (obs-0029). This variable delay reorders packets: the client's TCP connection reports reordering 13, reord_seen 173 and dsack_dups 33 (obs-0026). Reordering causes unnecessary retransmissions, which cut throughput further.\n\nUnresolved: the r02:eth1 qdisc sent counter rose by about 5 MB between obs-0024 and obs-0039, when no probe was running. I didn't find the source of that traffic. It doesn't change either finding.\n\nMechanism is 'multiple': random packet loss at r04:eth1, plus intermittent ~20 ms delay with reordering at r02:eth1 on the r02\u2013r01 link. Together they collapse single-flow TCP throughput.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0009",
+    "obs-0022",
+    "obs-0004",
+    "obs-0005",
+    "obs-0007",
+    "obs-0008",
+    "obs-0010",
+    "obs-0011",
+    "obs-0015",
+    "obs-0023",
+    "obs-0012",
+    "obs-0025",
+    "obs-0013",
+    "obs-0024",
+    "obs-0026",
+    "obs-0006",
+    "obs-0029",
+    "obs-0033",
+    "obs-0034",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0038"
+  ]
+}

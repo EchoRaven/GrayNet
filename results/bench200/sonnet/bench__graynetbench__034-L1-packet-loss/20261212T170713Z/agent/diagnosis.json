@@ -1,0 +1,17 @@
+{
+  "detected": true,
+  "component": "r09:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is degraded by random packet loss on r09:eth1, the egress toward r15 on the forward path. Congestion, endpoint overload and a routing fault were ruled out.\n\n**Throughput.** Two probes gave 9.9 Mbps (obs-0002) and 7.3 Mbps (obs-0053). The healthy reference is about 38 Mbps (obs-0001), so both are far below the 20% tolerance.\n\n**Loaded RTT.** Loaded TCP RTT was only 10.8\u201311.3 ms. The healthy loaded RTT is 60\u2013100 ms because the normal bottleneck queue fills. Low RTT with low throughput means no standing queue and no congestion. This pattern fits loss-limited TCP.\n\n**Idle ping.** Idle ping was about 10.3 ms with 0% loss (obs-0003), matching the healthy 10.3 ms. Basic connectivity is therefore fine.\n\n**Endpoints.** CPU is not limiting either host (obs-0007, obs-0008).\n\n**Forward path.** The path is r38\u2192r09\u2192r15\u2192r03\u2192r19\u2192r20\u2192r05\u2192r29\u2192r13\u2192r26\u2192r28\u2192r04\u2192r36\u2192r08\u2192r21\u2192r35. I traced it with `ip route get` (obs-0009, 0011, 0014, 0016, 0018, 0020, 0022, 0024, 0026, 0028, 0031). The return path runs through the same r29/r13/r26/r28/r04/r36/r08/r21 chain in the opposite direction, so this is not a routing anomaly.\n\n**Interface counters.** Interface errors and drops are zero on every router checked (obs-0032 to obs-0046), and adjacent tx/rx packet counts match.\n\n**Reference bottleneck.** The r29:eth2 queue has 66 drops and 0 backlog (obs-0029, obs-0056). That equals the drop count in the healthy reference (obs-0001), so it is unchanged and normal.\n\n**The fault.** Only r09:eth1 shows abnormal queue drops. Its qdisc had 749 drops at obs-0058 and 793 at obs-0064. In that interval it sent about 2,170 packets, so roughly 2% of packets were dropped. Overlimits were 0 and backlog was 0, so these are not buffer-overflow drops. That points to random loss on the link rather than congestion. Random loss of about 2% limits single-flow TCP at about 10 ms RTT to roughly 7\u201310 Mbps, which matches the measured throughput. Other egress queues on the path show zero drops (obs-0059 to obs-0063, obs-0065 to obs-0068). The client's r38:eth1 shows overlimits but no drops (obs-0057). Many routers report all-zero queue counters, so those queues are not instrumented and the check covers only the interfaces that report counters.\n\nI found no second independent fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0053",
+    "obs-0003",
+    "obs-0058",
+    "obs-0064",
+    "obs-0056",
+    "obs-0007",
+    "obs-0008"
+  ]
+}

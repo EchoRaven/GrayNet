@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Two separate probes measured about 18.8 Mbps, compared with about 38 Mbps in the healthy reference. That is roughly a 50% drop, far outside the 20% tolerance. The answer does not rely on reachability alone.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0050"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r16:eth2, the egress toward r21, which matches the reference component. The BGP tables put this hop on the forward path. The answer explicitly clears r09:eth4, the r16:eth3 alternative path, the unmanaged traffic networks and the endpoints.",
+        "evidence": [
+          "obs-0011",
+          "obs-0054",
+          "obs-0015",
+          "obs-0051",
+          "obs-0022",
+          "obs-0052",
+          "obs-0047"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer describes a rate limit on r16:eth2 with a shallow buffer. Traffic above the rate is dropped, TCP backs off, and RTT stays low because almost nothing queues. This matches the reference: a policer that drops packets while backlog stays near zero. The answer calls the drops tail drops instead of policing, but the cause is the same. It makes no unsupported claims about timing.",
+        "evidence": [
+          "obs-0015",
+          "obs-0051",
+          "obs-0003",
+          "obs-0050",
+          "obs-0053"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The answer compares the qdisc counters before and after a probe. On r16:eth2, drops rose from 616 to 1491 and overlimits from 89k to 234k, while backlog stayed near zero (0 bytes, then 6 KB). Over the same interval, r09:eth4 still forwarded the traffic but its drop count stayed at the baseline of 42 with no backlog. The interface shows no errors, the endpoints have low CPU, the alternative r16:eth3 path is unused and the unmanaged attachments show negligible traffic. Together these separate the claimed cause from the plausible alternatives.",
+        "evidence": [
+          "obs-0015",
+          "obs-0051",
+          "obs-0022",
+          "obs-0052",
+          "obs-0053",
+          "obs-0044",
+          "obs-0045",
+          "obs-0047",
+          "obs-0041",
+          "obs-0006",
+          "obs-0029",
+          "obs-0034",
+          "obs-0030"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

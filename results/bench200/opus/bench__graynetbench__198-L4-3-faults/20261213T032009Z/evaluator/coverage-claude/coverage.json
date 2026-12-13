@@ -1,0 +1,101 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r08:eth1 toward r02 is down; routing fails over to a longer path across a lower-capacity backup link."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r37:eth1 toward r08, which reorders segments."
+      },
+      {
+        "index": 3,
+        "fault": "Packet reordering on r28:eth4 toward r156; out-of-order delivery triggers spurious retransmissions. Decoys that must not be blamed: An unmanaged traffic network sends light steady traffic over r123:eth1, which stays below that link's capacity."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r08:eth1",
+      "mechanism": "routing",
+      "explanation": "Throughput is degraded and the cause is a routing change after a link went down. Three probes measured 9.2, 6.7 and 9.2 Mbps against a healthy reference of about 38 Mbps (obs-0001, obs-0002, obs-0005, obs-0017), far outside the 20% tolerance. r08:eth1, the r08 side of the r08-r02 link, has been administratively shut down: its flags lack UP and its state is DOWN (obs-0013). The peer r02:eth5 shows NO-CARRIER (obs-0014) and pinging r02 from r08 loses 100% of packets (obs-0015). r08's eBGP session to r02 (10.200.64.1) is stuck in Active with 0 prefixes received and 1 connection dropped (obs-0010). As a result, the client-to-server path no longer goes r37-r08-r02-r05-r28-r156; the healthy reference's queue sample is on r02:eth4, which is on that normal path. Traffic now detours r123-r37-r08-r07-r77-r28-r156 (obs-0003, obs-0006, obs-0008, obs-0011, obs-0016, obs-0004). After a probe, the detour queues show no drops but many shaper overlimits, mostly on r08:eth2 (48730), then r77:eth2 and r07:eth11 (obs-0018, obs-0019, obs-0020); the final links show none (obs-0021, obs-0022). This points to r08:eth2 being a lower-capacity link that caps the flow at about 9 Mbps; its configured rate could not be read. Idle RTT also rose to 20-42 ms against about 10 ms normally (obs-0023, obs-0045), with jitter on r37-r08 and r28-r156 (obs-0030, obs-0034). The return path r156-r28-r05-r01-r10-r37-r123 is clean (obs-0007, obs-0009, obs-0012, obs-0026, obs-0035 to obs-0040), and neither endpoint shows CPU overload or throttling (obs-0024, obs-0025). The likely fix is to bring r08:eth1 back up; no configuration was changed.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0017",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0010",
+        "obs-0003",
+        "obs-0006",
+        "obs-0008",
+        "obs-0011",
+        "obs-0016",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0045",
+        "obs-0030",
+        "obs-0034",
+        "obs-0024",
+        "obs-0025",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0039"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r08:eth1 (r08-r02 link) as down. It says traffic fails over to a detour that is capped by a lower-capacity link (r08:eth2). Both the location and the mechanism match."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer mentions 'jitter on r37-r08' only in passing, while describing the rise in idle RTT. That reads as a side effect of the detour. The answer never names it as a separate fault or a cause of the degradation, and it does not mention reordering."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer notes 'jitter on r28-r156' only as an observation that comes with the higher RTT. It does not attribute reordering or spurious retransmissions to r28:eth4 as a cause. Its only stated cause is the routing failover."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames r08:eth2 as a lower-capacity link, but that is the backup link from reference fault 1, not an extra component. The decoy r123:eth1 appears only as a hop on the path and is never blamed.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1921,
+      "cached_input_tokens": 1786,
+      "output_tokens": 978,
+      "total_input_tokens": 3709,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.029530199999999996
+    }
+  }
+}

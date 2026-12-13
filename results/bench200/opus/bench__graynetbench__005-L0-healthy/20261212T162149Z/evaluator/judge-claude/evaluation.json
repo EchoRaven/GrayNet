@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports no degradation, which matches the healthy reference. It bases this on repeated throughput measurements under the standard workload, not on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No faulty component is claimed. The answer treats the queueing at r12:eth1 and the server CPU throttling as normal or non-limiting rather than as faults, so it does not invent a culprit.",
+        "evidence": [
+          "obs-0011",
+          "obs-0006",
+          "obs-0007"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput is about 38 Mbps, inside the reference range and well within the 20% limit. Loaded RTT is compared with loaded reference RTT, and idle RTT with idle reference RTT. Queueing and drops are shown to also appear in the reference. The claim that the obs-0004 RTT spike came from queues draining is somewhat speculative, but it is not material because a later idle ping was clean.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0008"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Three repeated probes (38.02, 37.87 and 38.01 Mbps) match the five reference runs (37.93\u201338.12 Mbps). Loaded RTT (98\u2013101 ms) matches the reference loaded RTT. Idle ping is 10.2 ms against a 10.29 ms reference. Together these support the healthy conclusion and rule out throughput degradation. The supporting endpoint and queue observations are cited accurately.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010",
+          "obs-0008",
+          "obs-0011"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

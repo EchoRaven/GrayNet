@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r01:eth4",
+  "mechanism": "multiple",
+  "explanation": "Throughput is about 4 times lower than normal. Three probes measured 9.60, 9.58 and 9.50 Mbps (obs-0002, obs-0005, obs-0016). The healthy reference is about 38 Mbps (obs-0001). That is far outside the 20% tolerance, and the samples are very consistent, so this is not normal variation. Neither endpoint is overloaded: CPU is near 0 and there is no throttling (obs-0024, obs-0025).\n\nCause 1 (routing, primary): the r01\u2013r05 link is down. r01:eth4 is administratively down: it has no UP flag and its state is DOWN (obs-0010). The far end, r05:eth1, is UP but has NO-CARRIER / LOWERLAYERDOWN (obs-0011). As a result, the r01\u2013r05 BGP peer is stuck in Active with 0 prefixes, and it has dropped once (obs-0009).\n- **Healthy path:** r07\u2192r03\u2192r01\u2192r05. The healthy reference shows the queue on r03:eth1, which faces r01. Those queue counters (108 drops) were frozen from before the failure (obs-0001, obs-0020).\n- **Current path:** r01 no longer offers a direct route, so r07 picks AS path 65003 65002 65005 (obs-0008). Traffic now goes r07\u2192r03 (obs-0003), then r03\u2192r02 (obs-0006), then r02\u2192r05. The return path is r05\u2192r02\u2192r03 (obs-0004, obs-0007).\n- **Effect:** the detour runs over the r03\u2013r02 link (r03:eth2). Its queue shows heavy rate-limit activity: overlimits rose from about 64k to 76k during a single probe (obs-0012, obs-0018), and r02:eth4 also shows overlimits (obs-0013, obs-0019). This lower-capacity link caps the flow at about 9.5 Mbps. The longer path also raises idle ping RTT from about 10 ms to 15 ms (obs-0026).\n\nCause 2 (packet loss): r07:eth1 (r07 toward r03, carrying the service's data) is dropping packets. Its queue drops packets while showing 0 overlimits and 0 backlog, which looks like random loss rather than congestion. The count went from 677 to 767 drops over one probe, about 90 out of about 7,000 packets, or roughly 1.3\u20131.7% overall (obs-0014, obs-0017).\n- **Counters started recently:** the queue's 'sent' counter (about 45.6k packets) is much lower than the interface's total transmitted packets (about 125.8k, obs-0021). This suggests the drops started at about the same time as the r01\u2013r05 outage.\n- **Not explained by load:** the interface itself shows no errors (obs-0021, obs-0022). This hop is on both the healthy and the detour path, and the queues further along the path (r03:eth2, r02:eth4) show no drops. This loss reduces TCP throughput further.\n\nIn short, the r01\u2013r05 link outage at r01:eth4 forces traffic onto a slower detour, and r07:eth1 is separately losing packets.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0016",
+    "obs-0003",
+    "obs-0004",
+    "obs-0006",
+    "obs-0007",
+    "obs-0008",
+    "obs-0009",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0014",
+    "obs-0017",
+    "obs-0018",
+    "obs-0019",
+    "obs-0020",
+    "obs-0021",
+    "obs-0022",
+    "obs-0024",
+    "obs-0025",
+    "obs-0026"
+  ]
+}

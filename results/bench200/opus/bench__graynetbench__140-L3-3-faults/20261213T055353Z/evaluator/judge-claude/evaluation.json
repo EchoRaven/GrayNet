@@ -1,0 +1,66 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes (0.78, 3.13 and 2.23 Mbps) are far below the healthy reference of about 38 Mbps, so the service is correctly identified as degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0036",
+          "obs-0042"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r02:eth1 and r04:eth2 but misses the third faulty component, r10:eth2. It also clears r10:eth2 based on that interface's zero drops in its outgoing queue counters, which cannot show corruption that is discarded downstream.",
+        "evidence": [
+          "obs-0018",
+          "obs-0037",
+          "obs-0022",
+          "obs-0020"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Loss on r02:eth1 is plausibly right. But the answer explicitly says the r04:eth2 drops are random loss and 'not queue overflow', while the actual cause there is a very short queue overflowing on bursts. It also gives no corruption mechanism for r10:eth2.",
+        "evidence": [
+          "obs-0020",
+          "obs-0038",
+          "obs-0043"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The counter differences support drops on r02:eth1 and r04:eth2. However, the 'not overflow' conclusion rests on backlog and overlimit readings of 0 taken after each probe, which cannot rule out bursts briefly filling the queue. Clearing r10:eth2 using only its outgoing queue counters is also unsupported.",
+        "evidence": [
+          "obs-0022",
+          "obs-0040",
+          "obs-0044",
+          "obs-0038",
+          "obs-0018",
+          "obs-0037"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Four repeated probes measured about 14\u201319 Mbps, while the healthy reference under the same workload is about 38 Mbps. Loaded TCP RTT rose from about 99 ms to 337\u2013400 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0020",
+          "obs-0046"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty components from the reference: r24:eth1 (r24 toward r23) and r23:eth1 (r23 toward r22). It places both on the return path. It treats the r02:eth2 bottleneck, the endpoints, and the cross-traffic interfaces as non-causal, so it does not blame unrelated components.",
+        "evidence": [
+          "obs-0004",
+          "obs-0009",
+          "obs-0040",
+          "obs-0041",
+          "obs-0030"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies two independent fixed delays, each about 150 ms, on the return path. Because ACKs come back late, the round trip grows and one TCP flow cannot fill the pipe. This matches the reference's two return-path delay faults. The answer also uses near-zero jitter and empty queues to show that this is not queueing or congestion.",
+        "evidence": [
+          "obs-0030",
+          "obs-0031",
+          "obs-0032",
+          "obs-0033",
+          "obs-0039",
+          "obs-0049"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the direction-specific conclusion:\n- r02 routes 10.200.128.0/30 through r03 and r25, so the request to r24 avoids r22/r23 (obs-0008).\n- r24 and r23 both send return traffic out eth1 (obs-0004, obs-0009).\n- Client\u2192r22 is 10 ms (obs-0037).\n- Client\u2192r23 is 160 ms (obs-0031, obs-0032).\n- Client\u2192r24 is 310 ms with no jitter (obs-0030). That is 10 ms plus two 150 ms delays, so both delays must be in the return direction.\n- Router-to-router pings confirm each 150 ms segment (obs-0040, obs-0041).\n- Empty qdiscs with no drops rule out queueing on the two faulty interfaces (obs-0033, obs-0039).\n- Idle cross-traffic interfaces and idle endpoint CPU rule out those alternatives (obs-0043, obs-0025, obs-0026).\nOne minor flaw: the explanation text also mentions IDs that are not in the dossier (for example obs-0003 and obs-0023). However, the material claims are supported by the observations that are supplied.",
+        "evidence": [
+          "obs-0008",
+          "obs-0004",
+          "obs-0009",
+          "obs-0037",
+          "obs-0031",
+          "obs-0030",
+          "obs-0040",
+          "obs-0041",
+          "obs-0033",
+          "obs-0039",
+          "obs-0043",
+          "obs-0025",
+          "obs-0026"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

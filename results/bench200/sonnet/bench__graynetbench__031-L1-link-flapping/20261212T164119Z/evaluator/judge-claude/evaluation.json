@@ -1,0 +1,69 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput probes measured 23.2, 30.8, 9.6 and 9.4 Mbps against a healthy reference of about 38 Mbps, which is well beyond the 20% tolerance. Connectivity still works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0055",
+          "obs-0057",
+          "obs-0086"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies r19:eth1 on the r07\u2013r19 link (10.200.72.0/30), which matches the reference component and its alias. It does not blame r04:eth2 as an independent fault; it calls that congestion a secondary effect of the reroute.",
+        "evidence": [
+          "obs-0087",
+          "obs-0092",
+          "obs-0088"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains that the link flaps, BGP reconverges each time, and the forward path moves to a long backup detour through r30. Traffic in flight is lost, and TCP backs off. This matches the reference: a routing flap that leaves traffic on a lower-capacity backup path.",
+        "evidence": [
+          "obs-0087",
+          "obs-0084",
+          "obs-0085",
+          "obs-0075"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The main claims are supported by the observations. obs-0087 shows the r07\u2013r19 session with 15 connections established, 14 dropped and 1 s of uptime, while the r37 session is stable. obs-0092 shows r19:eth1 DOWN without LOWER_UP. obs-0091 shows 33% ping loss across the link. obs-0084 shows the best path to 10.2.0.0/24 as a 19-AS detour via r30, and the 10.200.72.0/30 and 10.200.76.0/30 prefixes have the newest table versions. obs-0084 and obs-0085 show the table version rising from 2290 to 2460. obs-0075 shows TTL changing between 44 and 47. obs-0005 and obs-0006 rule out endpoint CPU as a cause. Some IDs mentioned in the explanation are not in the dossier (obs-0040, obs-0051, obs-0041 to obs-0047, obs-0027, obs-0058), but they only support side claims.",
+        "evidence": [
+          "obs-0087",
+          "obs-0092",
+          "obs-0091",
+          "obs-0084",
+          "obs-0085",
+          "obs-0075",
+          "obs-0005",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

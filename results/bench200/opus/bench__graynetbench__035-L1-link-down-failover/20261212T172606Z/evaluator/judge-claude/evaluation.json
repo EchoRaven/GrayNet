@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes measured about 9.3\u20139.6 Mbps against a healthy reference of about 38 Mbps, which is well outside the 20% tolerance. It also compares loaded RTT with loaded RTT and idle RTT with idle RTT, as instructed.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0015",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth1 and its peer r05:eth2 as the failed link, which matches the reference component and its alias. It describes the r11:eth3 detour as the result of the failure, not as an independent fault, and it does not blame unrelated components.",
+        "evidence": [
+          "obs-0007",
+          "obs-0008",
+          "obs-0009"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains the cause rather than restating the symptom. The link failure takes down the r11\u2013r05 BGP session, so BGP fails over to a much longer AS path through r28. That path crosses a lower-capacity link whose shaper limits throughput. This matches the reference mechanism (routing, with congestion as an alias).",
+        "evidence": [
+          "obs-0006",
+          "obs-0009",
+          "obs-0010",
+          "obs-0016"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each material claim. r11:eth1 has no UP flag and is DOWN, and r05:eth2 shows NO-CARRIER. The r05 peer is stuck in Active with 0 prefixes. r11's best path to 10.2.0.0/24 goes through r28 with a long AS path, and r06 forwards to r11. On r11:eth3, drops and overlimits rose across the obs-0015 probe window, while the normal bottleneck r21:eth1 showed no change, which separates the detour from the usual bottleneck. The return-path claim is only partly shown (r05's next hop is r28), but this is a minor extrapolation. The answer also openly acknowledges the limits of its idle-time CPU samples.",
+        "evidence": [
+          "obs-0004",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008",
+          "obs-0009",
+          "obs-0010",
+          "obs-0016",
+          "obs-0012",
+          "obs-0018",
+          "obs-0021"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

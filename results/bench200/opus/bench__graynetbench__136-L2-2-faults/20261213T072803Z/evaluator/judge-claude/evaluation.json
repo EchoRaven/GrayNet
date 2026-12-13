@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at 0.23\u20136.4 Mbps vs a ~38 Mbps healthy reference clearly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0035",
+          "obs-0056"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies both affected interfaces, r111:eth1 (toward r55) and r55:eth1 (toward r27), on the verified forward path, and does not blame unrelated components.",
+        "evidence": [
+          "obs-0005",
+          "obs-0007",
+          "obs-0009",
+          "obs-0022",
+          "obs-0023",
+          "obs-0036",
+          "obs-0037",
+          "obs-0057",
+          "obs-0058"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The packet-loss mechanism on r111:eth1 is acceptable. For r55:eth1, however, the answer describes 'extra delay plus smaller loss' and centers on a ~5 ms delay. It does not identify the reference cause, a very short queue that overflows on bursts. It notes a 1-packet backlog and zero overlimits but never concludes queue-limit overflow, so one of the two required mechanisms is mischaracterized.",
+        "evidence": [
+          "obs-0023",
+          "obs-0037",
+          "obs-0042",
+          "obs-0058"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Qdisc drop counters sampled before and after probes show new loss on both r111:eth1 (~4\u20135%) and r55:eth1 (~1\u20132%). Repeated samples on r01:eth3 and r169:eth1 show no new drops, which rules them out. Hop pings support the delay localization. One claim is unsupported: no return-path routes were cited, so the statement that the return path is the reverse is not shown.",
+        "evidence": [
+          "obs-0022",
+          "obs-0036",
+          "obs-0057",
+          "obs-0023",
+          "obs-0037",
+          "obs-0058",
+          "obs-0020",
+          "obs-0038",
+          "obs-0021",
+          "obs-0039",
+          "obs-0041",
+          "obs-0042",
+          "obs-0051"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

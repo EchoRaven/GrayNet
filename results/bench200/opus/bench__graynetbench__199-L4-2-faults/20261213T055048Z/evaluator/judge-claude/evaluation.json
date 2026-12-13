@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at 7.9 and 9.1 Mbps versus a ~38 Mbps healthy reference correctly establish degraded service beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0033"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly identifies r99:eth2 / r98\u2013r99 link as a faulty component and avoids the r02:eth21 decoy, but explicitly concludes nothing else is wrong, missing the second fault on r01:eth19 toward r97 on the forward path.",
+        "evidence": [
+          "obs-0016",
+          "obs-0025",
+          "obs-0026",
+          "obs-0037"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The flap \u2192 BGP session reset \u2192 reroute via r97\u2192r100\u2192r98 onto a lower-capacity path is a correct mechanism for one cause, but the answer omits the independent corruption/packet-discard mechanism and asserts a single root cause.",
+        "evidence": [
+          "obs-0013",
+          "obs-0021",
+          "obs-0014",
+          "obs-0010",
+          "obs-0034",
+          "obs-0015"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Flap and reroute claims are well supported by link state, BGP counters, route lookups and tc counter deltas. However, the material exclusion claim that path interfaces show no errors and nothing else is wrong is not backed by any observation: no counters on r01:eth19 or r97:eth1 were collected.",
+        "evidence": [
+          "obs-0016",
+          "obs-0025",
+          "obs-0026",
+          "obs-0037",
+          "obs-0022",
+          "obs-0035",
+          "obs-0023",
+          "obs-0036"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly flags degraded service. Four repeated probes are about 18.8 Mbps, against a healthy reference of about 38 Mbps. That is about a 50% drop, well beyond the 20% tolerance, while idle ping stays normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0020",
+          "obs-0030",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r09:eth1, the egress toward r08, which matches the reference component. The route lookups place r09->r08 on the forward path. The answer does not blame the normal bottleneck at r10:eth2.",
+        "evidence": [
+          "obs-0003",
+          "obs-0011",
+          "obs-0012",
+          "obs-0013",
+          "obs-0014",
+          "obs-0008",
+          "obs-0021",
+          "obs-0033"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies congestion from a reduced-rate, shallow limit at r09:eth1. Drops and overlimits rise while the backlog stays at zero, and the flow is held to a lower rate with low loaded RTT instead of building the normal queue. This is semantically equivalent to the reference's policer-style congestion with packet loss.",
+        "evidence": [
+          "obs-0008",
+          "obs-0021",
+          "obs-0033",
+          "obs-0002",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited data supports the core claims. Across successive r09:eth1 samples, drops rise 591 -> 788 -> 1027, overlimits rise from 103696 to 181420, and the backlog stays at 0. Over the same probes, r10:eth2 stays fixed at 85 drops, which separates the new bottleneck from the normal reference queue. Empty queues on r07 and r06 and the r09 interface counters support the remaining claims. One flaw: the explanation also refers to IDs that are not in the dossier (obs-0004, obs-0025, obs-0009, obs-0023, obs-0036, obs-0015, obs-0017..0019, obs-0027, obs-0032). So its claims about the return path and some no-drop and no-error statements are unsupported here. Those claims are peripheral to the diagnosis.",
+        "evidence": [
+          "obs-0008",
+          "obs-0021",
+          "obs-0033",
+          "obs-0007",
+          "obs-0022",
+          "obs-0034",
+          "obs-0016",
+          "obs-0026",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four standard-workload probes give about 25 Mbps against a healthy reference of about 38 Mbps. That is about 34% lower, well beyond the 20% tolerance, so the answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0058",
+          "obs-0081"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names user-client:eth1, sending toward r28:eth2, which matches the reference component and its alias. It treats r26:eth1 as the normal bottleneck where the effect shows up, not as the fault. Duplicate replies from the directly connected gateway place the duplication on the client edge link.",
+        "evidence": [
+          "obs-0049",
+          "obs-0005",
+          "obs-0053",
+          "obs-0054"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The 'packet_loss' label is wrong, but the explanation explicitly rejects it and says the real impairment is packet duplication. It explains that duplicate copies use up capacity at the shaped downstream bottleneck and leave less room for useful data. This matches the reference diagnosis and its congestion alias. The answer makes no claim about timing patterns.",
+        "evidence": [
+          "obs-0073",
+          "obs-0080",
+          "obs-0082",
+          "obs-0057",
+          "obs-0065",
+          "obs-0070"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Several cited observations directly support duplication rather than retransmission. In obs-0073, dsack_dups is 2842 out of 5690 data segments, and bytes_sent is about bytes_acked plus the unacknowledged bytes. Pinging the gateway returns DUP replies (obs-0049). Over one probe, user-server received about 22.3 MB on the wire against about 12.6 MB of useful data. The client's transmit counter matches r28's receive counter. Low endpoint CPU and idle cross-traffic interfaces rule out the main alternatives. Some observation IDs named in the explanation text (such as obs-0020 and obs-0034 to obs-0047) are not in the dossier, but the central claims rest on observations that are.",
+        "evidence": [
+          "obs-0073",
+          "obs-0049",
+          "obs-0080",
+          "obs-0082",
+          "obs-0081",
+          "obs-0053",
+          "obs-0054",
+          "obs-0060",
+          "obs-0061",
+          "obs-0032",
+          "obs-0033"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

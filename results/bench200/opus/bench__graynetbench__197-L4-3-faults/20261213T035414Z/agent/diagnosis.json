@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r01:eth2",
+  "mechanism": "multiple",
+  "explanation": "Service is badly degraded. Three throughput probes gave 1.44, 0.0 and 0.25 Mbps (obs-0002, obs-0003, obs-0074), against a healthy reference of about 38 Mbps (obs-0001), far outside the 20% tolerance. Idle ping RTT is about 135 ms in both directions (obs-0004, obs-0063), against a normal 13.7 ms.\n\nForward path, from the route lookups (obs-0005 to obs-0014): r53\u2192r52\u2192r51\u2192r50\u2192r02\u2192r01(eth2)\u2192r08\u2192r07\u2192r102\u2192r103\u2192r104. Return path (obs-0018, obs-0039 to obs-0048): r104\u2192r103\u2192r102\u2192r07\u2192r06\u2192r05\u2192r04\u2192r03\u2192r55\u2192r54\u2192r53. The return path is longer, but r07's BGP table (obs-0049) shows two equal-length 7-AS paths, so r06 wins on the router-ID tiebreak. That is expected BGP behaviour, not a routing fault, and all BGP sessions are Established (obs-0050). Every queue on the return path is empty (obs-0051 to obs-0061).\n\nCause 1 \u2013 congestion at r01:eth2 (the r01\u2192r08 link). Unmanaged traffic enters r01 on eth10 (about 637 MB received) and leaves on eth2 (about 674 MB sent). It exits at r08:eth9 toward 10.4.0.0/24 (about 685 MB sent) (obs-0062, obs-0073). The r01:eth2 queue holds a standing backlog of about 560 KB / 450 packets even when no service probe is running. Its drop counter keeps climbing quickly: 43k\u219248k\u219282k\u219293k between obs-0024, obs-0031, obs-0069 and obs-0076, with about 25\u201333 Mbps of cross-traffic. In the healthy reference, the same queue had only 63 drops across all five reference flows. A full queue of that size adds roughly 115 ms of queueing delay. That matches the jump in RTT, which appears only on paths that cross r01:eth2: r53\u2192r104 is about 120 ms (obs-0064) and r53\u2192r102 swings between 3 and 118 ms (obs-0017). Paths that stop at r02 stay at about 10 ms (obs-0015).\n\nCause 2 \u2013 packet loss at r51:eth1 (r51\u2192r50, on the forward path). This queue's counters reset at some point after the reference period. Since then it has dropped 307\u2192310\u2192552\u2192562 packets, roughly 3.5\u20135% of the traffic it handled. It never shows overlimits or a backlog (obs-0021, obs-0032, obs-0068, obs-0075), so the drops are not caused by queue overflow; this looks like random packet loss. The next hop, r50:eth1, carried the same bytes with zero drops (obs-0022, obs-0067). Neighbouring hops have sub-millisecond RTTs (obs-0034 to obs-0036).\n\nTogether, about 4\u20135% random loss plus about 130 ms of RTT from the congested r01:eth2 queue limits a single TCP flow to well under 1 Mbps, which matches the measured throughput. I could not tell whether the 5\u201312 ms jitter between r50 and r02 is normal link latency, so I am not reporting it as a fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0074",
+    "obs-0004",
+    "obs-0063",
+    "obs-0010",
+    "obs-0049",
+    "obs-0024",
+    "obs-0031",
+    "obs-0069",
+    "obs-0076",
+    "obs-0062",
+    "obs-0073",
+    "obs-0064",
+    "obs-0017",
+    "obs-0015",
+    "obs-0021",
+    "obs-0032",
+    "obs-0068",
+    "obs-0075",
+    "obs-0022",
+    "obs-0067"
+  ]
+}

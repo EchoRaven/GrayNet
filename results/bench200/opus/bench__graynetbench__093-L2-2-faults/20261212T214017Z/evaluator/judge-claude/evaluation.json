@@ -1,0 +1,82 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated standard-workload probes (4.9, 2.1 and 0.74 Mbps) are far below the healthy reference of about 38 Mbps, well outside the 20% tolerance. The answer correctly reports the service as degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer places one fault on r03:eth1 (r03->r07) and the other on the r07:eth3<->r04:eth3 link. Both match the reference locations. It clears the r04:eth2 bottleneck, the endpoints and the other hops, and blames no healthy component.",
+        "evidence": [
+          "obs-0010",
+          "obs-0025",
+          "obs-0029",
+          "obs-0034",
+          "obs-0028",
+          "obs-0030",
+          "obs-0031",
+          "obs-0032"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly finds two independent causes: packet loss that is not caused by congestion on r03:eth1, and delay jitter on r07-r04 that can reorder segments. However, it calls the main cause a 'steady ~5-7% loss'. The reference describes the loss as coming in bursts. The answer's own evidence also contradicts 'steady': the client ping lost 2 of 3 packets in obs-0006, while the later end-to-end pings in obs-0035 and obs-0036 lost none, and throughput swung from 4.9 to 0.74 Mbps. Because this claimed time pattern is false, the mechanism is rated incorrect.",
+        "evidence": [
+          "obs-0006",
+          "obs-0035",
+          "obs-0036",
+          "obs-0002",
+          "obs-0024",
+          "obs-0010",
+          "obs-0025"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support both faults. On r03:eth1, the qdisc drop counter grew from 712 to 913 between readings taken before and after one probe, with zero backlog and zero overlimits. In the same period the bottleneck r04:eth2 added no new drops, r07:eth3 had no drops, and interface error counters are clean. This rules out congestion and link errors. Pings across r07-r04 vary from about 9 to 24 ms, while every other hop is under 0.1 ms, which isolates the jitter. The one unsupported detail is the 'steady' loss description, which is covered under mechanism.",
+        "evidence": [
+          "obs-0010",
+          "obs-0025",
+          "obs-0012",
+          "obs-0026",
+          "obs-0011",
+          "obs-0027",
+          "obs-0020",
+          "obs-0021",
+          "obs-0029",
+          "obs-0034",
+          "obs-0028",
+          "obs-0030",
+          "obs-0031",
+          "obs-0032"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

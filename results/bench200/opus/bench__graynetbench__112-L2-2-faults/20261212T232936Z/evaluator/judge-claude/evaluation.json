@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated standard-workload probes are near 8 Mbps, compared with a healthy reference of about 38 Mbps. That is well outside the 20% tolerance, so the answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0023"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places one fault on r03:eth3 toward r06. It misses the second fault on r47:eth1 toward r01 and explicitly presents r47:eth1 as clean because it shows no drops or overlimits. Since two independent problems are present, the localization is incomplete.",
+        "evidence": [
+          "obs-0014",
+          "obs-0027",
+          "obs-0016",
+          "obs-0024"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer says the r03:eth3 drops are random injected loss and 'not queue-overflow congestion', based on zero overlimits and zero backlog in snapshots. That contradicts the actual mechanism: a very short queue that overflows on bursts. A short FIFO can drop packets with no shaper overlimits and no backlog visible between bursts. The answer also notes the duplicated ping reply but never identifies packet duplication as a cause.",
+        "evidence": [
+          "obs-0016",
+          "obs-0024",
+          "obs-0006"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The rising drop counter on r03:eth3 supports loss there. Zero overlimits and zero backlog in a snapshot do not prove random loss over queue overflow. The answer's own cited counters also contradict its conclusion that r47:eth1 is clean. Over the same window, r49:eth1 sent about 5,734 packets toward r47, while r47:eth1 sent about 7,495. That roughly 30% surplus, together with the DUP ping reply, points to duplication on r47:eth1, which the answer missed.",
+        "evidence": [
+          "obs-0013",
+          "obs-0025",
+          "obs-0014",
+          "obs-0027",
+          "obs-0006",
+          "obs-0016",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

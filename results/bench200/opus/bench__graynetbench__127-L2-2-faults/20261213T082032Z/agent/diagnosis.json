@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r02:eth1",
+  "mechanism": "delay",
+  "explanation": "Service throughput is degraded: 5.2 and 10.3 Mbps against a reference of about 38 Mbps (obs-0001, obs-0002, obs-0005). Loaded TCP RTT is about 275 ms against 45-100 ms in the reference. Idle ping from the client to the server is about 265 ms against a normal of about 10 ms (obs-0027). Client-to-server path: r101 -> r39 -> r07 -> r01 -> r02 -> r20 -> r133. The return path reverses it, so the r01-r02 link carries traffic both ways (obs-0003, 0004, 0006-0011, 0013). Hop-by-hop pings put the extra delay on the r01-r02 link (r01:eth1 10.200.0.1 <-> r02:eth1 10.200.0.2). From the client, r07 and both r01 interfaces answer in about 10 ms (obs-0029, 0032, 0033); from r02 onward everything answers in about 260 ms (obs-0030, 0031). r01 and r02 pinging each other directly takes about 250 ms RTT with no loss (obs-0034, 0035). Every other link on the path answers in under 0.1 ms (obs-0037, 0039, 0043, 0045, 0047, 0048, 0050). With about 250 ms of added RTT, a single TCP flow cannot keep enough data in flight to fill the path, so throughput collapses. Ruled out: packet loss (no interface errors or drops; the r01:eth1 drop count of 21 matches the reference; obs-0012, 0019-0024); endpoint overload (low CPU and no throttling on both hosts; obs-0041, 0042). Occasional 20-32 ms ping spikes on r20-r133 line up with a 29-packet queue on r20:eth4 while service traffic was running (obs-0038, 0040, 0044, 0049, 0051), so that is ordinary queueing, not a second fault. Pings only measure round trips and cannot show which direction adds the delay. r02:eth1 is a lower-confidence pick for the side: its queue reports no rate-limit hits and its sent-traffic counter is below the interface total (obs-0036 vs obs-0023), which fits a delay setting added there after the interface had carried traffic. The fault could be on r01:eth1 instead; either way it is the r01-r02 link.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0027",
+    "obs-0029",
+    "obs-0030",
+    "obs-0031",
+    "obs-0032",
+    "obs-0033",
+    "obs-0034",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0043",
+    "obs-0045",
+    "obs-0047",
+    "obs-0048",
+    "obs-0012",
+    "obs-0041",
+    "obs-0042",
+    "obs-0051"
+  ]
+}

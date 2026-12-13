@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three probes (27.6, 16.8 and 3.6 Mbps) are all below the 20% tolerance of the roughly 38 Mbps healthy reference. Idle ping is normal, which matches the report that basic connectivity works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0032",
+          "obs-0044"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies r06:eth2 (the r06\u2192r07 link), which matches the reference component. Route lookups confirm r06 forwards to the server via eth2. The answer does not blame any unrelated component.",
+        "evidence": [
+          "obs-0004",
+          "obs-0010",
+          "obs-0011",
+          "obs-0012",
+          "obs-0024"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains congestion caused by competing traffic. Unmanaged traffic enters at r06:eth8, crosses r06:eth2 and exits r07:eth7, nearly filling the shaped link and causing queue drops for the service flow. It also notes that throughput kept falling across samples. This is consistent with the reference's gradually increasing competing traffic.",
+        "evidence": [
+          "obs-0024",
+          "obs-0034",
+          "obs-0037",
+          "obs-0038",
+          "obs-0042",
+          "obs-0043"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited numbers check out. r06:eth2 transmitted about 43.3 MB over about 8.8 s (about 39 Mbps), while the test flow at r23:eth1 accounts for only about 2 MB. Queue drops rose 2645\u21922967\u21923163, compared with 63 drops in the whole healthy reference run. r06:eth8 received about 37 Mbps while no probe was running, and r07:eth7 transmitted a matching amount. Endpoint CPU is near zero, which rules out host overload. One flaw: some path hops and the 'every other queue' claim cite observation IDs that are not in the dossier. The core causal claims are still well supported.",
+        "evidence": [
+          "obs-0006",
+          "obs-0007",
+          "obs-0020",
+          "obs-0025",
+          "obs-0030",
+          "obs-0031",
+          "obs-0035",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038",
+          "obs-0042",
+          "obs-0043",
+          "obs-0019"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

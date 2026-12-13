@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Three probes measured 2.34, 1.57 and 2.34 Mbps against a healthy reference of about 38 Mbps, far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0065",
+          "obs-0076"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth3 (the r11\u2013r30 link), which matches the reference. Pings to r17 and r11 are fast, while pings across r11\u2013r30 sometimes take about 30 ms in both directions. The r30\u2013r20 and r20\u2013r16 hops are fast. The routing lookups confirm r11 forwards out eth3 to r30.",
+        "evidence": [
+          "obs-0018",
+          "obs-0044",
+          "obs-0045",
+          "obs-0032",
+          "obs-0078",
+          "obs-0079",
+          "obs-0080",
+          "obs-0033",
+          "obs-0034"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer says some forward packets are held about 30 ms while others pass straight through. That reorders the stream, and duplicate ACKs trigger needless retransmits and window cuts. This matches the reference (reordering via delay on r11:eth3, causing spurious retransmissions). It also accounts for the time pattern: a split between about 30 ms and about 0.1 ms with no loss.",
+        "evidence": [
+          "obs-0032",
+          "obs-0078",
+          "obs-0080",
+          "obs-0072",
+          "obs-0077"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The pings across r11\u2013r30 split into about 30 ms or about 0.1 ms with no loss. The r11:eth3 queue shows a small backlog, zero drops and zero overlimits. Together these support reordering by a delay element rather than congestion or loss. The low loaded RTT and drop-free counters argue against congestion. Routing and host CPU are ruled out with cited data. Reordering itself is inferred, not measured directly, which is reasonable. Two minor slips do not change the conclusion. The answer cites obs-0006 (a steady 40.3 ms, not split) as fault evidence. It also says the r16 queue was empty 'during the faulted probes', but obs-0012 was not taken during a probe.",
+        "evidence": [
+          "obs-0006",
+          "obs-0042",
+          "obs-0046",
+          "obs-0053",
+          "obs-0054",
+          "obs-0009",
+          "obs-0012",
+          "obs-0028",
+          "obs-0057",
+          "obs-0066"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

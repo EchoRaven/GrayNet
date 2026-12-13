@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports healthy service. Three repeated throughput samples of about 38.04\u201338.08 Mbps match the healthy reference range of about 37.66\u201338.02 Mbps, so they are well within the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0008"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names no faulty component. It does not blame the decoy link r05:eth1. It also treats r13:eth4 queueing as the normal bottleneck behaviour shown in the reference, not as a fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0009",
+          "obs-0010"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Loaded TCP RTT (97, 76 and 47 ms) falls within the reference's loaded range of 47\u2013104 ms. Idle RTT matches 10.1 ms. Host CPU shows no throttling. Routes follow the expected paths. It calls the elevated pings in obs-0004 normal queueing variation without loss, but it does not show that they came from shared backbone traffic. That claim is speculative but does not change the conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0005",
+          "obs-0006",
+          "obs-0007",
+          "obs-0011",
+          "obs-0012"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The material claims are supported. Repeated same-workload throughput and loaded-RTT samples are compared against the healthy reference, with idle compared to idle and loaded to loaded. Host resource probes and route lookups rule out host limits or a path change. The r13:eth4 drop count is cumulative and the cause of the obs-0004 spike is not established, but neither point carries the conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0008",
+          "obs-0007",
+          "obs-0005",
+          "obs-0006",
+          "obs-0010",
+          "obs-0011",
+          "obs-0012"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

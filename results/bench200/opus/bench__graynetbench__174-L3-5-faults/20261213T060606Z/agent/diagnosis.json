@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r11:eth3",
+  "mechanism": "multiple",
+  "explanation": "Service is severely degraded: throughput 0-0.5 Mbps vs ~38 Mbps healthy reference (obs-0001, obs-0002, obs-0003, obs-0033, obs-0043); loaded TCP RTT 180-281 ms vs ~47-100 ms reference; idle ping to the server is 180 ms vs ~10 ms (obs-0006). Forward path from the routing tables: r141->r84->r45->r11(eth3)->r12(eth1)->r06->r149 (obs-0004, obs-0007, obs-0009, obs-0011, obs-0013). Return path: r149(eth1)->r06->r02->r01->r50->r84->r141 (obs-0005, obs-0008, obs-0010, obs-0012, obs-0014). Three faults were found. (1) Congestion on r11:eth3 (r11->r12, forward): traffic from the unmanaged network 10.3.0.0/24, entering at r11:eth26 and leaving at r12:eth8, fills this link (obs-0039, obs-0042). It sends about 17.6 Mbps, the queue holds about 557 KB (450 packets, above the 519 KB reference maximum), and drops are very high: about 3,600 in 15 s and about 1,260 in 4.6 s, versus 84 drops during the whole reference run (obs-0015, obs-0035, obs-0040, obs-0041). (2) Packet loss on r12:eth1 (r12->r06, forward): the interface drops packets with an empty queue and no rate-limit hits. It dropped 90 of 1,569 packets (~5.7%) during one probe (obs-0032, obs-0034, obs-0044), while ping between r12 and r06 is normal at 0.06 ms (obs-0037). This is loss on the link, not queue overflow. (3) Added delay on r149:eth1 (r149->r06, return/ACK direction): a one-hop ping from r06 to r149 takes 150 ms (obs-0027), while r149 to r35 takes 0.07 ms (obs-0029). From the client, r06 answers in 10-30 ms (obs-0020) but r149 takes 272-292 ms (obs-0021, obs-0022). The r149:eth1 queue holds a standing backlog of small ACK packets with no drops (obs-0026, obs-0036), which fits packets being held back rather than lost. The other path hops show no drops or backlog (obs-0016, obs-0030, obs-0031). Together, ~300 ms RTT and 6-12% loss limit a single TCP flow to about 0.1-0.5 Mbps, which matches the measured collapse.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0006",
+    "obs-0011",
+    "obs-0013",
+    "obs-0005",
+    "obs-0015",
+    "obs-0035",
+    "obs-0039",
+    "obs-0040",
+    "obs-0041",
+    "obs-0042",
+    "obs-0032",
+    "obs-0034",
+    "obs-0044",
+    "obs-0037",
+    "obs-0020",
+    "obs-0021",
+    "obs-0026",
+    "obs-0027",
+    "obs-0029",
+    "obs-0033",
+    "obs-0043"
+  ]
+}

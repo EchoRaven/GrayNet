@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two repeated probes measured 4.9 and 5.4 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance. Idle RTT was also elevated and jittery compared with the 10 ms reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0029",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r22:eth4 on the r22\u2013r26 link, which matches the reference component. Route lookups confirm this link is on the forward path. Per-hop pings isolate the added latency to this hop, while the other hops show sub-millisecond RTT.",
+        "evidence": [
+          "obs-0003",
+          "obs-0007",
+          "obs-0011",
+          "obs-0004",
+          "obs-0008",
+          "obs-0020",
+          "obs-0021",
+          "obs-0022",
+          "obs-0023",
+          "obs-0024"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies jittered delay on the link as the cause. It explains that the jitter reorders TCP segments, which TCP treats as loss, so the congestion window stays small and throughput drops. This matches the reference. It also explains why loaded RTT is below the reference: the normal r01:eth4 bottleneck queue never fills.",
+        "evidence": [
+          "obs-0021",
+          "obs-0035",
+          "obs-0014",
+          "obs-0031"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the core claims. The r22\u2192r26 ping shows 43\u201352 ms with jitter, while other hops are about 0.06 ms. The client socket shows reord_seen 764, 58 DSACK duplicates, retransmissions and a small cwnd. Counters on r01:eth4 show no new drops or overlimits during a probe, which rules out congestion at the bottleneck. Resource probes rule out CPU limits on both endpoints. One caveat: the explanation also cites obs-0006, 0009, 0010, 0017\u20130019, 0027 and 0032\u20130034, which are not in the dossier. Its claims about link error counters and some other qdiscs are therefore unsupported. Those are peripheral exclusions, so the main causal chain is still grounded.",
+        "evidence": [
+          "obs-0021",
+          "obs-0020",
+          "obs-0022",
+          "obs-0023",
+          "obs-0024",
+          "obs-0035",
+          "obs-0014",
+          "obs-0031",
+          "obs-0036",
+          "obs-0037"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

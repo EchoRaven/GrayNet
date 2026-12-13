@@ -1,0 +1,78 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r11:eth1 toward r03: runs of consecutive packets are dropped. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r11:eth1",
+      "mechanism": "packet_loss",
+      "explanation": "The service is degraded. In the healthy reference (obs-0001), throughput is about 38 Mbps and loaded TCP RTT is 46\u2013101 ms. Four current probes measured 6.8, 7.1, 2.6 and 10.7 Mbps (obs-0002, obs-0003, obs-0008, obs-0025), far below the 20% tolerance. Loaded TCP RTT in those probes is only about 10.5 ms, roughly the idle ping RTT, so packets are not waiting in a queue. The flow is being held back by packets that are discarded, not by congestion. Forward path: r35 -> r11 -> r03 -> r01 -> r06 -> r18 -> r54 (obs-0006, obs-0011, obs-0015, obs-0021). Return path: r54 -> r18 -> r06 -> r01 -> r03 -> r11 -> r35 (obs-0007, obs-0012, obs-0016, obs-0028). On r11, egress eth1 (toward r03) showed 1167 queue drops with 0 overlimits and an empty backlog (obs-0018). After one more probe, the drop count rose to 1454, which is 287 new drops out of about 8.1k packets sent, or about 3.4% (obs-0026). Overlimits stayed at 0 and the backlog stayed empty. The packets are dropped without a full queue or any rate limiting, which matches packet loss on the link, not congestion. The interface counters agree. r11 received about 97.5k packets from r35 on eth8 but sent only about 96.5k on eth1, and r03:eth5 received the same smaller number (obs-0014, obs-0017, obs-0019). So about 1k packets are lost inside r11 at the eth1 egress. Upstream, r35:eth1 had no drops (obs-0013). The normal bottleneck, r01:eth5, stayed at 43 drops, the same as the healthy reference, and did not increase during the degraded probe (obs-0022, obs-0027). The return-path queues have no drops (obs-0031 to obs-0036). Endpoint CPU looked low, with no throttling (obs-0004, obs-0005, obs-0009, obs-0010). The server has a 0.1-core CPU cap, but these samples were not taken during a load test, so they do not fully rule out an endpoint limit. Nothing points to the endpoints, though. Conclusion: random packet loss on r11:eth1, the r11\u2013r03 link, cuts single-flow TCP throughput to well below the healthy reference.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0008",
+        "obs-0025",
+        "obs-0006",
+        "obs-0011",
+        "obs-0015",
+        "obs-0021",
+        "obs-0013",
+        "obs-0014",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0026",
+        "obs-0022",
+        "obs-0027",
+        "obs-0028",
+        "obs-0031",
+        "obs-0033",
+        "obs-0034",
+        "obs-0035",
+        "obs-0009",
+        "obs-0010"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r11:eth1, the r11\u2013r03 link, and says packets are being dropped there rather than lost to congestion. It calls the loss \"random\" while the reference describes bursty loss. Both are packet loss, so the mechanism is compatible."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r11:eth1. It mentions r35:eth1, r01:eth5, the return-path queues and the endpoints only as healthy or not the cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1877,
+      "cached_input_tokens": 1786,
+      "output_tokens": 352,
+      "total_input_tokens": 3665,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.016790199999999998
+    }
+  }
+}

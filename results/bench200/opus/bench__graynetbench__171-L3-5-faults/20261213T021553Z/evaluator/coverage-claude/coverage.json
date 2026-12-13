@@ -1,0 +1,124 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r56:eth5 toward r61; damaged packets are discarded downstream."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r56:eth1 toward r01 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 3,
+        "fault": "Packet duplication on r62:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r61:eth1 toward r56 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 5,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth10 periodically."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth10",
+      "mechanism": "congestion",
+      "explanation": "The service is badly degraded. Two standard-workload probes gave 0.26 Mbps and 0.0 Mbps (obs-0002, obs-0039). Under the same workload, the healthy reference is about 38 Mbps (obs-0001), so the 20% tolerance is far exceeded.\n\nThings ruled out:\n- Basic reachability and the baseline path are normal. Idle ping is 10.1 ms with 0% loss, the same as the 10.1 ms reference (obs-0005).\n- Routing is the expected shortest path in both directions: r68:eth1 \u2192 r62:eth1 \u2192 r01:eth10 \u2192 r56:eth5 \u2192 r61:eth3, and back r61:eth1 \u2192 r56:eth1 \u2192 r01:eth11 \u2192 r62:eth6 \u2192 r68:eth3 (obs-0003, 0004, 0008-0013).\n- Neither endpoint is CPU-starved or throttled (obs-0006, obs-0007).\n- The other forward-path queues show no drops or backlog: r68:eth1, r62:eth1, r56:eth5 and r61:eth3 (obs-0014, 0015, 0017, 0018, 0043).\n\nThe bottleneck is the r01:eth10 \u2192 r56:eth1 link, which is full of unmanaged cross traffic:\n- Its queue stays full of about 560 KB (about 450 packets) in every sample, even when the service probe is not running (obs-0016, 0028, 0036, 0042).\n- Drops keep climbing while the service is idle: from 27,479 to 52,327 in about 67 seconds (obs-0016 \u2192 obs-0042), roughly 370-410 packets per second. The whole healthy reference run had only 86 drops on this interface (obs-0001).\n- The traffic comes in from the unmanaged network on r01:eth12 (10.3.0.0/24) at about 27 Mbps (obs-0020 \u2192 obs-0030). It goes out r01:eth10 and leaves r56 through eth6 to the unmanaged 10.4.0.0/24 network at about 20-25 Mbps (obs-0021, obs-0027, obs-0029).\n- Measured over the same windows, r01:eth10 sends only about 20-40 Mbps, about 27 Mbps on average (obs-0023/0028/0036/0042). That roughly matches the bandwidth the service flow had on its own when healthy. The cross traffic therefore takes the whole link and keeps its drop-tail queue full.\n- During the second probe, r01:eth10 was still full and dropping (obs-0042), while the downstream queues were clean. The service's TCP flow loses packets at this queue and gets almost none of the link's capacity. That explains the near-zero throughput and the higher loaded RTT (126 ms, obs-0039).\n\nA smaller observation: the return (ACK) path drops about 1-1.5% of packets on r61:eth1 and r56:eth1 without any queue backlog (obs-0024, 0031, 0037, 0040, 0041). During the last probe only 2 of about 111 ACKs were dropped, there and nowhere else, and this level of ACK loss cannot explain a collapse from 38 Mbps to nearly zero. I'm treating it as secondary, not a separate root cause.\n\nRoot cause: unmanaged traffic from 10.3.0.0/24 to 10.4.0.0/24 (entering at r01:eth12) is congesting the r01:eth10 \u2192 r56 link. The service flow loses heavily at that queue and its throughput collapses.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0039",
+        "obs-0005",
+        "obs-0003",
+        "obs-0004",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0006",
+        "obs-0007",
+        "obs-0014",
+        "obs-0015",
+        "obs-0017",
+        "obs-0018",
+        "obs-0016",
+        "obs-0023",
+        "obs-0028",
+        "obs-0036",
+        "obs-0042",
+        "obs-0020",
+        "obs-0030",
+        "obs-0021",
+        "obs-0027",
+        "obs-0029",
+        "obs-0024",
+        "obs-0031",
+        "obs-0037",
+        "obs-0040",
+        "obs-0041",
+        "obs-0043"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "r56:eth5 is listed only as a clean forward-path queue. No corruption is attributed to it."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "ACK drops on r56:eth1 with no backlog are noticed, but the answer explicitly says they are secondary and 'not a separate root cause', so it does not identify this as a cause."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "r62:eth1 is called clean, and duplication is never mentioned."
+      },
+      {
+        "index": 4,
+        "found": false,
+        "reason": "ACK drops on r61:eth1 with no backlog are noticed, but the answer dismisses them as secondary and not a root cause."
+      },
+      {
+        "index": 5,
+        "found": true,
+        "reason": "The answer names r01:eth10 as the cause: congestion from unmanaged cross traffic entering at r01:eth12."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only cause the answer blames is the r01:eth10 congestion, and that is in the reference.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2500,
+      "cached_input_tokens": 1786,
+      "output_tokens": 928,
+      "total_input_tokens": 4288,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0314252
+    }
+  }
+}

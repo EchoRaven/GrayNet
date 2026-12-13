@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated standard-workload probes of 4.7-7.1 Mbps against a ~38 Mbps healthy reference show clear degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0037",
+          "obs-0045"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "r01:eth2 is a valid fault location, but the answer misses r20:eth1, r37:eth2, r41:eth3 and r04:eth2. It also clears r37:eth2 by calling its drop counter (obs-0018) r84:eth1 and saying those drops are not a current cause.",
+        "evidence": [
+          "obs-0018",
+          "obs-0039",
+          "obs-0047",
+          "obs-0015"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Loss with zero backlog is correct for r01:eth2, but the answer blames the throughput collapse on that one loss alone. It omits duplication, the second loss point and the two return-path corruption faults that damage ACKs; the reference describes multiple concurrent mechanisms.",
+        "evidence": [
+          "obs-0015",
+          "obs-0038",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r01:eth2 drop deltas and the r01-tx/r52-rx match are supported. But the key exoneration relies on obs-0018, which the answer mislabels as r84:eth1 when it is actually r37:eth2 showing the same loss pattern. The answer never checks that counter over time to show whether it is still growing.",
+        "evidence": [
+          "obs-0015",
+          "obs-0038",
+          "obs-0046",
+          "obs-0048",
+          "obs-0051",
+          "obs-0018"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

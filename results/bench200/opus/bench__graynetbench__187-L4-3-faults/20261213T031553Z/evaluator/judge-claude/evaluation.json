@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput probes (0.52\u20133.81 Mbps) versus the ~38 Mbps healthy reference clearly establish degradation, beyond simple reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0032",
+          "obs-0042",
+          "obs-0048"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names all three affected interfaces on the route-verified forward path: r07:eth4, r14:eth1 and r01:eth2. r01:eth2 is hedged as a lower-confidence contributor, and the r07:eth2 decoy is not blamed.",
+        "evidence": [
+          "obs-0006",
+          "obs-0007",
+          "obs-0008",
+          "obs-0024",
+          "obs-0025",
+          "obs-0035",
+          "obs-0044"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Calling r07:eth4 random loss is acceptable. For r14:eth1, the answer says drops are not congestion and adds a 5 ms delay, which contradicts the reference cause: a very short queue overflowing on bursts. It treats r01:eth2 cross-traffic congestion as a possibly normal, hedged contributor rather than a cause. It also says extra queueing does not explain the drop, despite its own 112 ms queueing evidence.",
+        "evidence": [
+          "obs-0025",
+          "obs-0034",
+          "obs-0054",
+          "obs-0055",
+          "obs-0035"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Drop-counter deltas support loss at r07:eth4 and r14:eth1. However, zero overlimits and zero backlog are snapshots taken between probes and cannot rule out a short queue overflowing on bursts, so the 'not congestion' claim is unsupported. The answer cites obs-0057, which is not in the dossier. Its claim that queueing does not explain the drop conflicts with obs-0055 and obs-0035.",
+        "evidence": [
+          "obs-0045",
+          "obs-0049",
+          "obs-0046",
+          "obs-0050",
+          "obs-0055",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

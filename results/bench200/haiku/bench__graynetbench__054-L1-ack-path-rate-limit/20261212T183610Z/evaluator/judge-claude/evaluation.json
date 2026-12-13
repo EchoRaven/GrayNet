@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated probes of about 24.8 Mbps and about 143\u2013149 ms loaded RTT are well below the healthy reference of about 38 Mbps.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0071"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r04:eth3 on the forward path. The fault is at r03:eth1 (r03 toward r16) on the return path. r04:eth3 is the normal bottleneck named in the healthy reference, and its drop count matches the reference. The answer explicitly dismisses the r03/r16 leg as not faulty.",
+        "evidence": [
+          "obs-0001",
+          "obs-0065",
+          "obs-0088",
+          "obs-0073",
+          "obs-0075"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer labels the problem congestion, but its explanation is a forward data shaper at r04:eth3 plus a speculative ~7 Mbps cross flow. It does not identify the very low forwarding rate on the return-path egress, where acknowledgments queue and throttle the sender.",
+        "evidence": [
+          "obs-0072",
+          "obs-0073",
+          "obs-0075"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Cumulative overlimit and byte counters on r04:eth3 match healthy-reference behaviour and do not show a new fault there. The ~7 Mbps cross-flow claim comes from mixing cumulative counters and is unsupported. The answer dismisses the one-directional delay as transient jitter: r03 pinging r16 took 41.8 and 37.3 ms (obs-0073), while r16 pinging r03 was a steady 2 ms (obs-0075). That delay is evidence against its own conclusion.",
+        "evidence": [
+          "obs-0065",
+          "obs-0069",
+          "obs-0072",
+          "obs-0088",
+          "obs-0073",
+          "obs-0075",
+          "obs-0001"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

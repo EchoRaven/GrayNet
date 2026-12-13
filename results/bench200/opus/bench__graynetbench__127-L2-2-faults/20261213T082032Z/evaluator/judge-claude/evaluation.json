@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Its two throughput probes measured 5.2 and 10.3 Mbps, well below the healthy reference of about 38 Mbps. Loaded TCP RTT was about 275 ms, against 45\u2013100 ms in the reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places the delay on the r01\u2013r02 link and picks r02:eth1. However, it explicitly clears r20:eth4, calling it 'ordinary queueing, not a second fault'. r20:eth4 is actually the location of the second, independent fault (reordering toward r133). Clearing a faulty component makes the localization incomplete and partly wrong.",
+        "evidence": [
+          "obs-0034",
+          "obs-0035",
+          "obs-0036",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly explains that added delay on the r01\u2013r02 link limits how much data a single TCP flow can keep in flight. It misses the second cause, packet reordering on r20:eth4, which triggers spurious retransmissions. It also explicitly claims there is no second fault. That claim is false.",
+        "evidence": [
+          "obs-0030",
+          "obs-0033",
+          "obs-0034",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The hop-by-hop pings support the delay claim well. obs-0033 and obs-0030 show about 10 ms vs about 260 ms on either side of r01\u2013r02. obs-0034 and obs-0035 show about 250 ms between r01 and r02 directly. However, the routing claims cite observations not in the dossier (obs-0003, obs-0004, obs-0006 to obs-0011, obs-0013). Dismissing r20:eth4 relies on obs-0038, obs-0040, obs-0044 and obs-0049, which are also not supplied. The single supplied snapshot, obs-0051 (29-packet backlog, 0 drops), cannot rule out reordering. So the material claim of 'no second fault' is unsupported.",
+        "evidence": [
+          "obs-0030",
+          "obs-0033",
+          "obs-0034",
+          "obs-0035",
+          "obs-0051"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

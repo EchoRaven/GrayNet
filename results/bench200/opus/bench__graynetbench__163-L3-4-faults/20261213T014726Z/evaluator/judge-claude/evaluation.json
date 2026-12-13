@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at 5.5-6.5 Mbps versus a ~38 Mbps healthy reference clearly show degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0021",
+          "obs-0034"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly locates r46:eth3, r43:eth1 and r17:eth1, but misses the duplication on user-client:eth1 toward r55. One of four faulty components is not identified. The extra end-to-end duplicate in obs-0037, beyond the single duplicate on the r17 hop in obs-0039, hinted at it.",
+        "evidence": [
+          "obs-0015",
+          "obs-0028",
+          "obs-0039",
+          "obs-0037"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Calls the r46:eth3 drops random loss and explicitly rules out queue overflow, but the reference cause is a very short queue overflowing on bursts. The r43 ACK loss and r17 duplication are right, but the user-client duplication mechanism is missing.",
+        "evidence": [
+          "obs-0015",
+          "obs-0022",
+          "obs-0035",
+          "obs-0036",
+          "obs-0039"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The key claim of random loss rather than queue overflow rests on snapshots taken after the probes, showing zero backlog and zero overlimits. These cannot distinguish a tiny queue overflowing on bursts from random loss, so the conclusion is unsupported. The drop deltas and duplicate-ping evidence for the other causes are reasonable.",
+        "evidence": [
+          "obs-0015",
+          "obs-0022",
+          "obs-0035",
+          "obs-0028",
+          "obs-0036",
+          "obs-0037",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

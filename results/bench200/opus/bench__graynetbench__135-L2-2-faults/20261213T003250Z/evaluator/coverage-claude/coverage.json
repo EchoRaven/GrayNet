@@ -1,0 +1,81 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r03:eth1 toward r01, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on r05:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth2",
+      "mechanism": "delay",
+      "explanation": "Service is degraded. Three standard-workload probes gave 18.7, 16.0 and 18.7 Mbps with loaded TCP RTT of about 280\u2013300 ms (obs-0002, obs-0003, obs-0041). The healthy reference under the same workload is about 38 Mbps with loaded RTT of 46\u2013101 ms (obs-0001), so throughput is more than 50% below normal, well outside the 20% tolerance. Idle client-to-server ping is about 260 ms against a normal of about 10 ms (obs-0045). This is idle RTT compared with idle RTT, so the extra latency is not caused by the workload. Neither endpoint is busy: CPU is 0 with no throttling on both hosts (obs-0006, obs-0007). Routing is normal: hop-by-hop route lookups show the expected shortest path r150-r95-r47-r23-r11-r05-r01-r03-r07-r15-r31-r63-r127, and the return path follows the same links (obs-0004, obs-0005, obs-0008 to obs-0025). To find where the delay is added, I pinged single backbone links. r01 to r03 (10.200.4.2, the r01:eth2 to r03:eth1 link) takes about 250 ms (obs-0046). Neighbouring links each take about 0.07 ms: r01 to r05 (obs-0049), r01 to r02 (obs-0051) and r03 to r07 (obs-0050). Nearly all of the extra ~250 ms is therefore on the r01-r03 link. r01:eth2 is the egress queue on that link and also the normal bottleneck in the reference. During a probe it was the only forward-path queue that dropped packets (+123 drops; obs-0032 compared with obs-0043). The r150:eth1 drop count did not change (obs-0026, obs-0042, obs-0052), and r03:eth1 shows no drops (obs-0053). The unmanaged traffic ports that could add competing traffic (r01:eth6, r03:eth7, r95:eth5, r150:eth4) carried almost nothing (obs-0040, obs-0044, obs-0048, obs-0039), so this is not congestion from other traffic. Conclusion: a large added delay (about 250 ms) on the r01:eth2 to r03:eth1 link greatly increases the path's round-trip time. The single TCP flow sends faster only as acknowledgements come back, so a longer round trip directly lowers its throughput. Ping measures both directions together, so it cannot tell which side adds the delay. I attribute it to r01:eth2, the egress side that also shows the queue activity.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0041",
+        "obs-0045",
+        "obs-0046",
+        "obs-0049",
+        "obs-0050",
+        "obs-0051",
+        "obs-0006",
+        "obs-0007",
+        "obs-0018",
+        "obs-0020",
+        "obs-0032",
+        "obs-0043",
+        "obs-0042",
+        "obs-0053",
+        "obs-0048"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer places about 250 ms of added delay on the r01:eth2 to r03:eth1 link. That is the same link as the reference fault, seen from the other end, and the mechanism (delay) matches. The answer says ping cannot tell which direction adds the delay, but it still names the right link and mechanism."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer never mentions packet duplication or r05:eth1 as a cause. r01 to r05 appears only as a healthy neighbouring link with about 0.07 ms RTT."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component the answer blames is r01:eth2, which is the other end of the faulty r01-r03 link (fault 1). It names no other component as a cause, and it describes the cross-traffic ports and other links as healthy.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1899,
+      "cached_input_tokens": 1786,
+      "output_tokens": 582,
+      "total_input_tokens": 3687,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0215002
+    }
+  }
+}

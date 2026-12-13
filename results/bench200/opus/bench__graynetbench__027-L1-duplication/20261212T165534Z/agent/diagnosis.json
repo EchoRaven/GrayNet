@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "user-client:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Service is degraded. Four standard-workload probes measured about 25 Mbps (obs-0002, obs-0003, obs-0058, obs-0081). The healthy reference is about 38 Mbps (obs-0001), so throughput is about 34% lower, well past the 20% tolerance. Loaded TCP RTT (73-101 ms) is within the reference range of 47-101 ms, so added delay is not the cause. Endpoint CPU is low and not throttled (obs-0060, obs-0061).\n\nRoot cause: packets are being duplicated on the client edge link, at user-client:eth1 egress toward r28:eth2. The \"packet_loss\" label is the closest available category; the actual impairment is duplication, not loss.\n- An in-progress client flow on user-client showed dsack_dups:2842 against about 5690 data segments, with no retransmissions (bytes_sent = bytes_acked + unacked) (obs-0073). So about half of the data segments reached the receiver twice because the network copied them, not because TCP resent them.\n- Pinging the client's own gateway 10.1.0.1 also returned DUP replies (obs-0049), as did the end-to-end ping (obs-0005). That places the duplication on the user-client\u2194r28 link.\n- When the link was idle, the client's transmit counter exactly matched r28:eth2's receive counter (410203127 bytes, obs-0053/obs-0054). So the duplicate copies are already present on the wire as they leave user-client:eth1. Downstream hops (r24, r10, user-server) carry the same inflated byte counts (obs-0068, obs-0069, obs-0066).\n\nImpact: the duplicates use up capacity at the normal bottleneck, r26:eth1, which is the queue the reference also observed (obs-0001) and which is still dropping and over its limit (obs-0020, obs-0057, obs-0065, obs-0070). During one probe, user-server received about 22.3 MB on the wire (obs-0080 to obs-0082) but only about 12.6 MB of useful data (25.2 Mbps for 4 s, obs-0081). That is about 1.5-1.8 times the useful data. The bottleneck still runs at its usual capacity of about 38 Mbps, but roughly a third of it carries duplicate copies, which leaves about 25 Mbps for real data.\n\nRuled out:\n- Routing: the forward path (r28-r24-r22-r21-r13-r26-r10-r15-r12-r06-r16-r23) and return path (r23-r16-r06-r05-r02-r20-r26-r13-r21-r22-r24-r28) are shortest AS paths with correct lowest-router-ID tie-breaks (obs-0004 to obs-0019, obs-0034 to obs-0036).\n- Cross-traffic: interfaces toward the unmanaged traffic networks are idle (obs-0032, obs-0033, obs-0068, obs-0069).\n- Other queues: every other queue on either path is empty (obs-0022 to obs-0031, obs-0037 to obs-0047).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0058",
+    "obs-0081",
+    "obs-0005",
+    "obs-0049",
+    "obs-0073",
+    "obs-0053",
+    "obs-0054",
+    "obs-0080",
+    "obs-0082",
+    "obs-0057",
+    "obs-0065",
+    "obs-0070",
+    "obs-0019",
+    "obs-0032",
+    "obs-0033",
+    "obs-0068",
+    "obs-0069",
+    "obs-0060",
+    "obs-0061"
+  ]
+}

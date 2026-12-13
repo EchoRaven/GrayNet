@@ -1,0 +1,24 @@
+{
+  "detected": true,
+  "component": "r10:eth3",
+  "mechanism": "congestion",
+  "explanation": "Throughput is clearly below the healthy reference. Reference was about 37.8\u201338.0 Mbps (obs-0001). Five probes gave 28.5, 25.8, 4.6, 4.6 and 4.3 Mbps (obs-0002, 0007, 0044, 0055, 0056). That is a 25% drop at first and about an 88% drop later, so it is real degradation and gets worse over time. Idle ping client\u2192server is 10.2 ms (obs-0054), the same as the healthy idle RTT of 10.2 ms (obs-0001). Routes are stable and there is no sign of a fixed delay or a reroute. The forward path is r07\u2192r01\u2192r03\u2192r18\u2192r06\u2192r09\u2192r10\u2192r23\u2192r24\u2192r22\u2192r11\u2192r26\u2192r13\u2192r02 (obs-0005, 0008, 0011, 0014, 0016, 0018, 0020, 0017, 0019, 0012, 0009). The return path is the same set of routers in reverse (obs-0006, 0009, 0012, 0015, 0017, 0019, 0021). The BGP table on r10 shows 10.2.0.0/24 learned via r23 (obs-0023). The bottleneck is r10:eth3, the egress toward r23. It is also the queue named in the healthy reference. It carries the user flow plus unmanaged cross-traffic that enters on r10:eth4: r10 eth4 rx is about 342 MB and eth3 tx is about 778 MB (obs-0024), and r23 forwards about 402 MB out r23:eth3 to the unmanaged 10.4.0.0/24 network (obs-0037). The r10:eth3 queue drops keep rising. The cumulative count was 944 (obs-0022), then 1230 (obs-0043), 1451 (obs-0046) and 1909 (obs-0057). That is about 220 drops during a single 4-second probe, against 43 drops for the whole healthy reference run (obs-0001). Overlimits also keep rising, from 925k to 1.22M, and a 27.7 kB backlog was seen during a probe (obs-0046). TCP is therefore being repeatedly hit by tail drops, which holds the single flow far below its normal rate. I found no other cause. The first r07:eth1 queue reading showed overlimits of 24476 (obs-0025), but that counter did not change across a probe (obs-0042, obs-0045) and there were no drops, so r07:eth1 is not limiting the flow. Interface counters on r07, r10, r23, r13, r11, r02, r06, r24, r22, r18 and r09 show no errors or drops (obs-0010, 0024, 0037\u20130041, 0050\u20130053). Client and server CPU are idle and not throttled (obs-0047, obs-0048). The root cause is therefore congestion, caused by shared-link cross-traffic overloading r10:eth3. I could only read counters and could not see link capacity or queue configuration. A packet-loss or capacity fault on a hop without queue counters cannot be completely ruled out, but nothing observed supports one.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0007",
+    "obs-0044",
+    "obs-0055",
+    "obs-0056",
+    "obs-0054",
+    "obs-0022",
+    "obs-0043",
+    "obs-0046",
+    "obs-0057",
+    "obs-0024",
+    "obs-0037",
+    "obs-0023",
+    "obs-0042",
+    "obs-0045"
+  ]
+}

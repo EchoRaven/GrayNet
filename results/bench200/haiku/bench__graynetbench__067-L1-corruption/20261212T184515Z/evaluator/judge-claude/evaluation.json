@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~6-7 Mbps versus a ~38 Mbps healthy reference clearly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0073",
+          "obs-0074",
+          "obs-0084"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r16:eth2 on the r22:eth1\u2013r16:eth2 link, an accepted alias of the reference component; no unrelated component is blamed (r09:eth2 drops are correctly dismissed as baseline).",
+        "evidence": [
+          "obs-0028",
+          "obs-0057",
+          "obs-0080",
+          "obs-0087",
+          "obs-0039",
+          "obs-0091"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Diagnoses packet loss discarded at r16:eth2 receive side, limiting TCP throughput without queue buildup (low loaded RTT), consistent with the reference. Speculation about a policer is explicitly hedged as unconfirmed and does not contradict the loss mechanism.",
+        "evidence": [
+          "obs-0080",
+          "obs-0087",
+          "obs-0073",
+          "obs-0040"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Cited counters show rx 'dropped' on r16:eth2 increasing across probes while all other forward-path interfaces show zero; TX/RX packet counts match exactly across adjacent links; qdisc backlogs are zero; hosts are idle; routes confirm the path. Minor overstatement of loss rate does not undermine the claims.",
+        "evidence": [
+          "obs-0028",
+          "obs-0057",
+          "obs-0079",
+          "obs-0080",
+          "obs-0081",
+          "obs-0082",
+          "obs-0049",
+          "obs-0050",
+          "obs-0063",
+          "obs-0064",
+          "obs-0065",
+          "obs-0007",
+          "obs-0008",
+          "obs-0021",
+          "obs-0022"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,23 @@
+{
+  "detected": true,
+  "component": "r06:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is much lower than normal. Three probes under the standard workload measured 3.64, 3.72 and 3.66 Mbps (obs-0002, obs-0003, obs-0035). The healthy reference is about 38 Mbps (obs-0001), so this is roughly 90% below normal and far outside the 20% tolerance. Loaded TCP RTT is low, about 17-18 ms, compared with about 100 ms in the healthy reference. That rules out congestion or added delay as the cause: TCP cannot build a queue, which points to packet loss keeping its send window small. The endpoints are not the problem: client and server CPU use is close to zero with no throttling (obs-0006, obs-0007). Routing is normal. Hop-by-hop route lookups show the path r22-r08-r17-r06-r14-r01-r28-r20-r07-r18-r13-r16 in both directions (obs-0004, 0005, 0008-0022). This matches the healthy reference, whose bottleneck queue was r01:eth3. The forward path passes through r06:eth1, the egress from r06 to r14. Its qdisc showed 648 drops (obs-0026). After one more probe it showed 762 drops, an increase of 114 drops for 2,848 packets sent, or about 4% (obs-0036). During every reading it had 0 overlimits and 0 backlog. Drops on an empty queue that never hit its limit are not congestion drops; they are steady random loss. The qdisc's sent-packet counter (17,156) is much lower than the interface's transmit counter (89,496, obs-0038), which suggests the dropping qdisc was installed recently. Interface counters show no errors, and r14:eth2 received exactly what r06:eth1 transmitted (obs-0039). So the packets are dropped in r06's egress queue before they are sent, not on the wire. Meanwhile the normal bottleneck, r01:eth3, had no new drops (89 both times, the same as in the reference) and no backlog (obs-0028, obs-0037), so it is not limiting the flow. Every return-path egress queue showed no drops (obs-0040 to obs-0051). About 4% loss at about 17 ms RTT matches about 3.7 Mbps under the Mathis formula for TCP throughput. I found no second cause.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0035",
+    "obs-0006",
+    "obs-0007",
+    "obs-0010",
+    "obs-0013",
+    "obs-0026",
+    "obs-0036",
+    "obs-0038",
+    "obs-0039",
+    "obs-0028",
+    "obs-0037",
+    "obs-0051"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "detected": true,
+  "component": "r19:eth3",
+  "mechanism": "packet_loss",
+  "explanation": "Service throughput is well below normal. Four probes measured 9.1, 11.5, 6.0, 7.1 and 2.9 Mbps (obs-0002, 0003, 0024, 0034, 0065), against a healthy reference of about 38 Mbps (obs-0001). That is far outside the 20% tolerance. The loaded TCP RTT is only 11\u201315 ms, compared with 48\u2013100 ms in the healthy reference. So the flow is not building a queue: the cause is not congestion and not added delay. The endpoints are not overloaded. CPU use is tiny and there is no throttling (obs-0004, 0005, 0066, 0067). Routing is normal and the same in both directions: r13\u2192r05\u2192r09\u2192r07\u2192r11\u2192r06\u2192r01\u2192r19\u2192r08 (obs-0006 to 0014, 0044 to 0050). A live sender socket shows packet loss: bytes_retrans 47784 out of 670461 sent (about 7%), lost:11, cwnd:1, and RTO backoff 2 (obs-0068). To find where the loss happens, I compared counters at each hop. The links themselves lose nothing: transmit and receive counts match on both ends (for example obs-0062 and 0061, 0030 and 0031, 0084 and 0085). Inside r19, however, packets disappear. r19:eth1 had received 123498 packets, but r19:eth3 had transmitted only 120888 shortly afterward (obs-0083, 0084). The egress queue on r19:eth3, toward r08 and the server, keeps dropping packets. It showed 1424 drops out of 23994 sent (obs-0022), then 2774 drops out of 50010 sent (obs-0087). That is about 5.2% drops between the two readings, with zero overlimits and zero backlog. Drops with no queue building up and no rate-limit hits point to random packet loss, not overflow from congestion. Loss at that rate collapses a single TCP flow's congestion window, which explains the 3\u201311 Mbps results at near-idle RTT. Other queues are consistent with healthy operation. r11:eth1 has 48 drops, the same as in the reference (obs-0019, 0039). The r13:eth2 overlimits counter keeps rising, but it shows no drops (obs-0043). Idle pings over the r19\u2013r08 link succeed (obs-0088). This explains why basic connectivity still works while throughput is poor.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0024",
+    "obs-0034",
+    "obs-0065",
+    "obs-0066",
+    "obs-0068",
+    "obs-0014",
+    "obs-0022",
+    "obs-0087",
+    "obs-0083",
+    "obs-0084",
+    "obs-0085",
+    "obs-0019",
+    "obs-0088"
+  ]
+}

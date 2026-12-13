@@ -1,0 +1,53 @@
+{
+  "dossier": {
+    "reference_faults": [],
+    "reference_is_healthy": true,
+    "answer": {
+      "detected": false,
+      "component": null,
+      "mechanism": null,
+      "explanation": "The current measurements match the healthy reference, so I found no fault. The healthy reference (obs-0001) shows about 37.95\u201338.02 Mbps under the standard workload, with loaded TCP RTT between 40 and 102 ms. Four current throughput probes measured 37.91, 38.12, 37.92 and 38.03 Mbps (obs-0002, obs-0004, obs-0005, obs-0010). That is within 1% of the reference, well inside the 20% service limit. Loaded TCP RTT in those probes was 45\u2013102 ms, the same range as the reference. In the first idle ping (obs-0006), two of three replies took about 50 ms. That was brief, probably from queueing on the shared backbone right after the previous probe. A second ping (obs-0007) returned 10.2\u201310.3 ms with no loss, which matches the 10.24 ms reference. Routing looks normal. The forward route leaves r45 toward r44 (obs-0003). The ping TTL fits a 10-router path through r02 and r01. The return route leaves r30 toward r29 (obs-0009), which is what the lowest-router-ID tie-break predicts. On r02:eth1, the queue seen in the reference, the backlog was empty, with only a small number of total drops (obs-0008). This is consistent with normal shared-backbone use. Throughput, RTT, routing and queue state all look healthy, so the reported slowdown does not show up in current measurements.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0005",
+        "obs-0010",
+        "obs-0006",
+        "obs-0007",
+        "obs-0003",
+        "obs-0009",
+        "obs-0008"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer reports no fault (detected=false). It mentions brief ping latency and a few small queue drops on r02:eth1, but it calls both normal shared-backbone behavior and does not name either one as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1340,
+      "cached_input_tokens": 1786,
+      "output_tokens": 197,
+      "total_input_tokens": 3128,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0110052
+    }
+  }
+}

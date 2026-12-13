@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~25 Mbps vs ~38 Mbps healthy reference (~34% drop, beyond 20% allowance) with elevated loaded RTT establish degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names user-client:eth1 (client access link to r44:eth4), matching the reference component; backbone hops are shown clean and r04:eth1 queueing is treated as a downstream effect, not a separate fault.",
+        "evidence": [
+          "obs-0025",
+          "obs-0069",
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0029",
+          "obs-0030",
+          "obs-0031",
+          "obs-0070"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Although the structured label is packet_loss, the explanation explicitly states the fault is packet duplication, not loss, and that duplicates consume capacity on the shaped r04:eth1 bottleneck, which reduces goodput and causes queueing. This matches the reference mechanism (duplication causing downstream congestion).",
+        "evidence": [
+          "obs-0068",
+          "obs-0052",
+          "obs-0067"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Core claims are supported: high dsack_dups with almost no retransmits shows the network is duplicating segments; DUP! replies appear on client-originated pings including the first hop, and backbone/server pings show none; queue backlog and drops rise on r04:eth1; unmanaged ports are idle. Some cited IDs (obs-0036 to obs-0043, obs-0059 to obs-0062) are absent from the dossier, so ancillary claims resting only on them are unsupported, but the main diagnosis does not depend on them.",
+        "evidence": [
+          "obs-0068",
+          "obs-0025",
+          "obs-0033",
+          "obs-0034",
+          "obs-0006",
+          "obs-0069",
+          "obs-0013",
+          "obs-0052",
+          "obs-0067",
+          "obs-0053",
+          "obs-0055",
+          "obs-0056",
+          "obs-0057"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

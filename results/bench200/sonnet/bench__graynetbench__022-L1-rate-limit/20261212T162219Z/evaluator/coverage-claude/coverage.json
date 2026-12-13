@@ -1,0 +1,67 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A reduced forwarding rate on r34:eth2: the service queues there and caps near that rate. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r10:eth1",
+      "mechanism": "congestion",
+      "explanation": "Throughput is degraded. Four probes gave 22.6, 22.6, 22.8 and 22.6 Mbps (obs-0002, obs-0004, obs-0069, obs-0085). The healthy reference is about 38 Mbps in all five runs (obs-0001), so the service is about 40% low, well outside the 20% tolerance. The shortfall is steady, so it is not normal variation. Loaded TCP RTT is 131-142 ms, against a healthy reference of 43-107 ms (mean about 89 ms). Idle ping is not inflated: the minimum is 10.3 ms against a healthy 10.4 ms (obs-0034). Endpoint overload is unlikely. I did not run resource_probe, so the endpoints were not sampled directly.\n\nI traced the paths hop by hop with route lookups. Forward goes r10\u2192r34\u2192r22\u2192r08\u2192r32\u2192r18\u2192r29\u2192r24\u2192r21\u2192r27\u2192r15\u2192r07\u2192r25\u2192r26\u2192r30\u2192r03\u2192r14\u2192r04\u2192r06\u2192r16. The return path is different. Interface error and drop counters on the forward-path routers I checked (r10, r34, r22, r08, r32, r18, r29, r24, r21, r04, r06, r16) show no errors and essentially no drops.\n\nThe only queue with an active rate limit is r10:eth1, the egress toward r34 on the first backbone hop. Its overlimits counter keeps climbing: 15,918 at obs-0011, 19,559 at obs-0071 and 21,864 at obs-0086. That is about 2,300 per 4-second probe, with 0 drops and 0 backlog when sampled between probes. So the link is holding the flow down to about 22 Mbps by pacing packets, not by dropping them.\n\nr27:eth1 is the queue that limits the flow in the healthy reference (obs-0001). It now sits frozen at 142,446 overlimits and 82 drops across all probes (obs-0029, obs-0072, obs-0087). Those 82 drops match the reference. So r27:eth1 is no longer the limit, which shows the flow is being held below its normal rate upstream, at r10:eth1.\n\nr10:eth3, the unmanaged edge network, shows only about 11 packets of traffic (obs-0073), so there is no visible cross-traffic there. I did not find anything that explains why r10:eth1 is limited, so the cause is inferred from the counters, not observed directly.\n\nI can't fully rule out an unexplained fault at r34:eth2, which is the next hop. Its egress queue counters show no drops or overlimits (obs-0070, obs-0084), but it showed odd one-off ping delays: 208 ms in obs-0077, and 42 and 92 ms from r22 in obs-0081. A repeat ping from r34 was clean (obs-0080). I have no good evidence of a separate fault there. Routing looks normal: BGP is up and paths are consistent, with no loops. I found no packet-loss signature.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0069",
+        "obs-0085",
+        "obs-0011",
+        "obs-0071",
+        "obs-0086",
+        "obs-0029",
+        "obs-0072",
+        "obs-0087",
+        "obs-0034",
+        "obs-0073"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer blames r10:eth1, the egress from r10 toward r34. It treats r34:eth2 as a separate next hop and says it has 'no good evidence of a separate fault there'. It raises r34:eth2 only as something it can't fully rule out and never names it as the rate-limiting cause."
+      }
+    ],
+    "blamed_healthy_component": true,
+    "blamed_reason": "The answer names r10:eth1 (r10 toward r34) as the congestion or rate-limiting cause. That interface is not in the reference. The faulty interface is r34:eth2, which the answer itself describes as a different, downstream hop.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1946,
+      "cached_input_tokens": 1786,
+      "output_tokens": 601,
+      "total_input_tokens": 3734,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0221152
+    }
+  }
+}

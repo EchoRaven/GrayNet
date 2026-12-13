@@ -1,0 +1,88 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r41:eth1 toward r40."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on r04:eth1 toward r03; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r41:eth1",
+      "mechanism": "packet_loss",
+      "explanation": "Service is degraded. Under the standard single-flow workload, throughput was 6.27, 6.95, 5.23 and 4.94 Mbps (obs-0003, obs-0006, obs-0041, obs-0055). The healthy reference is about 38 Mbps (obs-0001), so this is roughly an 85% drop, far beyond the allowed 20%. Loaded TCP RTT stayed at about 10 ms, while the healthy loaded RTT is 46\u2013100 ms. That pattern means TCP keeps losing packets and shrinking its sending window before any queue builds. It does not look like congestion or added delay. The very first probe (obs-0002, 517 Mbps) appears to have run while r42's route to 10.2.0.0/24 was changing: the route was only 48 s old at obs-0035, and r42 eth2 shows a burst of forward traffic toward r43 (obs-0034). That sample was not repeated, so I treat it as a transient.\n\nForward path (obs-0004, 0007\u20130012): r42 eth1 \u2192 r41 eth1 \u2192 r40 \u2192 r04 \u2192 r03 eth1 \u2192 r02 eth8 \u2192 r51 \u2192 r52 \u2192 r53. Return path (obs-0005, 0013\u20130021, BGP in obs-0022): r53 \u2192 r52 \u2192 r51 \u2192 r02 \u2192 r01 \u2192 r05 \u2192 r44 \u2192 r43 \u2192 r42. The return path is a normal tie on AS-path length, won by the lower router ID. Both BGP sessions on r42 are Established (obs-0037).\n\nThe loss is in r41:eth1's egress qdisc, toward r40. Between obs-0038 and obs-0042, which spans one probe, it sent 1,986 packets and dropped 109 (about 5.5%). Between obs-0042 and obs-0056, which spans the next probe, it sent 4,177 and dropped 277 (about 6.6%). Both times there were zero overlimits and zero backlog, so packets are being dropped at random rather than because a queue is full. Its qdisc packet counter is far lower than the interface's total transmit count (obs-0024 vs obs-0032), which suggests this qdisc was attached recently. Over the same windows, r03:eth1 (the normal shaped bottleneck in the reference) and r42:eth1 recorded no new drops (obs-0039/0043/0057, obs-0040/0044). Return-path egress queues show no drops (obs-0047\u20130054). Both endpoints are idle with no CPU throttling (obs-0045, obs-0046). No second cause is supported.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0006",
+        "obs-0041",
+        "obs-0055",
+        "obs-0004",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0024",
+        "obs-0032",
+        "obs-0038",
+        "obs-0042",
+        "obs-0056",
+        "obs-0039",
+        "obs-0043",
+        "obs-0057",
+        "obs-0040",
+        "obs-0044",
+        "obs-0045",
+        "obs-0046",
+        "obs-0037",
+        "obs-0022"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r41:eth1 egress toward r40 as the cause and describes random packet loss there (drops with no overlimits or backlog). That matches the burst loss fault on this link."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "r04 appears only as a hop in the forward path. The answer never mentions packet duplication on r04:eth1 toward r03 or copies using up capacity downstream, and it says no second cause is supported."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component blamed is r41:eth1, which is a reference fault. The route change on r42 is described as a transient behind one outlier probe, not as a cause. r03:eth1, r42:eth1 and the return path are explicitly called healthy.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1902,
+      "cached_input_tokens": 1786,
+      "output_tokens": 453,
+      "total_input_tokens": 3690,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0189352
+    }
+  }
+}

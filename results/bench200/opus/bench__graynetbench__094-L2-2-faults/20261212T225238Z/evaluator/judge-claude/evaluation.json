@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three standard-workload probes measured 3.4, 6.0 and 5.0 Mbps. The healthy reference is about 38 Mbps, so throughput is down by far more than the 20% tolerance. The answer correctly reports degraded service, not just reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0020",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Cause 1 is placed on r04:eth2 toward r02. The per-hop pings support this: every other hop is under 0.1 ms or at the normal edge value, while the r04\u2013r02 link shows 2\u201317 ms in both directions. Cause 2 is placed where traffic enters r01:eth4 from r06, and the answer names the r06:eth1\u2013r01:eth4 link as the likely faulty segment. Both match the reference components or their aliases (r04:eth2, r06:eth1, r01:eth4). It does not blame endpoints or routing. Its loose wording 'loss inside r01' matches where the reference says damaged packets are discarded.",
+        "evidence": [
+          "obs-0040",
+          "obs-0041",
+          "obs-0042",
+          "obs-0043",
+          "obs-0044",
+          "obs-0045",
+          "obs-0016",
+          "obs-0035",
+          "obs-0050"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Cause 1 is identified as highly variable delay that reorders segments, which TCP treats as loss. That matches the reference. Cause 2 is identified as about 1% forward packet loss on the r06\u2192r01 ingress, with corruption that r01 then drops named as the fitting explanation. The answer hedges on corruption and does not confirm it, but the causal story (damaged or lost packets on that link, discarded at r01) is the same as the reference. It also correctly rules out congestion: loaded RTT is low and the r01:eth2 drop counter did not rise.",
+        "evidence": [
+          "obs-0042",
+          "obs-0045",
+          "obs-0009",
+          "obs-0024",
+          "obs-0002",
+          "obs-0035",
+          "obs-0050"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The jitter claim rests on per-hop pings in both directions, which isolate the r04\u2013r02 link from the other hops. The loss claim rests on before/after counter differences. Between obs-0016 and obs-0035, about 89 more packets entered r01:eth4 than left r01:eth2, and about 79 more between obs-0035 and obs-0050. The client-transmit versus server-receive counters show a similar loss rate. The unchanged r01:eth2 queue drops and the endpoint resource probes rule out congestion and host limits. Some side inferences are weak but not material: the 'recently reset queue' reasoning, and corruption itself, which is not directly proven by any checksum counter. The answer openly says it could not confirm corruption.",
+        "evidence": [
+          "obs-0016",
+          "obs-0035",
+          "obs-0050",
+          "obs-0032",
+          "obs-0033",
+          "obs-0052",
+          "obs-0053",
+          "obs-0024",
+          "obs-0028",
+          "obs-0030",
+          "obs-0042",
+          "obs-0045"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

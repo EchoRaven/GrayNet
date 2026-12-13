@@ -1,0 +1,74 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A traffic policer on r16:eth2 drops packets above a fixed rate with almost no queue, so drops rise while backlog stays near zero. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r16:eth2",
+      "mechanism": "congestion",
+      "explanation": "Throughput is about half of the healthy reference and fails the 20% tolerance. The bottleneck is the r16 egress toward r21 (10.200.120.0/30), which is rate-limited and tail-dropping traffic.\n\nMeasurements:\n- Throughput is 18.79 and 18.81 Mbps on two separate probes (obs-0003, obs-0050), against 37.4 to 38.1 Mbps in the five healthy references (obs-0002). That is roughly a 50% drop.\n- Loaded TCP RTT is 13.8 ms, against 47 to 99 ms in the healthy references (obs-0002). The healthy high RTT comes from a standing queue at r09:eth4 (up to 561 KB backlog). Now that queue is empty (obs-0022, obs-0052), so the limit is upstream of r09.\n- Idle ping is 11 ms (obs-0043), which is normal for the idle case. Endpoint CPU is low on both hosts (obs-0044, obs-0045), so endpoint overload is ruled out.\n\nPath tracing:\n- The forward path from r28 follows AS path 65012 65016 65021 65025 65001 65009 65030 65019 65013 65020 65026 65027 (obs-0011). The return path from r27 is the reverse (obs-0012).\n- In the forward direction, the traffic crosses r16 eth2 into r21. Interface counters show about 203 MB transmitted there (obs-0030), so the flow is really transiting it.\n\nEvidence at r16:eth2:\n- The egress qdisc shows 616 drops and 89,152 overlimits (obs-0015). Overlimits mean the configured rate is being exceeded.\n- Two probes later it shows 1,491 drops and 234,279 overlimits, with backlog present (obs-0051). Drops grew during the probes.\n- The ip-level drop count is 0 (obs-0053). The loss is a shaper/queue drop, not a physical or interface error.\n\nRuling out the other candidates:\n- r09:eth4 is the healthy bottleneck. Its drop count stayed at 42 (equal to the healthy reference) and its backlog is 0 (obs-0022, obs-0052). It is not the current cause.\n- The alternative equal-length BGP path via r22 (r16:eth3) is unshaped and carries essentially no data (obs-0041, obs-0047). r16 chooses r21 only by the router-ID tie-break (obs-0054: both paths are 10 AS hops, \"Router ID\" selection reason, no prepending). This is a contributing factor, because it keeps all traffic on the constrained link, but it is standard BGP tie-break behavior, not a separate fault.\n- The unmanaged traffic networks show negligible traffic on their attachments (obs-0006, obs-0029, obs-0034), so they do not explain the drop.\n\nMechanism: the link is capacity-limited, so offered load above the reduced rate produces tail drops and TCP backs off. The buffer is shallow, so RTT stays low rather than rising. The exact configured rate is not visible through the allowed tools. It is inferred from the observed ~19 Mbps ceiling.",
+      "evidence": [
+        "obs-0002",
+        "obs-0003",
+        "obs-0050",
+        "obs-0043",
+        "obs-0044",
+        "obs-0045",
+        "obs-0011",
+        "obs-0012",
+        "obs-0030",
+        "obs-0015",
+        "obs-0051",
+        "obs-0053",
+        "obs-0022",
+        "obs-0052",
+        "obs-0041",
+        "obs-0047",
+        "obs-0054",
+        "obs-0006",
+        "obs-0029",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r16:eth2 as the component. Although it is labeled 'congestion', the explanation describes rate limiting: the link is 'rate-limited and tail-dropping', overlimits grow with drops (the configured rate is being exceeded), and the shallow buffer keeps RTT low. That is compatible with a policer at the same interface."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "r09:eth4 and the unmanaged networks are explicitly ruled out. The BGP router-ID tie-break that steers traffic onto r16:eth2 is called a contributing factor but explicitly 'not a separate fault'. No other component is blamed.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2098,
+      "cached_input_tokens": 1786,
+      "output_tokens": 668,
+      "total_input_tokens": 3886,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0242152
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured about 19.9 and 17.9 Mbps against a healthy reference of about 38 Mbps, and loaded TCP RTT was well above the reference range.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0071"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "It correctly locates three faulty components: r82:eth2 (delay), r33:eth1 (jitter) and r33:eth2 (return-path loss). It wrongly blames nothing healthy. However, the diagnosis is incomplete: it does not identify the duplication on user-client:eth1 or the return-path loss on r05:eth2, and it tentatively ties the duplicate replies to the r33\u2013r32 link.",
+        "evidence": [
+          "obs-0039",
+          "obs-0033",
+          "obs-0062",
+          "obs-0074",
+          "obs-0028",
+          "obs-0048"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The return-path delay, the jitter causing reordering, and the ACK-path loss with no backlog all match the reference. The answer leaves the packet duplication unexplained (and wrongly guesses it is linked to the r33\u2013r32 impairment) and does not identify the second loss mechanism. Two of the five causal mechanisms are missing.",
+        "evidence": [
+          "obs-0063",
+          "obs-0028",
+          "obs-0052",
+          "obs-0053"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support each cause the answer claims. The steady 200 ms on r83\u2192r82 (obs-0039) contrasts with sub-0.1 ms on neighbouring hops (obs-0038, obs-0040). The r33\u2013r32 hop shows variable delay from both ends (obs-0033, obs-0079, obs-0080), and r33:eth1 has a backlog (obs-0014). The r33:eth2 drop counter keeps rising with no backlog (obs-0062, obs-0067, obs-0074). The client socket shows reordering and a high minrtt (obs-0063). Caveat: the answer also cites several observation IDs that are not in the dossier (obs-0005\u20130009, 0032, 0034\u20130037, 0041, 0044, 0078).",
+        "evidence": [
+          "obs-0039",
+          "obs-0038",
+          "obs-0040",
+          "obs-0033",
+          "obs-0079",
+          "obs-0080",
+          "obs-0014",
+          "obs-0062",
+          "obs-0067",
+          "obs-0074",
+          "obs-0063",
+          "obs-0077"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

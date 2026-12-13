@@ -1,0 +1,91 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured about 16\u201319 Mbps, while the healthy reference was about 38 Mbps. That is well outside the 20% tolerance, so the claim does not rest on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty components, r22:eth1 (the r22\u2013r21 link) and r15:eth2 (the r15\u2013r14 link), which match the reference. It also clears the peer interfaces r21:eth2 and r14:eth2, the other path links and the r04:eth1 bottleneck without blaming unrelated components.",
+        "evidence": [
+          "obs-0051",
+          "obs-0068",
+          "obs-0070",
+          "obs-0055",
+          "obs-0069",
+          "obs-0071",
+          "obs-0058",
+          "obs-0059",
+          "obs-0052",
+          "obs-0053",
+          "obs-0054",
+          "obs-0056"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies two independent faults that each add large, fluctuating delay (jitter) on an egress interface. It says this jitter can reorder packets and limits the single TCP flow. That matches the reference's 'multiple' jitter/reordering diagnosis. It also explains why congestion, routing and link errors are not the cause.",
+        "evidence": [
+          "obs-0043",
+          "obs-0068",
+          "obs-0069",
+          "obs-0024",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Link pings from both ends show variable delay on exactly the two named links (about 9\u201335 ms and 4\u201316 ms), while the other path links answer in under 0.1 ms. Queue counters on r22:eth1 and r15:eth2 advance, while the peer queues show zero. The unchanged r04 drop count and the lower loaded RTT rule out congestion at the normal bottleneck. Two minor claims are not fully backed. First, no observation compares r15's interface counters with its queue counters. Second, nothing shows that no traffic was running when obs-0022 recorded a backlog. Neither gap affects the core claims.",
+        "evidence": [
+          "obs-0049",
+          "obs-0050",
+          "obs-0051",
+          "obs-0055",
+          "obs-0057",
+          "obs-0060",
+          "obs-0064",
+          "obs-0067",
+          "obs-0068",
+          "obs-0069",
+          "obs-0070",
+          "obs-0071",
+          "obs-0045",
+          "obs-0047",
+          "obs-0058",
+          "obs-0059",
+          "obs-0024",
+          "obs-0046",
+          "obs-0004",
+          "obs-0008",
+          "obs-0010",
+          "obs-0014"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

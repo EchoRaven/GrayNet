@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured about 18-19 Mbps, while the healthy reference was about 38 Mbps, so throughput is far outside the 20% tolerance. Loaded TCP RTT was also much higher than in the reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0042"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r14:eth1, which matches the reference component. The supplied per-hop pings support this: routers up to r01 answer in under 1 ms, but r14's link address and the path from r14 to r01 add about 250 ms. The server side is fast. The answer considers the r27:eth2 queue but does not blame it, because the healthy reference shows the same queue.",
+        "evidence": [
+          "obs-0053",
+          "obs-0055",
+          "obs-0056",
+          "obs-0057",
+          "obs-0058",
+          "obs-0001",
+          "obs-0026"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a fixed added delay on r14:eth1, in the return (ACK) direction. It explains that this delay raises RTT, so a single TCP flow cannot fill the pipe and throughput falls. This matches the reference mechanism.",
+        "evidence": [
+          "obs-0044",
+          "obs-0012",
+          "obs-0060",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the main claims. Idle RTT is a steady 260 ms with almost no jitter (obs-0044). The per-hop pings show a jump to about 250 ms at the r01-r14 link. The r14:eth1 qdisc holds a persistent backlog of small packets (ACK-sized) with zero drops, while r01:eth2 shows no backlog. Together these favor a delay stage over congestion or loss. Some IDs named in the explanation (obs-0008, obs-0009, obs-0013, obs-0046, obs-0052, obs-0054) are not in the dossier, so the side claims they back are unsupported. The causal diagnosis does not depend on them.",
+        "evidence": [
+          "obs-0044",
+          "obs-0053",
+          "obs-0055",
+          "obs-0057",
+          "obs-0058",
+          "obs-0012",
+          "obs-0060",
+          "obs-0040"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

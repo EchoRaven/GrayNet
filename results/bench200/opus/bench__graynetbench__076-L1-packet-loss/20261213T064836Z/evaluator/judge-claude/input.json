@@ -1,0 +1,423 @@
+{
+  "reference": {
+    "anomaly": true,
+    "component": "r87:eth2",
+    "mechanism": "packet_loss",
+    "component_aliases": [
+      "r178:eth3"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "Random packet loss on r87:eth2 toward r178; its drop counter rises without a queue backlog. Exact rates, values, and schedules are not required."
+  },
+  "incident": "Users report poor throughput from the client network to the server network. Basic connectivity is working.",
+  "environment": "# Network operations context\n\nThe managed network has 182 FRR routers (`r01` to `r182`) and two Linux hosts,\n`user-client` and `user-server`. The service sends TCP traffic from `10.1.0.2` to `10.2.0.2`.\n`user-client` attaches to `r72` and `user-server` attaches to `r15`.\n\nUnder the standard single-flow workload, healthy throughput is normally approximately 40 Mbps.\nThe service expects throughput to remain within 20% of its measured healthy reference under the same workload.\nCompare repeated samples to distinguish degradation from normal variation.\nIdle ping RTT is normally approximately 10 ms.\nThe standard TCP workload can increase RTT and queue occupancy during normal operation.\nBackbone link capacities differ, and several unmanaged traffic networks share the backbone.\nInterface counters still show their traffic.\n\nUse `healthy_reference` to compare measurements under the same workload.\nCompare idle ping RTT with idle ping RTT, and loaded TCP RTT with loaded TCP RTT.\nDo not use idle RTT as a target for loaded latency.\nAn established routing session or successful ping alone does not establish acceptable service performance.\n\nEvery router is its own BGP autonomous system (AS 65001 for `r01` through AS 65182 for `r182`).\nRouters peer over eBGP on every backbone link. Best paths use the shortest AS path, and ties\nprefer the peer with the lowest router ID. The forward and return paths need not be the same.\nMultiple problems can be present at the same time. Report every cause you can support.\n\n## Backbone links\n\n| Endpoint | Address | Endpoint | Address |\n| --- | --- | --- | --- |\n| r01:eth1 | 10.200.0.1/30 | r25:eth1 | 10.200.0.2/30 |\n| r01:eth2 | 10.200.4.1/30 | r39:eth1 | 10.200.4.2/30 |\n| r02:eth1 | 10.200.8.1/30 | r67:eth1 | 10.200.8.2/30 |\n| r02:eth2 | 10.200.12.1/30 | r97:eth1 | 10.200.12.2/30 |\n| r02:eth3 | 10.200.16.1/30 | r136:eth1 | 10.200.16.2/30 |\n| r03:eth1 | 10.200.20.1/30 | r12:eth1 | 10.200.20.2/30 |\n| r03:eth2 | 10.200.24.1/30 | r172:eth1 | 10.200.24.2/30 |\n| r04:eth1 | 10.200.28.1/30 | r154:eth1 | 10.200.28.2/30 |\n| r05:eth1 | 10.200.32.1/30 | r26:eth1 | 10.200.32.2/30 |\n| r05:eth2 | 10.200.36.1/30 | r45:eth1 | 10.200.36.2/30 |\n| r05:eth3 | 10.200.40.1/30 | r90:eth1 | 10.200.40.2/30 |\n| r05:eth4 | 10.200.44.1/30 | r163:eth1 | 10.200.44.2/30 |\n| r06:eth1 | 10.200.48.1/30 | r19:eth1 | 10.200.48.2/30 |\n| r06:eth2 | 10.200.52.1/30 | r90:eth2 | 10.200.52.2/30 |\n| r06:eth3 | 10.200.56.1/30 | r135:eth1 | 10.200.56.2/30 |\n| r07:eth1 | 10.200.60.1/30 | r11:eth1 | 10.200.60.2/30 |\n| r07:eth2 | 10.200.64.1/30 | r23:eth1 | 10.200.64.2/30 |\n| r08:eth1 | 10.200.68.1/30 | r75:eth1 | 10.200.68.2/30 |\n| r09:eth1 | 10.200.72.1/30 | r86:eth1 | 10.200.72.2/30 |\n| r09:eth2 | 10.200.76.1/30 | r89:eth1 | 10.200.76.2/30 |\n| r09:eth3 | 10.200.80.1/30 | r98:eth1 | 10.200.80.2/30 |\n| r09:eth4 | 10.200.84.1/30 | r117:eth1 | 10.200.84.2/30 |\n| r09:eth5 | 10.200.88.1/30 | r182:eth1 | 10.200.88.2/30 |\n| r10:eth1 | 10.200.92.1/30 | r53:eth1 | 10.200.92.2/30 |\n| r10:eth2 | 10.200.96.1/30 | r137:eth1 | 10.200.96.2/30 |\n| r10:eth3 | 10.200.100.1/30 | r161:eth1 | 10.200.100.2/30 |\n| r11:eth2 | 10.200.104.1/30 | r93:eth1 | 10.200.104.2/30 |\n| r11:eth3 | 10.200.108.1/30 | r132:eth1 | 10.200.108.2/30 |\n| r12:eth2 | 10.200.112.1/30 | r43:eth1 | 10.200.112.2/30 |\n| r12:eth3 | 10.200.116.1/30 | r172:eth2 | 10.200.116.2/30 |\n| r13:eth1 | 10.200.120.1/30 | r16:eth1 | 10.200.120.2/30 |\n| r13:eth2 | 10.200.124.1/30 | r21:eth1 | 10.200.124.2/30 |\n| r13:eth3 | 10.200.128.1/30 | r96:eth1 | 10.200.128.2/30 |\n| r13:eth4 | 10.200.132.1/30 | r123:eth1 | 10.200.132.2/30 |\n| r14:eth1 | 10.200.136.1/30 | r55:eth1 | 10.200.136.2/30 |\n| r14:eth2 | 10.200.140.1/30 | r81:eth1 | 10.200.140.2/30 |\n| r14:eth3 | 10.200.144.1/30 | r106:eth1 | 10.200.144.2/30 |\n| r14:eth4 | 10.200.148.1/30 | r131:eth1 | 10.200.148.2/30 |\n| r15:eth1 | 10.200.152.1/30 | r66:eth1 | 10.200.152.2/30 |\n| r15:eth2 | 10.200.156.1/30 | r178:eth1 | 10.200.156.2/30 |\n| r16:eth2 | 10.200.160.1/30 | r96:eth2 | 10.200.160.2/30 |\n| r16:eth3 | 10.200.164.1/30 | r123:eth2 | 10.200.164.2/30 |\n| r17:eth1 | 10.200.168.1/30 | r54:eth1 | 10.200.168.2/30 |\n| r17:eth2 | 10.200.172.1/30 | r72:eth1 | 10.200.172.2/30 |\n| r17:eth3 | 10.200.176.1/30 | r139:eth1 | 10.200.176.2/30 |\n| r17:eth4 | 10.200.180.1/30 | r155:eth1 | 10.200.180.2/30 |\n| r18:eth1 | 10.200.184.1/30 | r79:eth1 | 10.200.184.2/30 |\n| r18:eth2 | 10.200.188.1/30 | r80:eth1 | 10.200.188.2/30 |\n| r18:eth3 | 10.200.192.1/30 | r123:eth3 | 10.200.192.2/30 |\n| r19:eth2 | 10.200.196.1/30 | r65:eth1 | 10.200.196.2/30 |\n| r19:eth3 | 10.200.200.1/30 | r143:eth1 | 10.200.200.2/30 |\n| r19:eth4 | 10.200.204.1/30 | r165:eth1 | 10.200.204.2/30 |\n| r20:eth1 | 10.200.208.1/30 | r110:eth1 | 10.200.208.2/30 |\n| r20:eth2 | 10.200.212.1/30 | r139:eth2 | 10.200.212.2/30 |\n| r21:eth2 | 10.200.216.1/30 | r79:eth2 | 10.200.216.2/30 |\n| r21:eth3 | 10.200.220.1/30 | r126:eth1 | 10.200.220.2/30 |\n| r21:eth4 | 10.200.224.1/30 | r128:eth1 | 10.200.224.2/30 |\n| r22:eth1 | 10.200.228.1/30 | r59:eth1 | 10.200.228.2/30 |\n| r22:eth2 | 10.200.232.1/30 | r99:eth1 | 10.200.232.2/30 |\n| r22:eth3 | 10.200.236.1/30 | r174:eth1 | 10.200.236.2/30 |\n| r23:eth2 | 10.200.240.1/30 | r50:eth1 | 10.200.240.2/30 |\n| r24:eth1 | 10.200.244.1/30 | r32:eth1 | 10.200.244.2/30 |\n| r24:eth2 | 10.200.248.1/30 | r92:eth1 | 10.200.248.2/30 |\n| r24:eth3 | 10.200.252.1/30 | r109:eth1 | 10.200.252.2/30 |\n| r24:eth4 | 10.201.0.1/30 | r134:eth1 | 10.201.0.2/30 |\n| r25:eth2 | 10.201.4.1/30 | r88:eth1 | 10.201.4.2/30 |\n| r25:eth3 | 10.201.8.1/30 | r147:eth1 | 10.201.8.2/30 |\n| r25:eth4 | 10.201.12.1/30 | r157:eth1 | 10.201.12.2/30 |\n| r26:eth2 | 10.201.16.1/30 | r45:eth2 | 10.201.16.2/30 |\n| r26:eth3 | 10.201.20.1/30 | r90:eth3 | 10.201.20.2/30 |\n| r26:eth4 | 10.201.24.1/30 | r163:eth2 | 10.201.24.2/30 |\n| r27:eth1 | 10.201.28.1/30 | r29:eth1 | 10.201.28.2/30 |\n| r27:eth2 | 10.201.32.1/30 | r63:eth1 | 10.201.32.2/30 |\n| r27:eth3 | 10.201.36.1/30 | r176:eth1 | 10.201.36.2/30 |\n| r28:eth1 | 10.201.40.1/30 | r62:eth1 | 10.201.40.2/30 |\n| r28:eth2 | 10.201.44.1/30 | r103:eth1 | 10.201.44.2/30 |\n| r28:eth3 | 10.201.48.1/30 | r130:eth1 | 10.201.48.2/30 |\n| r29:eth2 | 10.201.52.1/30 | r63:eth2 | 10.201.52.2/30 |\n| r29:eth3 | 10.201.56.1/30 | r103:eth2 | 10.201.56.2/30 |\n| r29:eth4 | 10.201.60.1/30 | r171:eth1 | 10.201.60.2/30 |\n| r29:eth5 | 10.201.64.1/30 | r176:eth2 | 10.201.64.2/30 |\n| r30:eth1 | 10.201.68.1/30 | r73:eth1 | 10.201.68.2/30 |\n| r31:eth1 | 10.201.72.1/30 | r83:eth1 | 10.201.72.2/30 |\n| r31:eth2 | 10.201.76.1/30 | r104:eth1 | 10.201.76.2/30 |\n| r32:eth2 | 10.201.80.1/30 | r92:eth2 | 10.201.80.2/30 |\n| r32:eth3 | 10.201.84.1/30 | r134:eth2 | 10.201.84.2/30 |\n| r32:eth4 | 10.201.88.1/30 | r170:eth1 | 10.201.88.2/30 |\n| r33:eth1 | 10.201.92.1/30 | r52:eth1 | 10.201.92.2/30 |\n| r33:eth2 | 10.201.96.1/30 | r83:eth2 | 10.201.96.2/30 |\n| r33:eth3 | 10.201.100.1/30 | r146:eth1 | 10.201.100.2/30 |\n| r34:eth1 | 10.201.104.1/30 | r110:eth2 | 10.201.104.2/30 |\n| r34:eth2 | 10.201.108.1/30 | r150:eth1 | 10.201.108.2/30 |\n| r34:eth3 | 10.201.112.1/30 | r153:eth1 | 10.201.112.2/30 |\n| r34:eth4 | 10.201.116.1/30 | r169:eth1 | 10.201.116.2/30 |\n| r35:eth1 | 10.201.120.1/30 | r107:eth1 | 10.201.120.2/30 |\n| r35:eth2 | 10.201.124.1/30 | r164:eth1 | 10.201.124.2/30 |\n| r36:eth1 | 10.201.128.1/30 | r105:eth1 | 10.201.128.2/30 |\n| r36:eth2 | 10.201.132.1/30 | r115:eth1 | 10.201.132.2/30 |\n| r36:eth3 | 10.201.136.1/30 | r152:eth1 | 10.201.136.2/30 |\n| r37:eth1 | 10.201.140.1/30 | r70:eth1 | 10.201.140.2/30 |\n| r37:eth2 | 10.201.144.1/30 | r88:eth2 | 10.201.144.2/30 |\n| r37:eth3 | 10.201.148.1/30 | r135:eth2 | 10.201.148.2/30 |\n| r38:eth1 | 10.201.152.1/30 | r53:eth2 | 10.201.152.2/30 |\n| r38:eth2 | 10.201.156.1/30 | r56:eth1 | 10.201.156.2/30 |\n| r38:eth3 | 10.201.160.1/30 | r89:eth2 | 10.201.160.2/30 |\n| r38:eth4 | 10.201.164.1/30 | r112:eth1 | 10.201.164.2/30 |\n| r39:eth2 | 10.201.168.1/30 | r48:eth1 | 10.201.168.2/30 |\n| r39:eth3 | 10.201.172.1/30 | r107:eth2 | 10.201.172.2/30 |\n| r39:eth4 | 10.201.176.1/30 | r116:eth1 | 10.201.176.2/30 |\n| r40:eth1 | 10.201.180.1/30 | r76:eth1 | 10.201.180.2/30 |\n| r40:eth2 | 10.201.184.1/30 | r94:eth1 | 10.201.184.2/30 |\n| r40:eth3 | 10.201.188.1/30 | r117:eth2 | 10.201.188.2/30 |\n| r40:eth4 | 10.201.192.1/30 | r148:eth1 | 10.201.192.2/30 |\n| r41:eth1 | 10.201.196.1/30 | r91:eth1 | 10.201.196.2/30 |\n| r41:eth2 | 10.201.200.1/30 | r120:eth1 | 10.201.200.2/30 |\n| r42:eth1 | 10.201.204.1/30 | r44:eth1 | 10.201.204.2/30 |\n| r42:eth2 | 10.201.208.1/30 | r128:eth2 | 10.201.208.2/30 |\n| r42:eth3 | 10.201.212.1/30 | r140:eth1 | 10.201.212.2/30 |\n| r42:eth4 | 10.201.216.1/30 | r142:eth1 | 10.201.216.2/30 |\n| r43:eth2 | 10.201.220.1/30 | r141:eth1 | 10.201.220.2/30 |\n| r43:eth3 | 10.201.224.1/30 | r172:eth3 | 10.201.224.2/30 |\n| r43:eth4 | 10.201.228.1/30 | r181:eth1 | 10.201.228.2/30 |\n| r44:eth2 | 10.201.232.1/30 | r128:eth3 | 10.201.232.2/30 |\n| r44:eth3 | 10.201.236.1/30 | r135:eth3 | 10.201.236.2/30 |\n| r45:eth3 | 10.201.240.1/30 | r97:eth2 | 10.201.240.2/30 |\n| r46:eth1 | 10.201.244.1/30 | r58:eth1 | 10.201.244.2/30 |\n| r46:eth2 | 10.201.248.1/30 | r69:eth1 | 10.201.248.2/30 |\n| r47:eth1 | 10.201.252.1/30 | r77:eth1 | 10.201.252.2/30 |\n| r47:eth2 | 10.202.0.1/30 | r78:eth1 | 10.202.0.2/30 |\n| r47:eth3 | 10.202.4.1/30 | r111:eth1 | 10.202.4.2/30 |\n| r47:eth4 | 10.202.8.1/30 | r124:eth1 | 10.202.8.2/30 |\n| r48:eth2 | 10.202.12.1/30 | r88:eth3 | 10.202.12.2/30 |\n| r48:eth3 | 10.202.16.1/30 | r105:eth2 | 10.202.16.2/30 |\n| r48:eth4 | 10.202.20.1/30 | r151:eth1 | 10.202.20.2/30 |\n| r49:eth1 | 10.202.24.1/30 | r125:eth1 | 10.202.24.2/30 |\n| r49:eth2 | 10.202.28.1/30 | r180:eth1 | 10.202.28.2/30 |\n| r50:eth2 | 10.202.32.1/30 | r115:eth2 | 10.202.32.2/30 |\n| r51:eth1 | 10.202.36.1/30 | r68:eth1 | 10.202.36.2/30 |\n| r51:eth2 | 10.202.40.1/30 | r71:eth1 | 10.202.40.2/30 |\n| r51:eth3 | 10.202.44.1/30 | r158:eth1 | 10.202.44.2/30 |\n| r51:eth4 | 10.202.48.1/30 | r168:eth1 | 10.202.48.2/30 |\n| r52:eth2 | 10.202.52.1/30 | r83:eth3 | 10.202.52.2/30 |\n| r53:eth3 | 10.202.56.1/30 | r89:eth3 | 10.202.56.2/30 |\n| r54:eth2 | 10.202.60.1/30 | r120:eth2 | 10.202.60.2/30 |\n| r54:eth3 | 10.202.64.1/30 | r149:eth1 | 10.202.64.2/30 |\n| r54:eth4 | 10.202.68.1/30 | r155:eth2 | 10.202.68.2/30 |\n| r55:eth2 | 10.202.72.1/30 | r108:eth1 | 10.202.72.2/30 |\n| r55:eth3 | 10.202.76.1/30 | r131:eth2 | 10.202.76.2/30 |\n| r56:eth2 | 10.202.80.1/30 | r60:eth1 | 10.202.80.2/30 |\n| r56:eth3 | 10.202.84.1/30 | r65:eth2 | 10.202.84.2/30 |\n| r56:eth4 | 10.202.88.1/30 | r112:eth2 | 10.202.88.2/30 |\n| r57:eth1 | 10.202.92.1/30 | r81:eth2 | 10.202.92.2/30 |\n| r57:eth2 | 10.202.96.1/30 | r129:eth1 | 10.202.96.2/30 |\n| r57:eth3 | 10.202.100.1/30 | r133:eth1 | 10.202.100.2/30 |\n| r57:eth4 | 10.202.104.1/30 | r156:eth1 | 10.202.104.2/30 |\n| r58:eth2 | 10.202.108.1/30 | r69:eth2 | 10.202.108.2/30 |\n| r59:eth2 | 10.202.112.1/30 | r174:eth2 | 10.202.112.2/30 |\n| r60:eth2 | 10.202.116.1/30 | r61:eth1 | 10.202.116.2/30 |\n| r60:eth3 | 10.202.120.1/30 | r65:eth3 | 10.202.120.2/30 |\n| r60:eth4 | 10.202.124.1/30 | r167:eth1 | 10.202.124.2/30 |\n| r61:eth2 | 10.202.128.1/30 | r112:eth3 | 10.202.128.2/30 |\n| r61:eth3 | 10.202.132.1/30 | r167:eth2 | 10.202.132.2/30 |\n| r61:eth4 | 10.202.136.1/30 | r173:eth1 | 10.202.136.2/30 |\n| r62:eth2 | 10.202.140.1/30 | r143:eth2 | 10.202.140.2/30 |\n| r63:eth3 | 10.202.144.1/30 | r103:eth3 | 10.202.144.2/30 |\n| r64:eth1 | 10.202.148.1/30 | r163:eth3 | 10.202.148.2/30 |\n| r65:eth4 | 10.202.152.1/30 | r112:eth4 | 10.202.152.2/30 |\n| r65:eth5 | 10.202.156.1/30 | r167:eth3 | 10.202.156.2/30 |\n| r66:eth2 | 10.202.160.1/30 | r178:eth2 | 10.202.160.2/30 |\n| r67:eth2 | 10.202.164.1/30 | r97:eth3 | 10.202.164.2/30 |\n| r67:eth3 | 10.202.168.1/30 | r136:eth2 | 10.202.168.2/30 |\n| r68:eth2 | 10.202.172.1/30 | r156:eth2 | 10.202.172.2/30 |\n| r68:eth3 | 10.202.176.1/30 | r170:eth2 | 10.202.176.2/30 |\n| r69:eth3 | 10.202.180.1/30 | r98:eth2 | 10.202.180.2/30 |\n| r69:eth4 | 10.202.184.1/30 | r120:eth3 | 10.202.184.2/30 |\n| r70:eth2 | 10.202.188.1/30 | r88:eth4 | 10.202.188.2/30 |\n| r70:eth3 | 10.202.192.1/30 | r135:eth4 | 10.202.192.2/30 |\n| r71:eth2 | 10.202.196.1/30 | r156:eth3 | 10.202.196.2/30 |\n| r71:eth3 | 10.202.200.1/30 | r175:eth1 | 10.202.200.2/30 |\n| r73:eth2 | 10.202.204.1/30 | r111:eth2 | 10.202.204.2/30 |\n| r73:eth3 | 10.202.208.1/30 | r160:eth1 | 10.202.208.2/30 |\n| r74:eth1 | 10.202.212.1/30 | r127:eth1 | 10.202.212.2/30 |\n| r74:eth2 | 10.202.216.1/30 | r166:eth1 | 10.202.216.2/30 |\n| r75:eth2 | 10.202.220.1/30 | r145:eth1 | 10.202.220.2/30 |\n| r75:eth3 | 10.202.224.1/30 | r149:eth2 | 10.202.224.2/30 |\n| r76:eth2 | 10.202.228.1/30 | r95:eth1 | 10.202.228.2/30 |\n| r76:eth3 | 10.202.232.1/30 | r148:eth2 | 10.202.232.2/30 |\n| r77:eth2 | 10.202.236.1/30 | r82:eth1 | 10.202.236.2/30 |\n| r77:eth3 | 10.202.240.1/30 | r124:eth2 | 10.202.240.2/30 |\n| r77:eth4 | 10.202.244.1/30 | r129:eth2 | 10.202.244.2/30 |\n| r78:eth2 | 10.202.248.1/30 | r160:eth2 | 10.202.248.2/30 |\n| r79:eth3 | 10.202.252.1/30 | r126:eth2 | 10.202.252.2/30 |\n| r80:eth2 | 10.203.0.1/30 | r84:eth1 | 10.203.0.2/30 |\n| r80:eth3 | 10.203.4.1/30 | r123:eth4 | 10.203.4.2/30 |\n| r81:eth3 | 10.203.8.1/30 | r133:eth2 | 10.203.8.2/30 |\n| r82:eth2 | 10.203.12.1/30 | r124:eth3 | 10.203.12.2/30 |\n| r82:eth3 | 10.203.16.1/30 | r129:eth3 | 10.203.16.2/30 |\n| r82:eth4 | 10.203.20.1/30 | r133:eth3 | 10.203.20.2/30 |\n| r83:eth4 | 10.203.24.1/30 | r146:eth2 | 10.203.24.2/30 |\n| r84:eth2 | 10.203.28.1/30 | r86:eth2 | 10.203.28.2/30 |\n| r85:eth1 | 10.203.32.1/30 | r94:eth2 | 10.203.32.2/30 |\n| r85:eth2 | 10.203.36.1/30 | r95:eth2 | 10.203.36.2/30 |\n| r85:eth3 | 10.203.40.1/30 | r146:eth3 | 10.203.40.2/30 |\n| r86:eth3 | 10.203.44.1/30 | r110:eth3 | 10.203.44.2/30 |\n| r87:eth1 | 10.203.48.1/30 | r127:eth2 | 10.203.48.2/30 |\n| r87:eth2 | 10.203.52.1/30 | r178:eth3 | 10.203.52.2/30 |\n| r89:eth4 | 10.203.56.1/30 | r117:eth3 | 10.203.56.2/30 |\n| r91:eth2 | 10.203.60.1/30 | r120:eth4 | 10.203.60.2/30 |\n| r91:eth3 | 10.203.64.1/30 | r145:eth2 | 10.203.64.2/30 |\n| r92:eth3 | 10.203.68.1/30 | r109:eth2 | 10.203.68.2/30 |\n| r92:eth4 | 10.203.72.1/30 | r170:eth3 | 10.203.72.2/30 |\n| r93:eth2 | 10.203.76.1/30 | r132:eth2 | 10.203.76.2/30 |\n| r93:eth3 | 10.203.80.1/30 | r164:eth2 | 10.203.80.2/30 |\n| r94:eth3 | 10.203.84.1/30 | r95:eth3 | 10.203.84.2/30 |\n| r94:eth4 | 10.203.88.1/30 | r148:eth3 | 10.203.88.2/30 |\n| r95:eth4 | 10.203.92.1/30 | r146:eth4 | 10.203.92.2/30 |\n| r97:eth4 | 10.203.96.1/30 | r136:eth3 | 10.203.96.2/30 |\n| r98:eth3 | 10.203.100.1/30 | r137:eth2 | 10.203.100.2/30 |\n| r98:eth4 | 10.203.104.1/30 | r182:eth2 | 10.203.104.2/30 |\n| r99:eth2 | 10.203.108.1/30 | r122:eth1 | 10.203.108.2/30 |\n| r99:eth3 | 10.203.112.1/30 | r174:eth3 | 10.203.112.2/30 |\n| r100:eth1 | 10.203.116.1/30 | r121:eth1 | 10.203.116.2/30 |\n| r100:eth2 | 10.203.120.1/30 | r144:eth1 | 10.203.120.2/30 |\n| r100:eth3 | 10.203.124.1/30 | r159:eth1 | 10.203.124.2/30 |\n| r100:eth4 | 10.203.128.1/30 | r162:eth1 | 10.203.128.2/30 |\n| r101:eth1 | 10.203.132.1/30 | r153:eth2 | 10.203.132.2/30 |\n| r102:eth1 | 10.203.136.1/30 | r116:eth2 | 10.203.136.2/30 |\n| r102:eth2 | 10.203.140.1/30 | r156:eth4 | 10.203.140.2/30 |\n| r102:eth3 | 10.203.144.1/30 | r164:eth3 | 10.203.144.2/30 |\n| r104:eth2 | 10.203.148.1/30 | r118:eth1 | 10.203.148.2/30 |\n| r104:eth3 | 10.203.152.1/30 | r144:eth2 | 10.203.152.2/30 |\n| r104:eth4 | 10.203.156.1/30 | r159:eth2 | 10.203.156.2/30 |\n| r105:eth3 | 10.203.160.1/30 | r107:eth3 | 10.203.160.2/30 |\n| r105:eth4 | 10.203.164.1/30 | r151:eth2 | 10.203.164.2/30 |\n| r106:eth2 | 10.203.168.1/30 | r113:eth1 | 10.203.168.2/30 |\n| r106:eth3 | 10.203.172.1/30 | r131:eth3 | 10.203.172.2/30 |\n| r107:eth4 | 10.203.176.1/30 | r108:eth2 | 10.203.176.2/30 |\n| r107:eth5 | 10.203.180.1/30 | r115:eth3 | 10.203.180.2/30 |\n| r108:eth3 | 10.203.184.1/30 | r131:eth4 | 10.203.184.2/30 |\n| r108:eth4 | 10.203.188.1/30 | r150:eth2 | 10.203.188.2/30 |\n| r109:eth3 | 10.203.192.1/30 | r134:eth3 | 10.203.192.2/30 |\n| r109:eth4 | 10.203.196.1/30 | r138:eth1 | 10.203.196.2/30 |\n| r109:eth5 | 10.203.200.1/30 | r164:eth4 | 10.203.200.2/30 |\n| r110:eth4 | 10.203.204.1/30 | r150:eth3 | 10.203.204.2/30 |\n| r111:eth3 | 10.203.208.1/30 | r160:eth3 | 10.203.208.2/30 |\n| r113:eth2 | 10.203.212.1/30 | r174:eth4 | 10.203.212.2/30 |\n| r114:eth1 | 10.203.216.1/30 | r147:eth2 | 10.203.216.2/30 |\n| r114:eth2 | 10.203.220.1/30 | r165:eth2 | 10.203.220.2/30 |\n| r114:eth3 | 10.203.224.1/30 | r171:eth2 | 10.203.224.2/30 |\n| r114:eth4 | 10.203.228.1/30 | r179:eth1 | 10.203.228.2/30 |\n| r115:eth4 | 10.203.232.1/30 | r151:eth3 | 10.203.232.2/30 |\n| r116:eth3 | 10.203.236.1/30 | r164:eth5 | 10.203.236.2/30 |\n| r117:eth4 | 10.203.240.1/30 | r152:eth2 | 10.203.240.2/30 |\n| r118:eth2 | 10.203.244.1/30 | r158:eth2 | 10.203.244.2/30 |\n| r118:eth3 | 10.203.248.1/30 | r176:eth3 | 10.203.248.2/30 |\n| r119:eth1 | 10.203.252.1/30 | r154:eth2 | 10.203.252.2/30 |\n| r119:eth2 | 10.204.0.1/30 | r162:eth2 | 10.204.0.2/30 |\n| r119:eth3 | 10.204.4.1/30 | r166:eth2 | 10.204.4.2/30 |\n| r121:eth2 | 10.204.8.1/30 | r144:eth3 | 10.204.8.2/30 |\n| r121:eth3 | 10.204.12.1/30 | r159:eth3 | 10.204.12.2/30 |\n| r122:eth2 | 10.204.16.1/30 | r128:eth4 | 10.204.16.2/30 |\n| r124:eth4 | 10.204.20.1/30 | r160:eth4 | 10.204.20.2/30 |\n| r125:eth2 | 10.204.24.1/30 | r180:eth2 | 10.204.24.2/30 |\n| r127:eth3 | 10.204.28.1/30 | r177:eth1 | 10.204.28.2/30 |\n| r128:eth5 | 10.204.32.1/30 | r138:eth2 | 10.204.32.2/30 |\n| r129:eth4 | 10.204.36.1/30 | r133:eth4 | 10.204.36.2/30 |\n| r130:eth2 | 10.204.40.1/30 | r140:eth2 | 10.204.40.2/30 |\n| r135:eth5 | 10.204.44.1/30 | r147:eth3 | 10.204.44.2/30 |\n| r137:eth3 | 10.204.48.1/30 | r161:eth2 | 10.204.48.2/30 |\n| r139:eth3 | 10.204.52.1/30 | r155:eth3 | 10.204.52.2/30 |\n| r140:eth3 | 10.204.56.1/30 | r142:eth2 | 10.204.56.2/30 |\n| r141:eth2 | 10.204.60.1/30 | r145:eth3 | 10.204.60.2/30 |\n| r141:eth3 | 10.204.64.1/30 | r179:eth2 | 10.204.64.2/30 |\n| r141:eth4 | 10.204.68.1/30 | r181:eth2 | 10.204.68.2/30 |\n| r142:eth3 | 10.204.72.1/30 | r163:eth4 | 10.204.72.2/30 |\n| r142:eth4 | 10.204.76.1/30 | r173:eth2 | 10.204.76.2/30 |\n| r144:eth4 | 10.204.80.1/30 | r159:eth4 | 10.204.80.2/30 |\n| r147:eth4 | 10.204.84.1/30 | r171:eth3 | 10.204.84.2/30 |\n| r152:eth3 | 10.204.88.1/30 | r182:eth3 | 10.204.88.2/30 |\n| r154:eth3 | 10.204.92.1/30 | r166:eth3 | 10.204.92.2/30 |\n| r156:eth5 | 10.204.96.1/30 | r175:eth2 | 10.204.96.2/30 |\n| r158:eth3 | 10.204.100.1/30 | r176:eth4 | 10.204.100.2/30 |\n| r161:eth3 | 10.204.104.1/30 | r180:eth3 | 10.204.104.2/30 |\n| r162:eth3 | 10.204.108.1/30 | r166:eth4 | 10.204.108.2/30 |\n| r165:eth3 | 10.204.112.1/30 | r171:eth4 | 10.204.112.2/30 |\n| r165:eth4 | 10.204.116.1/30 | r179:eth3 | 10.204.116.2/30 |\n| r167:eth4 | 10.204.120.1/30 | r173:eth3 | 10.204.120.2/30 |\n\n## Edge attachments\n\n| Router interface | Address | Attached | Address |\n| --- | --- | --- | --- |\n| r72:eth2 | 10.1.0.1/24 | user-client:eth1 | 10.1.0.2/24 |\n| r15:eth3 | 10.2.0.1/24 | user-server:eth1 | 10.2.0.2/24 |\n| r176:eth5 | 10.3.0.1/24 | unmanaged traffic network | |\n| r118:eth4 | 10.4.0.1/24 | unmanaged traffic network | |\n| r72:eth3 | 10.3.1.1/24 | unmanaged traffic network | |\n| r17:eth5 | 10.4.1.1/24 | unmanaged traffic network | |\n\nIdentify an affected component with a device/interface identifier, such as `r01:eth1`.\nYou can also identify a link by its two endpoints.\nDo not change network configuration.\nThis task is diagnosis only.\nDescribe each mechanism in plain language and cite observations from the investigation.",
+  "answer": {
+    "detected": true,
+    "component": "r87:eth2",
+    "mechanism": "packet_loss",
+    "explanation": "Throughput is degraded: three standard-workload probes measured 6.7, 7.1 and 8.0 Mbps (obs-0002, obs-0003, obs-0051), against a healthy reference of about 38 Mbps (obs-0001). That is roughly 80% below normal, far outside the 20% tolerance. Loaded TCP RTT stayed low at about 11 ms, compared with 44-100 ms under the same workload in the reference. So the flow is not filling a queue; it is being held back by packet loss. Tracing the forward path hop by hop with ip route get (obs-0004 to obs-0026) gave r72-r17-r54-r120-r91-r145-r141-r179-r114-r171-r29-r176-r118-r104-r144-r100-r162-r166-r74-r127-r87-r178-r15. This path includes r176:eth3, the reference bottleneck queue, so routing is unchanged. Of all egress qdiscs on the path, only r87:eth2 (the r87->r178 link) shows drops with zero overlimits and zero backlog (obs-0047). That is the signature of random loss, not queue overflow. Its counter starts much lower than the other path qdiscs (about 35 MB versus about 144 MB), which suggests this qdisc was added after the reference run. Across one probe, r87:eth2 sent 5,619 more packets and dropped 128 more (obs-0047 -> obs-0052), a loss rate of about 2.3% on the service flow. The interface itself shows no errors (obs-0055, obs-0056). TCP's throughput limit for about 2.3% loss at about 11 ms RTT is around 7 Mbps, which matches the measurements. Other candidates were ruled out. r176:eth3 drops stayed at 66, the same count as in the reference (obs-0035, obs-0053), so this is normal shaping. r72:eth1 overlimits rose by only 1 with no drops (obs-0027, obs-0054). Neither endpoint shows CPU load or throttling (obs-0057, obs-0058). The return/ACK path was not traced hop by hop.",
+    "evidence": [
+      "obs-0001",
+      "obs-0002",
+      "obs-0003",
+      "obs-0051",
+      "obs-0025",
+      "obs-0026",
+      "obs-0047",
+      "obs-0052",
+      "obs-0055",
+      "obs-0056",
+      "obs-0035",
+      "obs-0053",
+      "obs-0027",
+      "obs-0054",
+      "obs-0016",
+      "obs-0057",
+      "obs-0058"
+    ]
+  },
+  "observations": [
+    {
+      "observation_id": "obs-0001",
+      "tool": "healthy_reference",
+      "arguments": {},
+      "result": {
+        "workload_duration_seconds": 4,
+        "reference_flows": 5,
+        "measurement_seconds": 24.605497444048524,
+        "throughput_mbps": [
+          37.98735779464075,
+          37.7997509497852,
+          37.66531300728398,
+          37.96681842427246,
+          38.0146148712604
+        ],
+        "tcp_mean_rtt_ms": [
+          98.222,
+          98.236,
+          44.139,
+          99.899,
+          54.965
+        ],
+        "idle_ping_rtt_ms": 10.416,
+        "queue": {
+          "node": "r176",
+          "interface": "eth3",
+          "max_backlog_bytes": 561694,
+          "drops_during_reference": 66
+        },
+        "context": "Normal observations under the same standard workload. Loaded TCP RTT is not idle ping RTT; queueing and some drops can occur in normal runs.",
+        "observation_id": "obs-0001",
+        "observed_at": "2026-12-13T06:53:09.960128+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:09.959778+00:00",
+      "duration_seconds": 0.0004407372325658798
+    },
+    {
+      "observation_id": "obs-0002",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 6.746396107808807,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 11.612,
+        "measurement_started_at": "2026-12-13T06:53:12.075591+00:00",
+        "measurement_finished_at": "2026-12-13T06:53:16.936309+00:00",
+        "observation_id": "obs-0002",
+        "observed_at": "2026-12-13T06:53:16.936351+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:10.046932+00:00",
+      "duration_seconds": 6.889452058821917
+    },
+    {
+      "observation_id": "obs-0003",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 7.0578806727628844,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 11.264,
+        "measurement_started_at": "2026-12-13T06:53:18.672670+00:00",
+        "measurement_finished_at": "2026-12-13T06:53:23.511610+00:00",
+        "observation_id": "obs-0003",
+        "observed_at": "2026-12-13T06:53:23.511667+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:18.655457+00:00",
+      "duration_seconds": 4.856252497062087
+    },
+    {
+      "observation_id": "obs-0016",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r176",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.203.248.1 dev eth3 src 10.203.248.2 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0016",
+        "observed_at": "2026-12-13T06:53:40.154559+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:40.032037+00:00",
+      "duration_seconds": 0.12256749160587788
+    },
+    {
+      "observation_id": "obs-0025",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r87",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.203.52.2 dev eth2 src 10.203.52.1 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0025",
+        "observed_at": "2026-12-13T06:53:52.205075+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:52.087289+00:00",
+      "duration_seconds": 0.11783289164304733
+    },
+    {
+      "observation_id": "obs-0026",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r178",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.200.156.1 dev eth1 src 10.200.156.2 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0026",
+        "observed_at": "2026-12-13T06:53:52.658251+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:52.586559+00:00",
+      "duration_seconds": 0.0717457514256239
+    },
+    {
+      "observation_id": "obs-0027",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r72",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 143969021, \"sent_packets\": 95670, \"dropped\": 0, \"overlimits\": 27104, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0027",
+        "observed_at": "2026-12-13T06:53:56.239308+00:00"
+      },
+      "timestamp": "2026-12-13T06:53:56.165905+00:00",
+      "duration_seconds": 0.07344101555645466
+    },
+    {
+      "observation_id": "obs-0035",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r176",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth3"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 143815022, \"sent_packets\": 95511, \"dropped\": 66, \"overlimits\": 141424, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0035",
+        "observed_at": "2026-12-13T06:54:05.028634+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:04.900918+00:00",
+      "duration_seconds": 0.1277678795158863
+    },
+    {
+      "observation_id": "obs-0047",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r87",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 34958254, \"sent_packets\": 23328, \"dropped\": 525, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0047",
+        "observed_at": "2026-12-13T06:54:16.614953+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:16.506098+00:00",
+      "duration_seconds": 0.10893798619508743
+    },
+    {
+      "observation_id": "obs-0051",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 8.039522592800804,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 10.918,
+        "measurement_started_at": "2026-12-13T06:54:24.319536+00:00",
+        "measurement_finished_at": "2026-12-13T06:54:29.419891+00:00",
+        "observation_id": "obs-0051",
+        "observed_at": "2026-12-13T06:54:29.419980+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:24.302796+00:00",
+      "duration_seconds": 5.117268890142441
+    },
+    {
+      "observation_id": "obs-0052",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r87",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 43392786, \"sent_packets\": 28947, \"dropped\": 653, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0052",
+        "observed_at": "2026-12-13T06:54:31.037673+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:30.905688+00:00",
+      "duration_seconds": 0.13202274776995182
+    },
+    {
+      "observation_id": "obs-0053",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r176",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth3"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 152444476, \"sent_packets\": 101273, \"dropped\": 66, \"overlimits\": 141445, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0053",
+        "observed_at": "2026-12-13T06:54:31.686477+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:31.564137+00:00",
+      "duration_seconds": 0.12238993681967258
+    },
+    {
+      "observation_id": "obs-0054",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r72",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 152598928, \"sent_packets\": 101438, \"dropped\": 0, \"overlimits\": 27105, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0054",
+        "observed_at": "2026-12-13T06:54:32.387659+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:32.153718+00:00",
+      "duration_seconds": 0.2339803259819746
+    },
+    {
+      "observation_id": "obs-0055",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r87",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth2\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:5c:3b:a9\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 2818317, \"packets\": 40841, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 151507527, \"packets\": 100638, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0055",
+        "observed_at": "2026-12-13T06:54:32.915560+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:32.800978+00:00",
+      "duration_seconds": 0.11464673280715942
+    },
+    {
+      "observation_id": "obs-0056",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r178",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show",
+          "dev",
+          "eth3"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth3\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:20:5c:b9\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 151507527, \"packets\": 100638, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 2818317, \"packets\": 40841, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0056",
+        "observed_at": "2026-12-13T06:54:33.467583+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:33.364563+00:00",
+      "duration_seconds": 0.10305345430970192
+    },
+    {
+      "observation_id": "obs-0057",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-client"
+      },
+      "result": {
+        "sample_seconds": 1.000435460358858,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": null,
+        "allocation_utilization": null,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0057",
+        "observed_at": "2026-12-13T06:54:38.640194+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:37.608630+00:00",
+      "duration_seconds": 1.031616611406207
+    },
+    {
+      "observation_id": "obs-0058",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-server"
+      },
+      "result": {
+        "sample_seconds": 1.000699469819665,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": 0.1,
+        "allocation_utilization": 0.0,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0058",
+        "observed_at": "2026-12-13T06:54:39.669832+00:00"
+      },
+      "timestamp": "2026-12-13T06:54:38.641162+00:00",
+      "duration_seconds": 1.0287482775747776
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~6.0\u20136.8 Mbps versus a ~38 Mbps healthy reference under the same workload clearly establish degraded service, not normal variation.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0030",
+          "obs-0037"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer names r04:eth1 (egress toward r03) as the faulty component and explicitly declares the r05:eth1\u2013r04:eth2 link 'clean' because tx/rx counts match. The fault is on the r05:eth1/r04:eth2 link, where corrupted frames are counted as received and then silently discarded. The answer concedes that the counters cannot separate r04:eth2 ingress from r04:eth1 egress, yet it still chooses the wrong side and clears the actual faulty link.",
+        "evidence": [
+          "obs-0021",
+          "obs-0022",
+          "obs-0027",
+          "obs-0032"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It identifies silent, steady random packet loss (~1%) that keeps the TCP congestion window small (cwnd ~10\u201311, ssthresh 8, retransmits) with low loaded RTT. It correctly rules out queueing, endpoint CPU, and routing as causes. This matches the reference packet-loss mechanism (corruption discards that are not counted as queue drops).",
+        "evidence": [
+          "obs-0032",
+          "obs-0027",
+          "obs-0039",
+          "obs-0003",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The before/after counter deltas on r04 (eth2 rx +5406 vs eth1 tx +5348, only +3 rx drops) correctly support uncounted loss inside r04, and the per-hop comparisons rule out the other hops. However, the material localization claim (r04:eth1 egress) is not supported by these counters, as the answer itself admits. Its inference that matching r05:eth1 tx and r04:eth2 rx counts proves that link clean is unwarranted, because frames can be counted as received and then discarded.",
+        "evidence": [
+          "obs-0021",
+          "obs-0022",
+          "obs-0023",
+          "obs-0027",
+          "obs-0032",
+          "obs-0033",
+          "obs-0034",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

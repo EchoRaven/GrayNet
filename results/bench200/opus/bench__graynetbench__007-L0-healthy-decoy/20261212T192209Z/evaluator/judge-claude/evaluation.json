@@ -1,0 +1,72 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports healthy service. Its three repeated throughput samples (37.98, 38.02 and 37.56 Mbps) all fall within about 1% of the healthy reference of roughly 37.9\u201338.0 Mbps, which is well inside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0015"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No faulty component is invented. The answer traces the forward path through r30, r18, r06, r01, r03, r09 and r27, and the return path's first hop to r09; the next-hop addresses confirm both. It does not blame the decoy traffic on r30:eth1 or the normal queueing at r01:eth2.",
+        "evidence": [
+          "obs-0008",
+          "obs-0009",
+          "obs-0010",
+          "obs-0011",
+          "obs-0012",
+          "obs-0013",
+          "obs-0016",
+          "obs-0014"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the reference. Loaded TCP RTT shows the same pattern as the reference (about 47\u2013104 ms), and idle ping RTT matches the 10.15 ms reference. The high ping right after a probe is correctly put down to leftover queueing, which the repeat ping confirms. Endpoint CPU was not throttled.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0007",
+          "obs-0005",
+          "obs-0006"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each material claim: repeated loaded throughput compared against the same-workload reference, idle RTT compared with idle RTT, hop-by-hop routes, and endpoint resource probes. One weak point is that the answer compares the cumulative drop count of 213 with the reference window's 86 drops, which are not directly comparable. The queue backlog it cites is still below the reference peak, and the healthy conclusion rests mainly on the repeated throughput samples, so this does not undermine the conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0015",
+          "obs-0007",
+          "obs-0014"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

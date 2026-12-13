@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports a degraded service. Two probes measured 1.26 and 0.76 Mbps, against a healthy reference of about 38 Mbps under the same workload. Idle RTT was about 165 ms, against a 10 ms baseline.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0025",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both affected components: r01:eth4, the egress toward r05, and r03:eth3, the egress toward r09. Both match the reference. It also clears r01:eth2 and the other hops instead of blaming them.",
+        "evidence": [
+          "obs-0012",
+          "obs-0017",
+          "obs-0027",
+          "obs-0021",
+          "obs-0026",
+          "obs-0018",
+          "obs-0028"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The delay mechanism is correct: r01:eth4 holds return-direction packets, including ACKs. The loss mechanism is wrong. The answer says the r03:eth3 drops are 'not from congestion' and calls them 'about 5% random loss'. The reference cause is a very short queue that overflows on bursts. That is tail-drop from queue overflow, not random loss. Because the answer asserts the wrong cause for the second problem, the mechanism fails.",
+        "evidence": [
+          "obs-0021",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claim is well supported. The route lookups show that r01:eth4 is on the return path. Per-hop pings isolate about 150 ms to the r05-r01 link, and qdisc snapshots show a backlog at r01:eth4 but none at r05:eth1. The loss claim is not supported in the same way. The answer concludes 'random, not congestion' from single-instant snapshots that show zero backlog and zero overlimits. A momentary snapshot cannot rule out drops from a short queue overflowing on bursts. So the cited evidence does not support the answer's claimed loss mechanism over the main alternative.",
+        "evidence": [
+          "obs-0003",
+          "obs-0004",
+          "obs-0008",
+          "obs-0009",
+          "obs-0014",
+          "obs-0015",
+          "obs-0010",
+          "obs-0012",
+          "obs-0013",
+          "obs-0016",
+          "obs-0017",
+          "obs-0021",
+          "obs-0026"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

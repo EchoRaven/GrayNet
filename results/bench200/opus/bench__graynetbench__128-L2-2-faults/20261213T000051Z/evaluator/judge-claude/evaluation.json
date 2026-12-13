@@ -1,0 +1,88 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports degraded service, and repeated probes show throughput far below the healthy reference under the same workload. Loaded and idle RTT are also well above their own baselines.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0046",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "It identifies both faulty components: r104:eth3 (the r104 to r45 direction) and r33:eth1 (the r33 to r43 direction). These match the reference component and an accepted alias. Pings bracket the delay to the r45\u2013r104 link and show it affects only one direction. Counter deltas show new drops at r33:eth1 during a probe and none at r104:eth4 or r72:eth1, which are ruled out.",
+        "evidence": [
+          "obs-0030",
+          "obs-0031",
+          "obs-0034",
+          "obs-0035",
+          "obs-0036",
+          "obs-0032",
+          "obs-0038",
+          "obs-0040",
+          "obs-0042",
+          "obs-0047",
+          "obs-0043",
+          "obs-0048",
+          "obs-0044",
+          "obs-0049"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It names two independent mechanisms. The first is about 250 ms of fixed added delay on the egress carrying return ACKs, which slows TCP window growth. The second is forward packet loss of about 6% with zero overlimits, so the drops are not from a shaper. This matches the reference ('multiple': delay on the return path plus loss). Calling the loss 'random' instead of bursty is a time-pattern detail and does not contradict the diagnosis.",
+        "evidence": [
+          "obs-0038",
+          "obs-0041",
+          "obs-0050",
+          "obs-0042",
+          "obs-0047"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. Per-hop pings to the server and the r104\u2192r45 vs r45\u2192r38 pings show where the delay starts. On r104:eth3, the average packet size is about 79 bytes (ACK-sized), there are no drops or overlimits, and a standing backlog of 51 packets fits a fixed delay rather than congestion. Before and after a probe, r33:eth1 shows 93 drops out of 1548 sent packets with 0 overlimits, and the rx/tx byte gap on r33 agrees. Unchanged drop counters on r104:eth4 and r72:eth1, plus negligible traffic on r72:eth3, rule out the other candidates. Some IDs in the text are not in the dossier, but they only back a minor claim about where the return path starts.",
+        "evidence": [
+          "obs-0030",
+          "obs-0035",
+          "obs-0036",
+          "obs-0038",
+          "obs-0040",
+          "obs-0041",
+          "obs-0050",
+          "obs-0042",
+          "obs-0047",
+          "obs-0019",
+          "obs-0043",
+          "obs-0048",
+          "obs-0044",
+          "obs-0049",
+          "obs-0045"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

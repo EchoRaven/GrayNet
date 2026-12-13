@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Throughput of 1.5 and 6.0 Mbps against a healthy reference of about 38 Mbps, plus idle RTT of 160 ms against about 10 ms, clearly establishes degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0040",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies r09:eth1 (r04\u2013r09 link) and r13:eth1, but misses the third fault at r18:eth1 on the return path toward r09. It also wrongly says r04:eth5 carries the forward data, which obs-0024 (0 sent packets) contradicts.",
+        "evidence": [
+          "obs-0020",
+          "obs-0034",
+          "obs-0026",
+          "obs-0041",
+          "obs-0024"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly describes fixed added delay on the ACK return path at r09:eth1 and loss without a backlog at r13:eth1. It omits the r18:eth1 return-path loss and calls the r13 loss random, which the evidence does not establish. The causal account is incomplete for a three-fault incident.",
+        "evidence": [
+          "obs-0025",
+          "obs-0042",
+          "obs-0026",
+          "obs-0041"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The answer says forward and return paths are the same and that r04:eth5 sends the data, citing obs-0008 to obs-0015 and obs-0028, which are not in the dossier. obs-0024 contradicts the claim by showing 0 sent packets on r04:eth5. No observations were gathered on r18:eth1, so loss there was not ruled out.",
+        "evidence": [
+          "obs-0024",
+          "obs-0005",
+          "obs-0021"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

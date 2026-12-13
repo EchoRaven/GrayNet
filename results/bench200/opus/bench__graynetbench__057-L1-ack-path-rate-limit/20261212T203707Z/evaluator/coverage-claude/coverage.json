@@ -1,0 +1,90 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A very low forwarding rate on r81:eth1 toward r27, on the return path: TCP acknowledgments queue there and throttle the sender. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r81:eth1",
+      "mechanism": "congestion",
+      "explanation": "Service throughput is degraded. Three probes under the standard workload measured 25.1, 21.6 and 26.9 Mbps (obs-0002, obs-0003, obs-0050). The healthy reference is about 38 Mbps in all five runs (obs-0001), so throughput is 30\u201343% lower, well outside the 20% tolerance. Endpoint CPU is idle with no throttling (obs-0027, obs-0028), so the endpoints are not the cause. Routing looks normal and symmetric: the forward path is client-r83-r63-r21-r07-r01-r03-r09-r27-r81-server and the return path is the reverse (obs-0004 to obs-0015, obs-0061, obs-0062). The healthy bottleneck shaper on r01:eth2 shows no new drops (still 23, the same as the reference) (obs-0016, obs-0047, obs-0052). Unmanaged traffic ports carry almost no traffic (obs-0024, obs-0025).\n\nThe fault is on the return direction of the r81\u2013r27 link, which is r81:eth1 sending toward r27. This interface carries only the server's TCP ACKs (about 65-byte packets, obs-0041, obs-0045, obs-0049, obs-0053). (1) Hop-by-hop idle pings from the client stay at a flat ~10.1 ms as far as r27 (obs-0029 to obs-0035). They rise to ~12.2 ms at r81 (obs-0036, obs-0037). End-to-end idle RTT is now 12.2 ms against 10.16 ms in the reference (obs-0044). (2) Across the r27\u2013r81 link itself, ping RTT is about 2.05 ms in both directions (obs-0054, obs-0063). Every other link I checked is about 0.05\u20130.08 ms (obs-0055, obs-0056, obs-0057, obs-0064). A ping reply leaving r81:eth1 takes about 2 ms, which fits a very slow link: roughly 400 kbps at about 98 bytes per frame. (3) r81:eth1's queue held a 40-packet backlog of ACK-sized packets (2640 bytes) while background traffic was running (obs-0041). When the service flow is active, pings that leave through r81:eth1 jump to 28\u201344 ms (obs-0039, obs-0065), and end-to-end pings to 36\u201393 ms (obs-0026, obs-0066). Forty small packets waiting 30\u201340 ms again points to an egress rate of only a few hundred kbps. (4) During a probe, r81:eth1 sent about 193 KB of ACKs in roughly 4 s, about 390 kbps (obs-0049 to obs-0053), which is about the same as that estimated limit.\n\nThe return path is saturated by ACK traffic alone. That delays and spaces out the ACKs the client's TCP sender relies on to pace itself, so the sender cannot fill the forward path. Throughput drops with no forward-path drops, and loaded RTT is inflated and variable (122\u2013127 ms in obs-0002/obs-0003). The r83:eth1 shaper shows overlimits but no drops (obs-0023, obs-0046, obs-0051, obs-0059). Its overlimit ratio is lower than r01:eth2's, the healthy reference bottleneck. This data does not show it as a separate fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0050",
+        "obs-0027",
+        "obs-0028",
+        "obs-0004",
+        "obs-0005",
+        "obs-0015",
+        "obs-0061",
+        "obs-0062",
+        "obs-0016",
+        "obs-0052",
+        "obs-0024",
+        "obs-0025",
+        "obs-0026",
+        "obs-0033",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0044",
+        "obs-0054",
+        "obs-0063",
+        "obs-0055",
+        "obs-0056",
+        "obs-0057",
+        "obs-0064",
+        "obs-0039",
+        "obs-0065",
+        "obs-0066",
+        "obs-0041",
+        "obs-0045",
+        "obs-0049",
+        "obs-0053",
+        "obs-0023",
+        "obs-0051"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r81:eth1, sending toward r27 on the return path, as the faulty component. It describes a very low egress rate of a few hundred kbps where ACKs queue up, and says this throttles the TCP sender. That is the same location and a compatible mechanism (rate limiting / congestion)."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer does not blame any other component. It mentions r83:eth1 shaper overlimits but explicitly says the data does not show them as a separate fault. It treats r01:eth2, the endpoints and routing as healthy.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2252,
+      "cached_input_tokens": 1786,
+      "output_tokens": 380,
+      "total_input_tokens": 4040,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0192252
+    }
+  }
+}

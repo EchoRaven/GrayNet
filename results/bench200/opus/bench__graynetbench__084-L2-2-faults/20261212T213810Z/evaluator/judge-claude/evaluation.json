@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput samples (0.0, 29.2, 28.2 and 5.2 Mbps) are well below the healthy reference of about 38 Mbps and outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0021",
+          "obs-0023"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer names r01:eth2, which is one faulty location, but misses the second one: duplication on r03:eth1 toward r01. It also cites r03:eth1's clean qdisc counters as proof that the other path queues are healthy, which wrongly clears a faulty component. The data hints at the duplication: r01:eth1 received about 212 MB while r03:eth1's qdisc reports about 104 MB sent.",
+        "evidence": [
+          "obs-0015",
+          "obs-0016",
+          "obs-0019"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Only one mechanism is given: cross traffic from the unmanaged network on r01:eth3 congesting the shaped r01:eth2 link. That part is plausible and matches one of the two causes. The answer does not identify the packet duplication, whose copies use up capacity on the downstream shaped link. A diagnosis with only one cause is incomplete when the environment notes say multiple problems can be present at once.",
+        "evidence": [
+          "obs-0016",
+          "obs-0022",
+          "obs-0024",
+          "obs-0019",
+          "obs-0025",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claims are reasonably supported: backlog and drops grow on r01:eth2, and r01:eth3 receives heavy ingress that leaves at r07:eth5. However, the answer cites observations that do not exist in the dossier (obs-0005, obs-0012, obs-0013, obs-0027 through obs-0030). It uses them to claim the return path and other queues are clean. It also uses the r03:eth1 qdisc's lack of drops to rule that interface out, and it overlooks the byte mismatch between r03:eth1 and r01:eth1 that points to duplication.",
+        "evidence": [
+          "obs-0011",
+          "obs-0015",
+          "obs-0016",
+          "obs-0019",
+          "obs-0024",
+          "obs-0025",
+          "obs-0026"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,86 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r03:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth2 periodically."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth2",
+      "mechanism": "congestion",
+      "explanation": "Service throughput is consistently below target: 0.0, 29.2, 28.2 and 5.2 Mbps (obs-0002/0003/0021/0023). The healthy reference is a steady 37.9-38.0 Mbps (obs-0001), so all samples miss the 20% target. Routing is as expected in both directions: r05->r03->r01->r07->r09 forward and the same path in reverse (obs-0004/0005/0008-0013), so routing is not the cause. The bottleneck is the outbound queue on r01:eth2 (the r01->r07 link). Even with no test running, it held about 560 KB of backlog (obs-0016/0022), and idle ping RTT rose to 99-122 ms instead of the usual ~10 ms (obs-0020). Its drop counter rose from 27,478 to 39,302 in about 27 s (obs-0016/0022/0024); the reference saw only 65 drops on this queue over its whole 25 s window (obs-0001). The competing load comes from the unmanaged network on r01:eth3. About 70 MB arrived there over 26.5 s, an average of roughly 21 Mbps (obs-0019/0025). It leaves via r01:eth2 and exits at r07:eth5, which has sent about 271 MB (obs-0026). Because this link is already the service's narrowest point, the extra traffic crowds out the service flow, causing heavy queueing delay and drops. Other path queues show no drops or backlog (obs-0014/0015/0017/0018/0028/0029/0030). There are no interface errors or drops on r01, r07 or r09 (obs-0019/0026/0027). Neither endpoint is CPU-limited or throttled (obs-0006/0007).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0021",
+        "obs-0023",
+        "obs-0004",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0016",
+        "obs-0022",
+        "obs-0024",
+        "obs-0019",
+        "obs-0025",
+        "obs-0026",
+        "obs-0020",
+        "obs-0014",
+        "obs-0015",
+        "obs-0017",
+        "obs-0018",
+        "obs-0006",
+        "obs-0007"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer never mentions packet duplication or r03:eth1. r03 appears only as a hop on the routing path, which it treats as normal."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names r01:eth2 with the mechanism 'congestion'. It attributes the competing load to traffic from the unmanaged network on r01:eth3 that leaves through r01:eth2, which matches the reference cross-traffic fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only cause the answer blames is congestion on r01:eth2 from unmanaged cross traffic, which is reference fault 2. r01:eth3 and r07:eth5 are mentioned only as the cross traffic's entry and exit points, not as separate faults. No decoys or healthy links are blamed.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1637,
+      "cached_input_tokens": 1786,
+      "output_tokens": 470,
+      "total_input_tokens": 3425,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0179502
+    }
+  }
+}

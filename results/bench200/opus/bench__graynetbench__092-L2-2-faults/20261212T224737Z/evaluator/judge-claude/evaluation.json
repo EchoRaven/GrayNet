@@ -1,0 +1,87 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated throughput samples of about 10\u201312.6 Mbps against a healthy reference of about 38 Mbps are far outside the 20% tolerance. Loaded TCP RTT (about 382\u2013390 ms) is compared with the loaded reference (50\u2013101 ms), and idle RTT is compared with idle RTT, as the guidance requires.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0045",
+          "obs-0052",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names both faulty components, r07:eth1 (toward r03) and r05:eth2 (toward r07), which match the reference. It clears the other hops and r07 itself, and does not blame the r03:eth2 shaper as a root cause. The single structured component label is r07:eth1, but the explanation clearly identifies both locations.",
+        "evidence": [
+          "obs-0029",
+          "obs-0031",
+          "obs-0032",
+          "obs-0048",
+          "obs-0021",
+          "obs-0046",
+          "obs-0039",
+          "obs-0040",
+          "obs-0030",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies two independent fixed added delays, about 200 ms and about 150 ms, on egress interfaces that carry the return ACK stream. It explains that this inflates base RTT (minrtt about 360 ms), and that the high RTT slows TCP ramp-up and recovery, so throughput collapses. This matches the reference's 'multiple' return-path delay diagnosis. It treats the rise in shaper drops as a side effect, which is plausible and makes no false causal claim.",
+        "evidence": [
+          "obs-0059",
+          "obs-0029",
+          "obs-0031",
+          "obs-0013",
+          "obs-0012"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Steady per-link idle RTTs (200 ms on r03\u2013r07, 150 ms on r07\u2013r05, under 0.1 ms elsewhere) place the delay on those two links. Sub-millisecond pings from r08 and r09 to r07 clear the router itself. Routing outputs show the return path egresses r05:eth2 and r07:eth1. Queue counters (a backlog on r07:eth1, an active qdisc on r05:eth2, empty counters on r07:eth2) support placing the delay on the return side, and the answer flags this as an inference. CPU probes and near-idle unmanaged-interface counters rule out endpoint overload and cross-traffic. One minor flaw: the explanation text cites an obs-0006\u20130016 range that includes IDs absent from the dossier, but the evidence list itself uses only valid IDs.",
+        "evidence": [
+          "obs-0029",
+          "obs-0031",
+          "obs-0039",
+          "obs-0040",
+          "obs-0032",
+          "obs-0043",
+          "obs-0048",
+          "obs-0021",
+          "obs-0046",
+          "obs-0017",
+          "obs-0025",
+          "obs-0026",
+          "obs-0050",
+          "obs-0053",
+          "obs-0059"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

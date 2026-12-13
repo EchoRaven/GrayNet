@@ -1,0 +1,83 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three throughput probes (25.1, 21.6, 26.9 Mbps) are well below the ~38 Mbps healthy reference, more than the 20% tolerance, so the service is degraded beyond normal variation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0050"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r81:eth1, the return-direction egress toward r27, which matches the reference. It does not blame unrelated components: it rules out the endpoints, the r01:eth2 shaper (drops unchanged at 23), the unmanaged ports and the r83:eth1 shaper.",
+        "evidence": [
+          "obs-0005",
+          "obs-0027",
+          "obs-0028",
+          "obs-0016",
+          "obs-0052",
+          "obs-0024",
+          "obs-0025",
+          "obs-0023",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains that a very slow return-path egress on r81:eth1 queues the server's acknowledgments. The delayed acknowledgments slow the client's sender, so throughput drops without forward-path drops. This is the reference congestion mechanism. It makes no false claim about a time pattern.",
+        "evidence": [
+          "obs-0041",
+          "obs-0049",
+          "obs-0053",
+          "obs-0054",
+          "obs-0063"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Idle hop-by-hop pings stay at ~10.1 ms through r27 and rise to ~12.2 ms at r81. Pings across the r27\u2013r81 link take ~2 ms in both directions, while other links take ~0.05\u20130.08 ms. A backlog of 40 packets / 2640 bytes (66-byte acknowledgments) on r81:eth1, and about 193 KB sent in about a 4 s probe (~390 kbps), support a very slow egress there rather than at r27. Pings through r81:eth1 show 28\u201344 ms spikes. The answer says these happened while the service flow was running, but no cited probe overlaps them; this is minor. The other material claims are supported.",
+        "evidence": [
+          "obs-0033",
+          "obs-0035",
+          "obs-0036",
+          "obs-0037",
+          "obs-0044",
+          "obs-0054",
+          "obs-0063",
+          "obs-0055",
+          "obs-0056",
+          "obs-0057",
+          "obs-0064",
+          "obs-0041",
+          "obs-0049",
+          "obs-0053",
+          "obs-0039",
+          "obs-0065"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

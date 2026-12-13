@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes measured 8.1, 0.0, 29.8 and 0.0 Mbps. The healthy reference is about 38 Mbps, and every probe falls more than 20% below it, so the answer is right to call the service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0022",
+          "obs-0026"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty components on the forward path: r01:eth9 (r01->r25) and r04:eth1 (r04->r01). Both match the reference. The route lookups support this path, and the answer does not blame the return-path queues or the endpoint hosts.",
+        "evidence": [
+          "obs-0011",
+          "obs-0012",
+          "obs-0003",
+          "obs-0009",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Cause 1 is packet loss at r01:eth9: about 6% of packets are dropped while overlimits and backlog stay at zero, which points to an impairment rather than congestion. Cause 2 is congestion at r04:eth1: cross traffic from the unmanaged network on r04:eth13 (about 19-25 Mbps) fills the shaped queue. These match the reference's two causes. The answer does not make a definite claim about the timing pattern that contradicts the reference.",
+        "evidence": [
+          "obs-0009",
+          "obs-0020",
+          "obs-0024",
+          "obs-0037",
+          "obs-0021",
+          "obs-0025",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited counter deltas check out. At r01:eth9, drops rose by 46 per 756 packets, 464 per 7,581, and 90 per 1,617, with overlimits and backlog at zero. At r04:eth1, drops rose by 6,890 between 23:43:43 and 23:44:04, when no probe was running. The queue later showed a full backlog of 565 KB alongside rising overlimits. The eth13 receive counters give about 19-25 Mbps of cross traffic, the r01:eth13 transmit count shows that traffic leaving toward the unmanaged network, and the r04:eth1 transmit total matches the inbound traffic on eth13 plus eth7. The healthy reference recorded only 85 drops on r04:eth1, which helps separate this from normal behavior. There are minor flaws. The answer's '+13,683 in the next 30 s' skips an interval, and part of that window overlapped a probe. The explanation also mentions obs-0005 and obs-0028, which are not in the dossier. Neither flaw affects the main claims.",
+        "evidence": [
+          "obs-0009",
+          "obs-0020",
+          "obs-0024",
+          "obs-0037",
+          "obs-0008",
+          "obs-0019",
+          "obs-0023",
+          "obs-0036",
+          "obs-0016",
+          "obs-0017",
+          "obs-0021",
+          "obs-0025",
+          "obs-0001"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

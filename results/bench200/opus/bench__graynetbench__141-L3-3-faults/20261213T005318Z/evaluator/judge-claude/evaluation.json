@@ -1,0 +1,65 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput samples (15.9 and 20.1 Mbps) are well below the roughly 38 Mbps healthy reference measured under the same workload, and the loaded RTT is much higher.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "r04:eth2 is one valid affected component, but there are three faults and the answer finds only this one. It misses r10:eth1 toward r03 and r04:eth7 toward r09. It also says all the extra delay is on the r03\u2013r04 link, which effectively clears the r10\u2013r03 and r04\u2013r09 hops. Its own cited pings show problems on both: a duplicate reply in obs-0020 and 9\u201321 ms variation in obs-0022.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0025"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly explains that added delay on the return path slows TCP. However, it reports a single delay mechanism and misses packet duplication and the variable delay (jitter) that reorders segments. The reference says three mechanisms act together. The answer also treats the 10\u201320 ms spread on r04\u2192r09 as normal, so it rules out the jitter cause instead of reporting it.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0021",
+          "obs-0027"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claim has support: the hop-by-hop pings put about 200\u2013300 ms on r03\u2194r04, and the queue backlog on r04:eth2 shows no drops or overlimits. Other parts of the answer are not supported or are contradicted. It cites obs-0010 and obs-0029, which are not in the dossier. It calls obs-0020 a clean r10\u2192r03 hop even though that output shows a DUP! reply. It calls obs-0022 normal despite the jitter. The cited evidence therefore contradicts the claim that everything else is healthy.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0025",
+          "obs-0028",
+          "obs-0021",
+          "obs-0027"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

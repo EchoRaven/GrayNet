@@ -1,0 +1,72 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A BGP policy on r03 makes routes learned over r03:eth3 (toward r07) look longer, so r03 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r07's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r07",
+      "mechanism": "routing",
+      "explanation": "Service is degraded: three standard-workload probes measured 9.29, 9.58 and 9.58 Mbps with loaded TCP RTT of about 136-143 ms (obs-0002, obs-0003, obs-0045). The healthy reference under the same workload is about 38 Mbps (37.8-38.0) with loaded RTT of 45-101 ms (obs-0001). That is roughly a 75% drop, well outside the 20% tolerance, and the samples agree with each other.\n\nForward path (hop-by-hop route lookups): r150 -> r95 -> r47 -> r23 -> r11 -> r05 -> r01 -> r03, then r03 sends traffic out eth4 to r08 -> r15 -> r31 -> r63 -> r127 (obs-0004, 0007, 0009, 0011, 0013, 0015, 0017, 0019, 0021, 0023, 0025). Return path: r127 -> r63 -> r31 -> r15 -> r07 -> r03 -> r01 -> r05 ... (obs-0005, 0008, 0010, 0012, 0014, 0016, 0018, 0024).\n\nRoot cause: r03's BGP table (obs-0041) shows that r07 now advertises 10.2.0.0/24, and every other prefix, with its own AS prepended six times (\"65007 65007 65007 65007 65007 65007 65015 65031 65063 65127\"). The equal-length path through r07 should win the lowest-router-ID tie-break. Because of the inflated AS path, r03 instead picks r08 (\"selectionReason\":\"AS Path\", path 65008 65015 65031 65063 65127). The r03-r07 BGP session is Established (obs-0022), and the r03-r07 link is up and loss-free (obs-0051). r07:eth1 has received about 106 MB from r03, consistent with traffic previously taking that path (obs-0050). The route to 10.2.0.0/24 on r150 is only 1m13s old (obs-0006), which points to a recent routing change.\n\nEffect: the forward flow is pushed onto the r03:eth4 -> r08:eth3 -> r15 detour, which is a lower-capacity, shaped path. Before and after one probe (obs-0042/0043 vs obs-0046/0047), r03:eth4 sent about 5.8 MB (about 10 Mbps, matching the measured throughput). Its shaper overlimits rose by about 7,600 and it recorded 9 new drops, and r08:eth3 overlimits rose by about 2,700. In the same window, r01:eth2, which held the queue in the healthy reference, added only about 100 overlimits and no new drops (obs-0026 vs obs-0048), and r150:eth1 showed no drops (obs-0029, obs-0049). The throughput cap therefore comes from the detour forced by r07's AS-path prepending toward r03, not from endpoint load or loss on the original path.\n\nLikely fix (not applied): remove r07's outbound AS-path prepend toward r03 so r03 goes back to forwarding via r07.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0045",
+        "obs-0006",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0041",
+        "obs-0042",
+        "obs-0043",
+        "obs-0046",
+        "obs-0047",
+        "obs-0026",
+        "obs-0048",
+        "obs-0050",
+        "obs-0051"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer points to AS-path inflation on the r03\u2013r07 link: r07's routes reach r03 with 65007 prepended six times. Because of that, r03 picks the lower-capacity detour through r08. The reference says blaming r07's advertisements over this link is equally acceptable, and the mechanism (routing/BGP path inflation) matches."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer brings up the r03:eth4/r08 shaping only as a result of the detour, not as a separate cause. It describes the other links as healthy.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2101,
+      "cached_input_tokens": 1786,
+      "output_tokens": 387,
+      "total_input_tokens": 3889,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0186102
+    }
+  }
+}

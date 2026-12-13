@@ -1,0 +1,114 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r149:eth1 toward r06, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r11:eth3 periodically."
+      },
+      {
+        "index": 3,
+        "fault": "Packet reordering on r84:eth1 toward r45; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r02:eth1 toward r01 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 5,
+        "fault": "Packet loss in bursts on r12:eth1 toward r06."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r11:eth3",
+      "mechanism": "multiple",
+      "explanation": "Service is severely degraded: throughput 0-0.5 Mbps vs ~38 Mbps healthy reference (obs-0001, obs-0002, obs-0003, obs-0033, obs-0043); loaded TCP RTT 180-281 ms vs ~47-100 ms reference; idle ping to the server is 180 ms vs ~10 ms (obs-0006). Forward path from the routing tables: r141->r84->r45->r11(eth3)->r12(eth1)->r06->r149 (obs-0004, obs-0007, obs-0009, obs-0011, obs-0013). Return path: r149(eth1)->r06->r02->r01->r50->r84->r141 (obs-0005, obs-0008, obs-0010, obs-0012, obs-0014). Three faults were found. (1) Congestion on r11:eth3 (r11->r12, forward): traffic from the unmanaged network 10.3.0.0/24, entering at r11:eth26 and leaving at r12:eth8, fills this link (obs-0039, obs-0042). It sends about 17.6 Mbps, the queue holds about 557 KB (450 packets, above the 519 KB reference maximum), and drops are very high: about 3,600 in 15 s and about 1,260 in 4.6 s, versus 84 drops during the whole reference run (obs-0015, obs-0035, obs-0040, obs-0041). (2) Packet loss on r12:eth1 (r12->r06, forward): the interface drops packets with an empty queue and no rate-limit hits. It dropped 90 of 1,569 packets (~5.7%) during one probe (obs-0032, obs-0034, obs-0044), while ping between r12 and r06 is normal at 0.06 ms (obs-0037). This is loss on the link, not queue overflow. (3) Added delay on r149:eth1 (r149->r06, return/ACK direction): a one-hop ping from r06 to r149 takes 150 ms (obs-0027), while r149 to r35 takes 0.07 ms (obs-0029). From the client, r06 answers in 10-30 ms (obs-0020) but r149 takes 272-292 ms (obs-0021, obs-0022). The r149:eth1 queue holds a standing backlog of small ACK packets with no drops (obs-0026, obs-0036), which fits packets being held back rather than lost. The other path hops show no drops or backlog (obs-0016, obs-0030, obs-0031). Together, ~300 ms RTT and 6-12% loss limit a single TCP flow to about 0.1-0.5 Mbps, which matches the measured collapse.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0006",
+        "obs-0011",
+        "obs-0013",
+        "obs-0005",
+        "obs-0015",
+        "obs-0035",
+        "obs-0039",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0032",
+        "obs-0034",
+        "obs-0044",
+        "obs-0037",
+        "obs-0020",
+        "obs-0021",
+        "obs-0026",
+        "obs-0027",
+        "obs-0029",
+        "obs-0033",
+        "obs-0043"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names an added delay on r149:eth1 in the return/ACK direction toward r06. It gives about 150 ms of one-hop delay, which matches the reference fault."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names congestion on r11:eth3 caused by traffic from the unmanaged 10.3.0.0/24 network, with a full queue and heavy drops. This matches the reference fault."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer never mentions reordering or spurious retransmissions on r84:eth1. r84 appears only as a hop on the path."
+      },
+      {
+        "index": 4,
+        "found": false,
+        "reason": "The answer does not identify loss on r02:eth1 toward r01. r02 appears only as a hop on the return path."
+      },
+      {
+        "index": 5,
+        "found": true,
+        "reason": "The answer names packet loss on r12:eth1 toward r06, with an empty queue and no rate-limit hits, and attributes it to the link rather than to queue overflow. The mechanism is compatible with the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r11:eth3, r12:eth1 and r149:eth1, and all three are reference faults.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2108,
+      "cached_input_tokens": 1786,
+      "output_tokens": 602,
+      "total_input_tokens": 3896,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0229452
+    }
+  }
+}

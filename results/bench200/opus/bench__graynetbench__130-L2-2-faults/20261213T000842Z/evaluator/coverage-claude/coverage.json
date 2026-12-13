@@ -1,0 +1,90 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on user-client:eth1 toward r25; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r49:eth2 toward r51, which reorders segments."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r49:eth2",
+      "mechanism": "multiple",
+      "explanation": "Service is degraded. Four standard-workload probes gave 6.3, 12.5, 25.2 and 7.6 Mbps (obs-0002, obs-0003, obs-0039, obs-0058). The healthy reference is about 38 Mbps in all five runs (obs-0001), so every probe is below the 80% threshold of about 30.4 Mbps. Loaded TCP RTT is mostly about 19 ms against a reference of about 100 ms. The sender never builds a normal congestion window, which points to an impairment on the path rather than congestion. Routing is normal and symmetric in both directions: r25-r22-r01-r49-r51 (obs-0004, 0005, 0007-0012). Neither endpoint is CPU-bound (obs-0044, obs-0045), and no interface shows errors (obs-0023-0026, 0037, 0038, 0054).\n\nCause 1, delay and jitter on the r49-r51 link (r49:eth2 to r51:eth1). Idle ping from the client to the server is about 20-27 ms against a normal of about 10 ms (obs-0006). Hop-by-hop pings from the client stay flat at about 10.1 ms through r22, r01 and r49 (obs-0029, 0030, 0049). They also stay flat at 10.1 ms to r52, which r49 reaches through a different interface (obs-0051). Only r51:eth1, reached across the r49-r51 link, shows 13-25 ms of variable delay (obs-0031, obs-0052). Pings run directly between r49 and r51 return 2.4-17.5 ms, which is erratic (obs-0033, 0034, 0050). Other directly connected links answer in under 0.15 ms: r01 to r49 (obs-0053), r51 to r50 (obs-0047) and r25 to r22 (obs-0036, obs-0048). The r49-r51 link adds randomly variable delay, which can reorder packets. That reordering triggers spurious fast retransmits and window reductions in the single TCP flow. r49's own pings to r01 were also noisy (obs-0046), but r01 to r49 was clean, so that is local ping noise on r49 and not a second link fault. The tools cannot tell which direction of the r49-r51 link carries the delay. I named r49:eth2 because it sends the data direction.\n\nCause 2, packet duplication on the client edge link (r25:eth3 to user-client:eth1). Duplicate echo replies appear on every path that crosses this link: client to r25 (obs-0056, 2 duplicates in 3 pings), r25 to client (obs-0055), r22 to client (obs-0057), and client to r22, r49, r52 and the server (obs-0028, 0049, 0051, 0006). Pings that stay off this link, between r25 and r22, show no duplicates (obs-0036, obs-0048). The tools cannot tell which direction duplicates. If ACKs going back to the client are duplicated, the sender reads them as duplicate ACKs, which can trigger spurious fast retransmits and congestion-window cuts and further lower throughput. The 10 ms delay on this edge link matches the normal idle baseline and is not a fault. Queue counters on r01:eth10 (84 drops, obs-0015) match the reference and are normal.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0039",
+        "obs-0058",
+        "obs-0006",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0033",
+        "obs-0034",
+        "obs-0050",
+        "obs-0051",
+        "obs-0052",
+        "obs-0053",
+        "obs-0047",
+        "obs-0036",
+        "obs-0028",
+        "obs-0049",
+        "obs-0055",
+        "obs-0056",
+        "obs-0057",
+        "obs-0044",
+        "obs-0045",
+        "obs-0004",
+        "obs-0005",
+        "obs-0015"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies packet duplication on the client edge link r25:eth3 to user-client:eth1, the same link and mechanism."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer identifies variable delay/jitter on r49:eth2 toward r51 causing reordering, the same location and mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer dismisses r49's ping noise, the edge-link delay and the r01:eth10 drops as normal. It blames no component beyond the two reference faults.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2183,
+      "cached_input_tokens": 1786,
+      "output_tokens": 670,
+      "total_input_tokens": 3971,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0246802
+    }
+  }
+}

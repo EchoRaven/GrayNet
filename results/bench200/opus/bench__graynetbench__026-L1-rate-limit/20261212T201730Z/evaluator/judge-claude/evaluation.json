@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three probes measured about 22.6\u201322.8 Mbps against a healthy reference of about 38 Mbps, well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0007",
+          "obs-0026"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r02:eth6 toward r09, which matches the reference. The route lookups show the path, and per-hop pings show high round-trip times only on the r02\u2013r09 link.",
+        "evidence": [
+          "obs-0003",
+          "obs-0004",
+          "obs-0005",
+          "obs-0006",
+          "obs-0018",
+          "obs-0019",
+          "obs-0020",
+          "obs-0021",
+          "obs-0022",
+          "obs-0010",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer says the cause is added, highly variable delay 'without packet loss or congestion'. The reference cause is a reduced forwarding rate on r02:eth6, so traffic queues there and throughput is capped near that rate. The answer explicitly rules out the correct mechanism.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0002",
+          "obs-0007",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The cited observations do not support delay over a rate cap, and some point the other way. Three probes all landed at about 22.6\u201322.8 Mbps, which looks like a fixed rate cap. One r02-to-r09 ping took 0.09 ms between replies of 153 and 203 ms, which fits a queue filling and draining rather than an injected fixed delay. A queue snapshot showing zero backlog does not rule out congestion, and the claim that the queue was added after the link was already in use is speculation.",
+        "evidence": [
+          "obs-0002",
+          "obs-0007",
+          "obs-0026",
+          "obs-0020",
+          "obs-0010",
+          "obs-0027",
+          "obs-0016"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,23 @@
+{
+  "detected": true,
+  "component": "r04:eth1",
+  "mechanism": "delay",
+  "explanation": "The client-to-server service is degraded. Throughput measured 26.2 Mbps against a healthy reference of about 38 Mbps (obs-0001), which is roughly 31% low and outside the 20% tolerance. Loaded TCP RTT was 266 ms against a reference of about 100 ms (obs-0002 vs obs-0001). Idle ping from user-client to user-server was 210 ms against a normal of about 10 ms (obs-0040). Because this is an idle ping, the extra latency is fixed delay and not queueing from the TCP workload.\n\nI traced the forward path hop by hop: r29, r04, r18, r31, r35, r06, r33, r14, r16, r11, r32 (obs-0004, 0007, 0010, 0012, 0014, 0016, 0018, 0021). I then pinged each hop from user-client. The RTT is about 10 ms to r29 (obs-0050) and to r04 (10.200.36.1, obs-0048). It jumps to about 210 ms at r18 (10.200.28.2, obs-0049). Every later hop stays at about 210 ms: r31 (obs-0045), r33 (obs-0044), r14 (obs-0046) and r11 (obs-0047). So the roughly 200 ms of added delay is introduced on the r04\u2013r18 backbone link (r04:eth1, 10.200.28.1 to r18:eth1, 10.200.28.2).\n\nPinging directly from r04 to r18 across that single link gave about 200 ms RTT (obs-0051). r04:eth1 shows a standing backlog and large traffic counters, while r18's eth1 queue is idle (obs-0052, 0053), so the delay is on r04's egress toward r18. There is no packet loss on the ping probes. Interface errors and drops are zero on the path links I read (r04, r18, r31, r35, r14, r16, r11, r32). The extra ~200 ms RTT inflates the TCP round trip and cuts single-flow throughput, so this is a delay fault and not a routing or endpoint problem. BGP routes are in place and the path is consistent.\n\nPossible secondary factor: the r06:eth2 queue and the r29:eth1 queue show tail drops (r06:eth2 2140 drops, r29:eth1 1606 drops, obs-0041, 0042). Those counters are cumulative and r06:eth2 is the known normal bottleneck, which already showed drops in the healthy reference (obs-0001). I cannot support them as an independent fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0040",
+    "obs-0048",
+    "obs-0049",
+    "obs-0050",
+    "obs-0045",
+    "obs-0044",
+    "obs-0046",
+    "obs-0047",
+    "obs-0051",
+    "obs-0052",
+    "obs-0053",
+    "obs-0007",
+    "obs-0010"
+  ]
+}

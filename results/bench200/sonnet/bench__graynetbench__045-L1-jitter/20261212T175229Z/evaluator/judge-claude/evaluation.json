@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured about 5.2 Mbps against a healthy reference of about 38 Mbps, far outside the 20% tolerance. Idle RTT is also well above normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0067",
+          "obs-0058"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r09:eth2, the r09\u2013r24 link, which matches the reference component. Hop-by-hop pings support it: RTT is a clean ~10 ms up to r09 and jumps with heavy jitter at the r24 side of the link.",
+        "evidence": [
+          "obs-0059",
+          "obs-0065",
+          "obs-0063",
+          "obs-0064"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The reference cause is highly variable delay (jitter) on r09:eth2. The answer blames congestion: a saturated or capacity-limited link with competing traffic filling the queue. It noticed the jitter but explained it as queueing from congestion. That is a different causal mechanism.",
+        "evidence": [
+          "obs-0063",
+          "obs-0064",
+          "obs-0038",
+          "obs-0066"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The observations contradict the congestion claim. r09:eth2 shows 0 drops and 0 overlimits, so there is no sign of shaping or saturation. A backlog of 15\u201330 KB cannot explain 20\u201330 ms of extra delay at the healthy ~40 Mbps rate. The rise in sent bytes over about 10 s works out to roughly 5 Mbps, which is just the probe flow, not a saturated link. Idle pings vary widely (23\u201339 ms) without load. That fits added variable delay better than a standing queue.",
+        "evidence": [
+          "obs-0038",
+          "obs-0047",
+          "obs-0066",
+          "obs-0068",
+          "obs-0063",
+          "obs-0064"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

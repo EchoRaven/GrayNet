@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput samples of about 2.0\u20136.0 Mbps are far below the 38 Mbps healthy reference, and both idle and loaded RTT are well above their normal values.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0027",
+          "obs-0008"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places the large delay on r01:eth4, which carries the return path toward r05. However, it treats r05:eth1, the forward data path toward r01, as healthy because its queue is empty and it shows no drops. That clears the second faulty component, where reordering occurs, so the localization is incomplete and partly wrong.",
+        "evidence": [
+          "obs-0012",
+          "obs-0014",
+          "obs-0022",
+          "obs-0018",
+          "obs-0017"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer explains the added delay on the return path well. But it presents delay as the only cause and never mentions the packet reordering on r05:eth1 that triggers spurious retransmissions. The reference requires both independent mechanisms, so a single-cause diagnosis is incomplete.",
+        "evidence": [
+          "obs-0014",
+          "obs-0022",
+          "obs-0018",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The per-link pings support the claim that the delay sits on the r01\u2013r05 link, and the backlog on r01:eth4 is consistent with a fixed hold time. However, the answer concludes that r05:eth1 is healthy from qdisc and error counters alone, and those counters cannot rule out reordering. The answer also does not show that delay alone explains a roughly 6\u201319x throughput drop; for example, its mention of slow loss recovery is not backed by any observed loss. The evidence therefore does not support the claim that delay is the only cause.",
+        "evidence": [
+          "obs-0013",
+          "obs-0014",
+          "obs-0015",
+          "obs-0016",
+          "obs-0022",
+          "obs-0017",
+          "obs-0020"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

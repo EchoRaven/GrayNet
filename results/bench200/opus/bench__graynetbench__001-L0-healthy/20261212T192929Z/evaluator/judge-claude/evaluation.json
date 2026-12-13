@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly says the service is healthy. Three repeated standard-workload probes (38.04, 38.16 and 37.93 Mbps) match the healthy reference of about 37.9\u201338.0 Mbps, well within the 20% tolerance. It does not rely on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0011"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer blames no component, which matches the reference's no-fault diagnosis. It looks at the r03:eth1 queue and the forward and return routes, but treats them as normal rather than as faults.",
+        "evidence": [
+          "obs-0005",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the reference. Loaded TCP RTT (about 57\u2013106 ms) is in the reference range, and the answer correctly compares loaded RTT with loaded RTT. It reasonably attributes the high RTT samples in the first idle ping to leftover queueing after the load test, and a repeat ping showed a steady 10.1 ms. Some queue drops are normal under TCP load. The endpoints are not CPU-limited or throttled.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0009",
+          "obs-0008",
+          "obs-0010",
+          "obs-0012"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The healthy verdict rests on repeated throughput samples compared with the same-workload reference, which is the right test. A clean repeat idle ping, an empty idle queue, normal routes and unthrottled endpoints rule out the plausible alternatives. Two claims are only partly supported, and neither changes the verdict: the r01->r09 hop was not observed directly, and the drop count is a single cumulative counter.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0011",
+          "obs-0009",
+          "obs-0008",
+          "obs-0010",
+          "obs-0012"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,63 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput samples (17.8 and 25.2 Mbps) fall well below the roughly 38 Mbps healthy reference, which is outside the 20% allowance. Loaded TCP RTT is also far above the reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies the r08:eth1\u2013r01:eth2 link, which covers two of the three faulty components. However, it treats that link as the only cause and misses the separate reordering fault on r17:eth5 toward r22. The diagnosis is therefore incomplete in a multi-fault case.",
+        "evidence": [
+          "obs-0025",
+          "obs-0028",
+          "obs-0031"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer blames a single fixed delay of about 200 ms. The reference has three mechanisms: highly variable delay (jitter) on r08:eth1 that reorders segments, a large added delay on the return path at r01:eth2, and packet reordering on r17:eth5. The answer misses the jitter mechanism, explicitly calling the delay fixed. It also omits reordering and spurious retransmissions entirely.",
+        "evidence": [
+          "obs-0028",
+          "obs-0007"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The hop-by-hop pings do support large added latency on the r08\u2013r01 link. They do not support the claims that the delay is fixed and is the only cause. The answer's own pings vary by about 14 ms (204\u2013218 ms in obs-0028), and the answer itself mentions jitter before calling the delay fixed. No observation tests for reordering or retransmissions, so the answer has no basis for ruling out other faults. Its causal conclusion therefore goes beyond what the evidence shows.",
+        "evidence": [
+          "obs-0025",
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0014",
+          "obs-0020"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

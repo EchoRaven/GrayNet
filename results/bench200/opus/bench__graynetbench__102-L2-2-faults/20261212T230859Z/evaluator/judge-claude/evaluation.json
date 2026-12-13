@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes measured about 8.6\u201312 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0022"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both affected places: r11:eth1, the r11\u2192r01 link, and r02:eth6, the r02\u2192r09 link. Both are on the measured service path. It clears r01:eth1, the endpoints and routing, and does not blame any unrelated component as a cause.",
+        "evidence": [
+          "obs-0004",
+          "obs-0006",
+          "obs-0008",
+          "obs-0009",
+          "obs-0011",
+          "obs-0023",
+          "obs-0034",
+          "obs-0037",
+          "obs-0038"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "For r11:eth1, the answer says the drops are random loss and states that 'a full queue is not the reason', citing zero overlimits. This contradicts the actual mechanism: a very short queue that overflows on bursts. The overlimits counter tracks shaping, not tail drops. For r02:eth6, the answer centres on variable delay and only says it 'can reorder packets'. Reordering that triggers spurious retransmissions is mentioned only as a possibility, not identified as the cause. Because one of the two mechanisms is explicitly contradicted, the mechanism dimension is incorrect.",
+        "evidence": [
+          "obs-0011",
+          "obs-0023",
+          "obs-0041",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The drop counters do show loss on r11:eth1 and none on r01:eth1. The bimodal pings show jitter on the r02\u2013r09 link. However, the key inference that zero overlimits rules out queue overflow is not supported. Overlimits counts shaping events, not tail drops. obs-0023 even shows a small backlog (5 packets) at a time when drops were rising, which fits a short queue overflowing. The answer also treats the 5 ms RTT on the r11\u2013r01 link as a fault without any baseline for that link. Finally, the observations never establish reordering on r02:eth6.",
+        "evidence": [
+          "obs-0011",
+          "obs-0023",
+          "obs-0041",
+          "obs-0032",
+          "obs-0039",
+          "obs-0034",
+          "obs-0037",
+          "obs-0038"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated probes measured about 21.6\u201327.6 Mbps, compared with a healthy reference of about 36.8\u201338.1 Mbps. That shortfall exceeds the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0044",
+          "obs-0055",
+          "obs-0094"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer names r04:eth3, a forward-path backbone interface, as the faulty component. The actual fault is on the r03:eth1/r16 link on the return path. The answer treats the r16\u2013r03 link only as a secondary RTT oddity. It never identifies r03:eth1 as the bottleneck.",
+        "evidence": [
+          "obs-0013",
+          "obs-0079",
+          "obs-0106"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer uses the congestion label, but it describes forward data queueing at reduced capacity on r04:eth3. The actual mechanism is a very low forwarding rate on r03:eth1 for return-path traffic. TCP ACKs queue there and throttle the sender. The causal chain in the answer points to the wrong place and direction.",
+        "evidence": [
+          "obs-0079",
+          "obs-0081",
+          "obs-0083"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The cited counters do not show that r04:eth3 is abnormal. The healthy reference itself names r04:eth3 as the queue, with a 557 KB maximum backlog and 22 drops. The degraded run shows the same 22 drops and only a 33 KB backlog. Overlimit growth there is expected under load. The 2 ms RTT on r16\u2013r03 is a return-path anomaly that was dismissed, and the r03:eth1 qdisc was never inspected.",
+        "evidence": [
+          "obs-0001",
+          "obs-0030",
+          "obs-0079",
+          "obs-0095",
+          "obs-0106",
+          "obs-0052"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

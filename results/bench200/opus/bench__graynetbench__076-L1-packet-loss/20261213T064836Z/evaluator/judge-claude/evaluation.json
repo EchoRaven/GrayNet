@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes of 6.7, 7.1 and 8.0 Mbps against a healthy reference of about 38 Mbps show clear degradation beyond the 20% tolerance, not just reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r87:eth2 (the r87->r178 link), which matches the reference. Route lookups show r87 forwarding to 10.2.0.2 via eth2 toward r178, and r178 forwarding on to r15. The r87:eth2 qdisc counters move during a probe. Unrelated components are not blamed.",
+        "evidence": [
+          "obs-0025",
+          "obs-0026",
+          "obs-0047",
+          "obs-0052"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Diagnoses random packet loss: drops rise with zero overlimits and zero backlog, and loaded RTT stays near idle (about 11 ms versus 44-100 ms in the reference), so this is not queue overflow. The estimated TCP throughput limit at about 2.3% loss and 11 ms RTT fits the roughly 7 Mbps measured.",
+        "evidence": [
+          "obs-0047",
+          "obs-0052",
+          "obs-0002",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited deltas are accurate: r87:eth2 sent 5,619 more packets and dropped 128 more, about 2.3%, with no backlog or overlimits. Interface error counters are zero on both ends. r176:eth3 drops stayed at 66, the same as the reference. r72:eth1 overlimits rose by only 1 with no drops. Endpoint CPU shows no load or throttling. These rule out the main alternatives. Minor caveat: part of the claimed hop-by-hop path relies on observations not supplied in the dossier, but the r87 counter activity ties the link to the flow independently.",
+        "evidence": [
+          "obs-0047",
+          "obs-0052",
+          "obs-0055",
+          "obs-0056",
+          "obs-0035",
+          "obs-0053",
+          "obs-0027",
+          "obs-0054",
+          "obs-0057",
+          "obs-0058"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

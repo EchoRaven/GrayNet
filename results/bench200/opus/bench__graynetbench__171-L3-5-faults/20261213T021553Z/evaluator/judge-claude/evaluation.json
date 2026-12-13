@@ -1,0 +1,69 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly finds the service degraded. Two standard-workload probes gave 0.26 and 0.0 Mbps, against a healthy reference of about 38 Mbps.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0039"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r01:eth10 as congested. However, it clears r56:eth5 and r62:eth1 as healthy because their qdiscs show no drops, yet those are faulty components (corruption and duplication). It also sees drops on r61:eth1 and r56:eth1 but explicitly rejects them as root causes. Of the five faulty locations, it treats only one as a cause.",
+        "evidence": [
+          "obs-0016",
+          "obs-0017",
+          "obs-0015",
+          "obs-0043",
+          "obs-0024",
+          "obs-0031"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer gives a single cause: cross-traffic congestion. It misses bit corruption on r56:eth5 and packet duplication on r62:eth1. It notices return-path ACK loss without a queue backlog but explicitly says this is not a separate root cause, which contradicts the reference's multiple independent faults.",
+        "evidence": [
+          "obs-0024",
+          "obs-0031",
+          "obs-0037",
+          "obs-0041"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Counter deltas do support cross traffic entering at r01:eth12 and leaving at r56:eth6. But the answer says the r01:eth10 queue is full 'in every sample', while obs-0023, which it cites, shows a backlog of 0. It also uses clean qdisc drop counters to exonerate r56:eth5 and r62:eth1, even though those counters cannot detect corruption or duplication. So its single-cause conclusion is not well supported over the alternatives.",
+        "evidence": [
+          "obs-0023",
+          "obs-0016",
+          "obs-0028",
+          "obs-0020",
+          "obs-0030",
+          "obs-0017",
+          "obs-0015"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

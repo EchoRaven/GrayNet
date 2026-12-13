@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports no fault, which matches the reference. Its verdict rests on repeated loaded throughput samples compared with the healthy reference, not on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0005",
+          "obs-0010"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "This is a healthy case, and the answer does not blame any component. It treats the r02:eth1 queue and the shared backbone as normal operation, not as a fault.",
+        "evidence": [
+          "obs-0008",
+          "obs-0003",
+          "obs-0009"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements count as normal. Throughput is within about 1% of the reference, well inside the 20% limit. Loaded TCP RTT is compared with loaded reference RTT, and idle ping with idle ping. It attributes the brief rise in the first ping to normal queueing right after the previous probe, and the follow-up ping returned to about 10.2 ms, which supports that reading.",
+        "evidence": [
+          "obs-0001",
+          "obs-0006",
+          "obs-0007",
+          "obs-0005"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Each material claim is backed by a cited observation. Four throughput probes (37.91 to 38.12 Mbps) match the reference (37.95 to 38.02 Mbps). Loaded RTTs of 45 to 102 ms match the reference's 40 to 102 ms. The repeat idle ping shows 10.2 to 10.3 ms. The route lookups match the stated next hops, and the r02:eth1 backlog is empty. The 193 drops are a cumulative count, but the answer does not treat them as a fault, so this does not weaken the conclusion.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0005",
+          "obs-0010",
+          "obs-0007",
+          "obs-0003",
+          "obs-0009",
+          "obs-0008"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

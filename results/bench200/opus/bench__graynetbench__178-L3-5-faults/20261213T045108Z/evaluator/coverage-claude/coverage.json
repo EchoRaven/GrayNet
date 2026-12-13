@@ -1,0 +1,118 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth1 periodically."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r07:eth1 toward r01, which reorders segments."
+      },
+      {
+        "index": 3,
+        "fault": "Packet loss in bursts on r82:eth1 toward r81."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r67:eth1 toward r66 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 5,
+        "fault": "Bit corruption on r67:eth2 toward r68; damaged packets are discarded downstream."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth1",
+      "mechanism": "congestion",
+      "explanation": "Service throughput has collapsed. Three standard-workload probes measured 0, 0 and 0.25 Mbps (obs-0002, obs-0003, obs-0042), against a healthy reference of about 38 Mbps (obs-0001). Loaded TCP RTT was about 137-140 ms, compared with 45-100 ms in the reference. Idle ping still gets through but is inflated and erratic, at 23-148 ms instead of about 10 ms (obs-0006).\n\nRouting checked hop by hop is consistent and loop-free. Forward path: r66\u2192r67\u2192r68\u2192r07\u2192r01\u2192r02\u2192r03\u2192r83\u2192r82\u2192r81 (obs-0004, 0007-0017). Return path: r81\u2192r80\u2192r79\u2192r78\u2192r02\u2192r01\u2192r07 (obs-0005, 0018-0022).\n\nThe bottleneck is r01:eth1, the r01\u2192r02 link. Its queue is full at about 561-562 KB (452 packets). Drops rose from 44,331 to 55,349 within about 34 seconds, together with large overlimit counts (obs-0027, obs-0043, obs-0048). The healthy reference recorded only 65 drops on this same queue during a whole run.\n\nInterface counters show the cause. Between obs-0035 and obs-0053, r01:eth10 (the unmanaged 10.3.0.0/24 network) received about 132 MB in 31.5 s, or about 33 Mbps of cross-traffic. During that time r01:eth1 sent only about 29 Mbps. The traffic leaves r02 through eth11 toward the unmanaged 10.4.0.0/24 network at about 40 Mbps (obs-0049, obs-0054), and r02:eth1 received about 612 MB in total (obs-0059). So the unmanaged flow alone fills the r01\u2192r02 link. The service's single TCP flow is left with a standing queue of about 130 ms and constant tail drops, so it is starved.\n\nOther causes were ruled out. Downstream links carry the service traffic with no loss: tx and rx counters match across r02\u2192r03\u2192r83\u2192r82\u2192r81 (obs-0055 to obs-0060, obs-0038, obs-0039). There are no interface errors. Other on-path queues show no drops or backlog (obs-0023 to obs-0026, obs-0045). The unmanaged edges at r66:eth4 and r67:eth3 are idle (obs-0050, obs-0051). Both endpoints have negligible CPU use and no throttling (obs-0036, obs-0037).\n\nOne minor oddity: the r83:eth2 queue counters were reset between samples (obs-0031, then obs-0044 and obs-0047). Matching interface counters show no loss there, so I don't count it as a cause.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0042",
+        "obs-0006",
+        "obs-0010",
+        "obs-0011",
+        "obs-0021",
+        "obs-0027",
+        "obs-0043",
+        "obs-0048",
+        "obs-0035",
+        "obs-0046",
+        "obs-0053",
+        "obs-0049",
+        "obs-0054",
+        "obs-0059",
+        "obs-0055",
+        "obs-0056",
+        "obs-0057",
+        "obs-0058",
+        "obs-0060",
+        "obs-0023",
+        "obs-0045",
+        "obs-0050",
+        "obs-0051",
+        "obs-0036",
+        "obs-0037"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r01:eth1 (the r01\u2192r02 link) as the bottleneck. It says the queue is congested by about 33 Mbps of cross-traffic from the unmanaged 10.3.0.0/24 network, which matches the reference fault."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer never identifies jitter or reordering on r07:eth1 toward r01."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer says the links r83\u2192r82\u2192r81 carry traffic with no loss, so it treats this hop as healthy rather than naming burst loss on r82:eth1."
+      },
+      {
+        "index": 4,
+        "found": false,
+        "reason": "The answer does not name ACK or return-path loss on r67:eth1 toward r66. It calls the r67 unmanaged edge idle, and its return path does not include this hop."
+      },
+      {
+        "index": 5,
+        "found": false,
+        "reason": "The answer does not name corruption on r67:eth2 toward r68. It says there are no interface errors."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only cause the answer blames is r01:eth1, which is in the reference. It mentions the r83:eth2 counter reset but explicitly does not count it as a cause.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2161,
+      "cached_input_tokens": 1786,
+      "output_tokens": 608,
+      "total_input_tokens": 3949,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.023330200000000002
+    }
+  }
+}

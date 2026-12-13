@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at about 3\u201311.5 Mbps against a healthy reference of about 38 Mbps clearly show degraded service, well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024",
+          "obs-0034",
+          "obs-0065"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies r19:eth3 toward r08. It misses the second faulty component, r09:eth1 toward r05 on the return path. It also clears the rest of the path by claiming that routing is symmetric and that links lose nothing.",
+        "evidence": [
+          "obs-0022",
+          "obs-0087",
+          "obs-0083",
+          "obs-0084"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The packet-loss mechanism at r19:eth3 is supported, but the answer omits the corruption of return-path ACKs on r09:eth1. It therefore gives a single-cause explanation for a degradation with two causes. It calls the loss random and does not establish whether it comes in bursts.",
+        "evidence": [
+          "obs-0022",
+          "obs-0087",
+          "obs-0068"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Several observations support the r19:eth3 loss: the qdisc drop deltas (about 5.2%), the r19 ingress/egress packet gap, and the socket's retransmission and lost-segment counts. However, the claim that the links lose nothing elsewhere rests on observations not in the dossier (obs-0030/0031/0061/0062). That exculpatory claim is false because the return path has a corruption fault.",
+        "evidence": [
+          "obs-0022",
+          "obs-0087",
+          "obs-0083",
+          "obs-0084",
+          "obs-0085",
+          "obs-0068"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

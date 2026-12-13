@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes consistently show ~8.1\u20138.4 Mbps versus a ~38 Mbps healthy reference, far outside the 20% tolerance; the answer correctly flags degraded service beyond mere reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0027",
+          "obs-0031"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Blames user-server (the receiving endpoint) and explicitly clears the network path and client, matching the reference component. Unchanged qdisc drops/overlimits on r18:eth1 and r03:eth6, consistent per-hop counters, and client-side rwnd_limited support exonerating the network.",
+        "evidence": [
+          "obs-0010",
+          "obs-0012",
+          "obs-0028",
+          "obs-0029",
+          "obs-0034",
+          "obs-0035",
+          "obs-0036",
+          "obs-0037",
+          "obs-0042",
+          "obs-0043",
+          "obs-0045"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies a receiver-advertised TCP window limitation (constrained receive buffer) as the cause, matching the reference's small receive-buffer/advertised-window mechanism. The window/RTT math (~12 KB over ~10 ms \u2248 9.6 Mbps) explains the observed rate. The speculation about the 0.1-core allocation is hedged, and the answer correctly says CPU throttling was not observed.",
+        "evidence": [
+          "obs-0045",
+          "obs-0046",
+          "obs-0030",
+          "obs-0031"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Core claims rest on supplied observations: ss output with rwnd_limited 99% and snd_wnd 12288 with data queued (notsent), loaded RTT near idle RTT unlike the 46\u2013100 ms healthy loaded RTT, static queue drop/overlimit counters across a probe, and no interface errors or drops. Together these separate a receiver-window limit from congestion or loss. Minor flaw: the explanation mentions some IDs not in the dossier (e.g., obs-0003/0004/0006-0009, obs-0016) for side claims such as the exact path, but those claims are not material to the diagnosis.",
+        "evidence": [
+          "obs-0045",
+          "obs-0001",
+          "obs-0030",
+          "obs-0002",
+          "obs-0010",
+          "obs-0028",
+          "obs-0012",
+          "obs-0029",
+          "obs-0042",
+          "obs-0043",
+          "obs-0046"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

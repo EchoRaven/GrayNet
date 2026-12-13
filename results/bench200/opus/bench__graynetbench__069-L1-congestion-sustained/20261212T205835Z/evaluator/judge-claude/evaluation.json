@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two throughput probes (~14.8 and ~15.1 Mbps) are far below the healthy reference (~38 Mbps), well outside the 20% tolerance. That shows degraded service, not just reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r01:eth4 (the r01\u2013r18 link), which matches the reference. Routes on r01 and r18 put both directions of the service on this link. Hop pings show near-zero RTT from r12 to r01 and from r18 to the server, but 40\u201392 ms across r01\u2192r18, which isolates the delay to that link. The other unmanaged edges are shown to be quiet, so they are correctly not blamed.",
+        "evidence": [
+          "obs-0008",
+          "obs-0009",
+          "obs-0017",
+          "obs-0018",
+          "obs-0019",
+          "obs-0025",
+          "obs-0028",
+          "obs-0029"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies congestion from competing unmanaged traffic (10.3.0.0/24 \u2192 10.4.0.0/24) on the shaped link, not just the symptom. The counters agree: r01:eth10 receives about 24.8 Mbps (obs-0020\u21920022), r18:eth7 sends about 25 Mbps (obs-0023\u21920032), and r01:eth4 sends about 29\u201331 Mbps after the probes ended. Its qdisc drops (321\u2192345\u2192403) and overlimits keep rising, and the ping delay through the link varies. The answer's claim of steady background load fits the reference.",
+        "evidence": [
+          "obs-0011",
+          "obs-0020",
+          "obs-0021",
+          "obs-0022",
+          "obs-0023",
+          "obs-0027",
+          "obs-0032",
+          "obs-0018",
+          "obs-0025"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The main claims are supported by rates derived from repeated counter samples, not one cumulative counter. Matching ingress at r01:eth10 and egress at r18:eth7 track the excess load on r01:eth4, and per-hop pings plus host CPU probes rule out alternatives such as endpoint limits or other unmanaged sources. Some cited IDs (obs-0004/0005/0007/0010, obs-0012\u20130016, obs-0024) are not in the dossier, so the full path claim and the 'only shaped interface' claim are unsupported. These are side claims and do not undermine the core diagnosis.",
+        "evidence": [
+          "obs-0011",
+          "obs-0021",
+          "obs-0027",
+          "obs-0020",
+          "obs-0022",
+          "obs-0023",
+          "obs-0032",
+          "obs-0017",
+          "obs-0019",
+          "obs-0030",
+          "obs-0031"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

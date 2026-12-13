@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports real degradation, not just reachability. Three standard-workload probes measured 0.0 Mbps against a healthy reference of about 37\u201338 Mbps, while ping stays normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0018",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "It names r01:eth2 on the r34:eth1 \u2194 r01:eth2 link, which matches the reference component and its alias. The routes confirm this link is on the client-to-server path (r27 \u2192 r34 \u2192 r01). It does not blame any unrelated component.",
+        "evidence": [
+          "obs-0009",
+          "obs-0011",
+          "obs-0013",
+          "obs-0015",
+          "obs-0014"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It identifies the cause: an MTU mismatch (1400 on r01:eth2 vs 1500 on r34:eth1) that silently drops full-size frames while small packets such as pings pass. That is equivalent to the reference's packet loss from a smaller MTU, and it explains both the zero throughput and the normal ping.",
+        "evidence": [
+          "obs-0015",
+          "obs-0014",
+          "obs-0007",
+          "obs-0004"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the core claims: the MTU values on both ends, receive drops on r01:eth2 that match transmit drops on r34:eth1 and rise during a probe, client sockets stuck at cwnd 1 with retransmission timeouts and lost segments (MSS 1448, PMTU 1500), the forwarding path, and normal CPU on both hosts. The explanation also cites obs-0012, 0016, 0019, 0022 and 0024\u20130030, which are not in the dossier. Those IDs back only side claims: the other path interfaces, the route beyond r01 and 'no downstream drops'. That is a flaw, but it doesn't undermine the main diagnosis.",
+        "evidence": [
+          "obs-0015",
+          "obs-0014",
+          "obs-0021",
+          "obs-0023",
+          "obs-0007",
+          "obs-0005",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

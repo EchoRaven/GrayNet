@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r02:eth1",
+  "mechanism": "multiple",
+  "explanation": "Path: traffic to the server goes r02->r01->r08->r07->r06 (obs-0004/0006/0007/0008); return traffic goes r06->r05->r04->r03->r02 (obs-0005). Two impairments sit on the client-to-server path. (1) r02:eth1 (link r02-r01) adds about 5 ms of delay and drops packets. r02 to r01 takes about 5.1 ms (obs-0036), while r02 to r03 and r07 to r06 take under 0.1 ms (obs-0037, obs-0039). Pings from r02 to r08 and to the server take about 5.1 ms (obs-0043, obs-0050), but from r01 to the server only 0.1 ms (obs-0051). From the client, r02 answers in about 10 ms, matching the healthy idle RTT of about 10.1 ms (obs-0035, obs-0001), while every hop past r02 and the server answer in about 15 ms (obs-0027, obs-0031-0034, obs-0052). The r02:eth1 qdisc has dropped 117 of about 7,140 packets (~1.6%) with no backlog or overlimits (obs-0010, obs-0041). It has counted only about 7k packets against 77.8k sent by the interface (obs-0016), so it appears to have been installed after the healthy reference runs. (2) r07:eth1 (link r07-r06) drops packets: 460 of about 7,100 (~6.5%), with no backlog or overlimits, which means random loss rather than a full queue (obs-0013, obs-0042). It is also a recently installed qdisc: about 6.6k packets counted against 77.4k sent by the interface (obs-0015). The normally busy bottleneck queue r08:eth2 still shows exactly the 65 drops seen in the healthy reference (obs-0012 vs obs-0001), so ordinary shared-backbone congestion looks the same as in the reference. Queues checked on the return path show no drops (obs-0020-0024, obs-0038). Both hosts are idle with no CPU throttling (obs-0028, obs-0029), and the routes are the expected ones. One client-to-server ping returned a payload with a single flipped bit (obs-0027), a possible additional corruption problem that could not be traced to a specific link. Together, about 1.6% loss and 5 ms of extra delay at r02:eth1 plus about 6.5% loss at r07:eth1 would hold a single TCP flow well below its normal ~38 Mbps. The throughput probe failed all 8 times it was run, so the throughput drop itself was not measured. r07:eth1 has the heavier loss and is likely the larger contributor; both should be fixed.",
+  "evidence": [
+    "obs-0001",
+    "obs-0004",
+    "obs-0005",
+    "obs-0010",
+    "obs-0012",
+    "obs-0013",
+    "obs-0015",
+    "obs-0016",
+    "obs-0027",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0039",
+    "obs-0041",
+    "obs-0042",
+    "obs-0043",
+    "obs-0050",
+    "obs-0051",
+    "obs-0052",
+    "obs-0028",
+    "obs-0029"
+  ]
+}

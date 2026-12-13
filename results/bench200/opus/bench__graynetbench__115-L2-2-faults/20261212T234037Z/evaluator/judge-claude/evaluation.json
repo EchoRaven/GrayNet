@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput samples of 29.5, 0.0, 7.3 and 0.0 Mbps are far below the healthy reference of about 37.9 Mbps, which is outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0045",
+          "obs-0071"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty locations from the reference: the congested shaped link r30:eth4 (r30->r48) and packet duplication at r17:eth1 toward r15. It does not blame the endpoints, routing, or other links.",
+        "evidence": [
+          "obs-0017",
+          "obs-0027",
+          "obs-0053",
+          "obs-0054",
+          "obs-0066",
+          "obs-0067",
+          "obs-0068"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies two concurrent mechanisms. (1) Bursty cross traffic from the unmanaged network on r30:eth5 saturates the shaped r30:eth4 queue, which causes queueing delay and drops. (2) r17:eth1 sends about 29% more packets than r17 receives, and the extra copies add load to the bottleneck. This matches the reference's 'multiple' diagnosis. The claim that the cross traffic is bursty fits the reference's periodic bursts and the backlog of 0 seen in obs-0046.",
+        "evidence": [
+          "obs-0041",
+          "obs-0049",
+          "obs-0046",
+          "obs-0069",
+          "obs-0066",
+          "obs-0070"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. The r30:eth4 drop counter rises quickly while the queue stays near full, compared with only 107 drops in the healthy reference. r30:eth5 shows a large rx byte count. Per-hop pings place the added delay between r24 and r48. r17's eth1 tx exceeds its eth2 rx while r15's eth1 rx matches r17's tx, which rules out a counting artifact. DUP! ping replies confirm duplication. CPU probes on the client and server rule out endpoint overload.",
+        "evidence": [
+          "obs-0001",
+          "obs-0027",
+          "obs-0040",
+          "obs-0069",
+          "obs-0049",
+          "obs-0053",
+          "obs-0054",
+          "obs-0066",
+          "obs-0067",
+          "obs-0070",
+          "obs-0050",
+          "obs-0055",
+          "obs-0042",
+          "obs-0043"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

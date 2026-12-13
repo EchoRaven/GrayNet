@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly says service is degraded. Repeated probes measured 2.95 and 2.45 Mbps against a healthy reference of about 38 Mbps, and idle RTT was 260 ms against about 10 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0046",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "It identifies r02:eth6 (the r40\u2013r02 link) as one affected component. It misses the second faulty component, r41:eth1 toward r40, and explicitly says there is no second fault. So the localization is incomplete and asserts that a faulty part of the path is fine.",
+        "evidence": [
+          "obs-0038",
+          "obs-0040",
+          "obs-0053",
+          "obs-0039",
+          "obs-0050"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The added-delay explanation on the r02\u2013r40 link is sound. However, the answer blames the whole throughput collapse on delay alone and says no second fault exists. It leaves out the independent corruption and discard on the r41\u2192r40 forward path, so the overall causal account is wrong.",
+        "evidence": [
+          "obs-0040",
+          "obs-0053",
+          "obs-0002",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The hop-by-hop pings (10 ms up to r40's near side, then 260 ms from 10.200.44.1 onward) and the direct pings across the link support the delay claim well. But the claim of 'no evidence of a second fault' is not supported. The agent checked only that packet counts match across the r40\u2013r02 link, never inspected the r41\u2013r40 link, and ignored the receive drops on r40:eth2 that its own cited obs-0050 shows.",
+        "evidence": [
+          "obs-0035",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038",
+          "obs-0040",
+          "obs-0053",
+          "obs-0050",
+          "obs-0051"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

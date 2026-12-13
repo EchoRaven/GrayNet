@@ -1,0 +1,83 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Four repeated probes all measured about 22.6\u201322.8 Mbps. The healthy reference is about 38 Mbps under the same workload, so throughput is roughly 40% lower, well beyond the 20% tolerance. Loaded RTT is also higher (about 132\u2013140 ms versus about 98 ms), while idle ping is normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0048",
+          "obs-0060",
+          "obs-0027"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r34:eth2, the egress from r34 toward r22, as the bottleneck. This matches the reference component. Route lookups confirm the flow leaves r34 through eth2 toward r22. The answer clears the earlier reference bottleneck, r27:eth1, and does not blame any unrelated component.",
+        "evidence": [
+          "obs-0006",
+          "obs-0007",
+          "obs-0050",
+          "obs-0063",
+          "obs-0071"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies reduced forwarding capacity, or congestion, at r34:eth2: the single flow queues there and is capped near the reduced rate, with no packet loss. This explains both the lower throughput and the higher loaded RTT, and it matches the reference mechanism. The answer makes no unsupported claim about timing.",
+        "evidence": [
+          "obs-0063",
+          "obs-0071",
+          "obs-0069",
+          "obs-0072",
+          "obs-0060"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. The r27:eth1 overlimit and drop counters stay unchanged across the current runs (142642 and 84), so the old bottleneck is no longer limiting the flow. The r34:eth2 queue holds a large backlog (434 packets, 654180 bytes) with no drops, while r10:eth1 upstream shows no backlog and unchanged overlimits. The r34:eth2 counters lag r10:eth1 by an almost constant ~109 MB, which is consistent with that queue having been reconfigured. Unmanaged edge interfaces carried almost no traffic, so cross traffic is ruled out. There are no interface errors, and the hosts are not CPU-limited. Two points are overstated: the backlog is not truly 'standing' (several samples show 0), and only a few queues were checked before calling it the 'only' backlog. Neither changes the diagnosis.",
+        "evidence": [
+          "obs-0037",
+          "obs-0051",
+          "obs-0062",
+          "obs-0049",
+          "obs-0050",
+          "obs-0061",
+          "obs-0063",
+          "obs-0064",
+          "obs-0065",
+          "obs-0070",
+          "obs-0071",
+          "obs-0052",
+          "obs-0055",
+          "obs-0056",
+          "obs-0058",
+          "obs-0068",
+          "obs-0053",
+          "obs-0054"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

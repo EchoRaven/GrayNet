@@ -1,0 +1,84 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss on r63:eth2 toward r18; drops rise without a queue backlog."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss in bursts on r23:eth3 toward r49."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r23:eth3",
+      "mechanism": "multiple",
+      "explanation": "Service is badly degraded. The healthy reference (obs-0001) is about 38 Mbps with loaded TCP RTT of about 100 ms. Four current probes measured 2.6, 1.7, 0.5 and 1.7 Mbps (obs-0002, obs-0003, obs-0020, obs-0033), which is far outside the 20% tolerance. Loaded RTT in those probes was only 11\u201317 ms. That is close to the idle RTT, so packets are not queueing. Idle ping is normal, at about 10.3 ms with 0% loss over 3 pings (obs-0004). Low throughput with no queue build-up points to packets being thrown away, not to congestion.\n\nForward path, from r65's BGP table and route lookups (obs-0005, obs-0007, obs-0008, obs-0031): r65\u2192r05\u2192r63\u2192r18\u2192r10\u2192r12\u2192r20\u2192r42\u2192r23\u2192r49\u2192r06\u2192r61\u2192r31\u2192r57. This is a normal shortest-AS-path choice, so routing is not the problem. The return route from r57 goes via r31 (obs-0006, obs-0032).\n\nTwo separate loss points are on the forward path:\n(1) r23:eth3 (toward r49). Its queue drop count rose 608\u2192705 across one probe, with 0 overlimits and 0 backlog (obs-0022, obs-0035). Interface counters agree: r23 received about 587 more packets on eth2 than it sent on eth3 (obs-0029, obs-0030). That is roughly 4% loss.\n(2) r63:eth2 (toward r18). Its drop count rose 242\u2192267\u2192326 across the probes, also with 0 overlimits and 0 backlog (obs-0011, obs-0028, obs-0034). r63 received 84,285 packets on eth1 but sent only 84,029 on eth2 (obs-0016, obs-0019), a gap of 256 that matches the queue drops.\n\nDrops with no overlimits and an empty queue mean packets are being discarded at random, not because a buffer is full. The other hops checked (r65:eth1, r42:eth2, r49:eth1, r06:eth3, r61:eth2, r31:eth1, r57:eth2) show no drops. r20:eth3 is the congestion point recorded in the healthy reference; it stayed at its normal 86 drops and saw only normal rate-limit events (obs-0015, obs-0036). Neither endpoint is overloaded: both show zero CPU use and no throttling (obs-0037, obs-0038).\n\nConclusion: two independent packet-loss faults compound to collapse single-flow TCP throughput. The primary one is r23:eth3 on the r23\u2013r49 link; the second is r63:eth2 on the r63\u2013r18 link.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0008",
+        "obs-0011",
+        "obs-0015",
+        "obs-0016",
+        "obs-0019",
+        "obs-0020",
+        "obs-0022",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0033",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies r63:eth2 (toward r18) as a packet-loss point with drops rising, 0 overlimits and 0 backlog, attributed to discard rather than buffer overflow."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer identifies r23:eth3 (toward r49) as the primary packet-loss fault on the r23\u2013r49 link; loss mechanism is compatible with bursty loss."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Only r23:eth3 and r63:eth2 are blamed. The answer says other hops, r20:eth3 (normal baseline) and the endpoints are healthy.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1946,
+      "cached_input_tokens": 1786,
+      "output_tokens": 686,
+      "total_input_tokens": 3734,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0238152
+    }
+  }
+}

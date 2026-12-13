@@ -1,0 +1,69 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two standard-workload probes (3.1 and 6.8 Mbps) are far below the ~38 Mbps healthy reference. The answer correctly declares the service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0050"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names all three faulty components: r04:eth1 (duplication), r02:eth1 (jitter) and r01:eth2 (drops). These match the reference locations, and no unrelated component is blamed.",
+        "evidence": [
+          "obs-0047",
+          "obs-0018",
+          "obs-0027",
+          "obs-0013",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Duplication at r04:eth1 and variable delay with reordering at r02:eth1 are correctly described. The r01:eth2 fault is described as random loss 'with no queue build-up, rather than congestion drops'. The reference cause is a very short queue overflowing on bursts, so one of the three mechanisms is wrong.",
+        "evidence": [
+          "obs-0013",
+          "obs-0033",
+          "obs-0043",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Most claims are well supported: per-hop ping jitter, DUP replies and packet-count inflation after r04:eth1. However, the claim of 'no queue build-up' at r01:eth2 is contradicted by obs-0013, which shows 5 packets queued alongside drops. Empty-queue snapshots with zero overlimits also don't distinguish random loss from tail drops caused by a short queue overflowing.",
+        "evidence": [
+          "obs-0013",
+          "obs-0033",
+          "obs-0018",
+          "obs-0019",
+          "obs-0016",
+          "obs-0028",
+          "obs-0046",
+          "obs-0047"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

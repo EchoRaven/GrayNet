@@ -1,0 +1,69 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Four throughput samples between 3.7 and 13.6 Mbps sit far outside 20% of the ~38 Mbps healthy reference, and it does not rely on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0028",
+          "obs-0041"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r01:eth2 as the congested link, but it misses the second faulty component, r10:eth4 toward r14. It treats r10:eth4 as healthy because that interface's queue shows no drops, and concludes there is no second fault. A queue counter does not show corruption that is discarded downstream, so the localization is incomplete.",
+        "evidence": [
+          "obs-0016",
+          "obs-0017",
+          "obs-0043"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly describes cross-traffic congestion on r01:eth2: unmanaged traffic enters r01:eth4, leaves r10:eth6, fills the queue and causes tail drops. But two independent problems were present. The answer misses the bit corruption on r10:eth4 and states it found no evidence of a second fault, so its causal account is incomplete.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0029",
+          "obs-0042",
+          "obs-0044"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claim has real support: the r01:eth2 drop counter climbs, the queue backlog is near full, and the r01:eth4/r10:eth6 counters rise together. Several material claims are not supported, however. (1) The answer says 47 MB arrived during a single 4 s probe (~80-90 Mbps). The r01:eth4 counters in obs-0022 and obs-0029 are about 15 s apart, so 47 MB is roughly 25 Mbps over that window. (2) It cites obs-0024 and obs-0031 to obs-0035 for clean queues, and describes obs-0011 to obs-0013 as showing a symmetric return path; none of these IDs are in the dossier. (3) Its only basis for 'no second fault' is a queue-drop counter on r10:eth4, which cannot rule out corruption that is discarded downstream. It never checked r14 receive errors.",
+        "evidence": [
+          "obs-0016",
+          "obs-0017",
+          "obs-0022",
+          "obs-0023",
+          "obs-0029",
+          "obs-0030",
+          "obs-0043"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

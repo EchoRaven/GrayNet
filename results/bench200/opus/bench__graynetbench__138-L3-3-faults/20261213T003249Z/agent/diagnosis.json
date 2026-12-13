@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r02:eth3",
+  "mechanism": "multiple",
+  "explanation": "The network is degraded. Healthy throughput under the standard workload is about 38 Mbps with a loaded TCP RTT of about 100 ms (obs-0001). Three samples here gave 37.1, 15.4 and 11.2 Mbps (obs-0002, obs-0003, obs-0021). Two of the three are far outside the 20% tolerance. The loaded RTT in the bad samples was only about 21 ms, so the flow was not filling the normal bottleneck. Something other than ordinary queueing was limiting it. Idle client-to-server ping was 30\u201365 ms against a normal of about 10 ms (obs-0004). Routing is normal: traffic goes r11\u2192r01\u2192r02\u2192r04 and comes back r04\u2192r02\u2192r01\u2192r11 (obs-0005/0006/0007/0008/0010). Endpoint CPU is idle (obs-0029/0030). The client-side access link adds the expected steady 10 ms (obs-0015).\n\nCause 1 (main cause), r02:eth3, which carries data from r02 toward r04: delay is added to some packets, and this reorders them. Pings from r02 to r04 return in either about 0.1 ms or exactly about 20.1 ms (obs-0013, obs-0039, obs-0041). The reverse pings from r04 to r02 never show this (obs-0027, obs-0040). The r02:eth3 queue has no backlog and no drops (obs-0018, obs-0045), so the 20 ms is not queueing behind other traffic. The live client TCP flow shows heavy reordering (reord_seen 7681, reordering 91) and 54 spurious retransmissions (dsack_dups 54) (obs-0034). This forces needless congestion-window cuts and lowers throughput.\n\nCause 2, r04:eth1, which carries return traffic from r04 toward r02, including the server's acknowledgements: packets are being dropped. The queue drop counter went from 2120 to 2212 during one test. That is 92 drops out of about 5,150 packets sent (about 1.8%), with no backlog at any time (obs-0020, obs-0022). Drops without a queue mean this is not congestion. Pings from r04 to r02 also lost a packet (obs-0040).\n\nThe r01:eth1 queue is the normal shared bottleneck. Its drop count has stayed at the reference value of 85 (obs-0009, obs-0023, obs-0042). Its occasional ping spikes (obs-0012, obs-0037, obs-0043) fit normal cross-traffic queueing, and I do not consider it a fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0021",
+    "obs-0004",
+    "obs-0013",
+    "obs-0039",
+    "obs-0041",
+    "obs-0027",
+    "obs-0018",
+    "obs-0045",
+    "obs-0034",
+    "obs-0020",
+    "obs-0022",
+    "obs-0040",
+    "obs-0009",
+    "obs-0042",
+    "obs-0007",
+    "obs-0008",
+    "obs-0029"
+  ]
+}

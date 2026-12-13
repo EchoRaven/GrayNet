@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two runs of the standard workload measured about 4.15 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance, so the service is degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0040"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer puts the main fault at r08:eth3 (the r08\u2013r11 link), which is a reference alias. It also names r07:eth3 or user-client:eth1 as a possible duplication point. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0026",
+          "obs-0032",
+          "obs-0039",
+          "obs-0031",
+          "obs-0011"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer explains the jitter cause correctly: variable delay reorders packets, which causes needless retransmissions and a smaller congestion window. But it treats duplication as unconfirmed and 'probably little effect', and names delay as the single cause. The reference has two independent causes, and duplication on the client access link uses up capacity on the shaped link downstream. Dismissing that cause makes the mechanism incomplete.",
+        "evidence": [
+          "obs-0043",
+          "obs-0011",
+          "obs-0031"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Hop-by-hop pings isolate variable delay to the r08\u2013r11 link and show normal delay on neighbouring segments. r08:eth3 holds a standing queue. The client TCP session shows reordering, duplicate-receipt reports and retransmissions. The r01:eth2 counters argue against congestion there. The duplicate ping replies are cited correctly, although the evidence does not support dismissing duplication as minor.",
+        "evidence": [
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0030",
+          "obs-0032",
+          "obs-0036",
+          "obs-0038",
+          "obs-0039",
+          "obs-0015",
+          "obs-0041",
+          "obs-0014",
+          "obs-0042",
+          "obs-0043"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

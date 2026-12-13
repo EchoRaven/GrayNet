@@ -1,0 +1,86 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss on r01:eth3 toward r04 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on r04:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth1",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is consistently degraded: three standard probes measured 29.27, 29.30 and 29.24 Mbps (obs-0002, obs-0003, obs-0033) against a healthy reference of about 37.9-38.0 Mbps (obs-0001). That is about 23% low, outside the 20% service allowance, and the healthy samples show almost no variation. Loaded TCP RTT (98-106 ms) is within the healthy reference range (42-104 ms). Idle ping is about 10 ms, matching the reference, so delay is not the cause. The forward and return paths are the normal symmetric path r20-r09-r04-r01-r03-r13-r28 (obs-0005, 0006, 0010, 0012, 0013, 0007, 0011, 0014, 0015), which includes the reference bottleneck r01:eth2, so routing is fine. The fault is packet duplication at r04:eth1, the r04 to r01 direction. A client ping got a duplicate reply (DUP!, obs-0004). r04 receives the service data from r09 on eth5 and sends it toward r01 on eth1, and its other interfaces carry almost no traffic. In two pairs of counter snapshots, eth1 sent about 1.3 times as many packets as eth5 received: obs-0025 to obs-0030 was 11,421 packets in and 14,866 out; obs-0030 to obs-0036/0037 was 33,626 packets (50.8 MB) in and 43,697 packets (66.0 MB) out. The extra packets are about 1.5 KB, so they are full data segments. ACKs in the reverse direction pass through 1:1 (41,725 in, 41,726 out), and no interface checked on the path shows errors or drops. The duplicate copies use capacity on the r01:eth2 bottleneck: about 38 Mbps divided by 1.3 leaves about 29.2 Mbps of real data, which matches the measured throughput. The duplicates also cause duplicate ACKs, which can trigger spurious retransmits and cut the sender's rate. r01:eth2 shows only reference-like queueing and drops (obs-0016). Neither endpoint shows CPU throttling (obs-0031, 0032, 0034). user-server is capped at 0.1 cores, but the probes could not be sampled under load, so its loaded CPU is unverified; nothing suggests it is a cause. The probable cause is a duplication impairment configured on r04:eth1; this is inferred from counters because queue configuration is not visible. Duplication is not one of the listed mechanisms, so it is reported under the closest packet-impairment category.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0033",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0010",
+        "obs-0012",
+        "obs-0013",
+        "obs-0007",
+        "obs-0011",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0025",
+        "obs-0030",
+        "obs-0036",
+        "obs-0037",
+        "obs-0027",
+        "obs-0031",
+        "obs-0032",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer never names loss on r01:eth3 or on the r01-to-r04 return/ACK path as a cause. It says ACKs pass through r04 1:1 and that no interface on the path shows drops."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names r04:eth1 in the r04-to-r01 direction and says the cause is packet duplication that uses up capacity on the downstream r01:eth2 shaped link. The mechanism field says packet_loss, but the explanation clearly identifies duplication and says it used packet_loss only as the closest listed category."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component blamed is r04:eth1, which is in the reference. The answer calls r01:eth2, the endpoints and routing healthy, and says the user-server CPU cap is unverified rather than a cause.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1946,
+      "cached_input_tokens": 1786,
+      "output_tokens": 517,
+      "total_input_tokens": 3734,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0204352
+    }
+  }
+}

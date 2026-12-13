@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports severe degradation. Repeated probes measured 0\u20130.5 Mbps against a healthy reference of about 38 Mbps. Loaded and idle RTTs were also far above their matching reference values.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0033",
+          "obs-0043",
+          "obs-0006"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly finds three faulty components: r149:eth1, r11:eth3 and r12:eth1. It misses the reordering fault on r84:eth1 and the return-path loss on r02:eth1. It also says the other path hops show no drops or backlog. That clears two faulty components, so the localization is incomplete and partly wrong.",
+        "evidence": [
+          "obs-0015",
+          "obs-0040",
+          "obs-0032",
+          "obs-0044",
+          "obs-0026",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Three mechanisms are described correctly: cross-traffic congestion on r11:eth3, loss without a queue on r12:eth1, and added delay on the ACK path at r149:eth1. The answer leaves out reordering that causes spurious retransmissions on r84:eth1 and ACK-path loss on r02:eth1. It then credits the whole collapse to only three causes, so the multi-cause diagnosis is incomplete.",
+        "evidence": [
+          "obs-0040",
+          "obs-0041",
+          "obs-0039",
+          "obs-0042",
+          "obs-0034",
+          "obs-0044",
+          "obs-0027",
+          "obs-0029"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The three reported faults are well supported. For r11:eth3, the backlog was above the reference maximum, drops rose sharply (about 3,641 in 15 s and 1,264 in 4.6 s), and the unmanaged-network traffic counters fit the claimed cross-traffic path. For r12:eth1, 90 of 1,569 packets were dropped while the queue was empty and overlimits stayed at 0. For r149:eth1, the one-hop RTT was 150 ms against 0.07 ms on another link, with a small ACK backlog and no drops. However, several claims rely on observation IDs that are not in the dossier (obs-0004, 0007\u20130010, 0012, 0014, 0016, 0030, 0031). These include the return-path route and the claim that the other hops are healthy. The 17.6 Mbps cross-traffic figure is also not established by the supplied data. The exoneration of the other hops is therefore unsupported, and it is false.",
+        "evidence": [
+          "obs-0015",
+          "obs-0035",
+          "obs-0040",
+          "obs-0041",
+          "obs-0032",
+          "obs-0034",
+          "obs-0044",
+          "obs-0026",
+          "obs-0027",
+          "obs-0029",
+          "obs-0005"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "r09:eth1",
+  "mechanism": "congestion",
+  "explanation": "Throughput is consistently about 18.8 Mbps in 4 repeated probes (obs-0002, obs-0005, obs-0020, obs-0030), compared with a healthy reference of about 38 Mbps (obs-0001). That is roughly a 50% degradation, beyond the 20% tolerance. The forward path is r02->r01->r10->r09->r08->r07 (obs-0003, obs-0011..obs-0014), and the return path goes via r06 (obs-0004, obs-0025), so routing is as expected. On the forward path, the r09:eth1 egress queue toward r08 is the active bottleneck. During a single probe its counters rose by about 30 MB sent, 197 drops and about 33k overlimits (obs-0008 -> obs-0021), reaching 1027 drops and 181k overlimits (obs-0033). Its qdisc byte count is far below the interface's tx bytes (obs-0016), which suggests the qdisc was recently replaced. The normal reference bottleneck, r10:eth2 (obs-0001: 85 drops), carries the same traffic but its drop and overlimit counts no longer increase (obs-0007, obs-0022, obs-0034). Loaded TCP RTT is only 12.5-14 ms, against 33-105 ms in the reference. So the flow is being held to a lower rate with tail drops at a shallow r09:eth1 limit, instead of building the normal queue at r10:eth2. In effect, capacity on the r09-r08 link is reduced and that link is congested. Idle ping is normal (obs-0029). Endpoint CPU shows no throttling, though it was sampled between probes, not during load (obs-0027, obs-0028, obs-0031, obs-0032). Other path queues show no drops (obs-0009, obs-0023, obs-0026, obs-0035, obs-0036), and interface counters show no errors (obs-0015..obs-0019).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0020",
+    "obs-0030",
+    "obs-0003",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0014",
+    "obs-0008",
+    "obs-0021",
+    "obs-0033",
+    "obs-0007",
+    "obs-0022",
+    "obs-0034",
+    "obs-0016",
+    "obs-0029",
+    "obs-0028",
+    "obs-0031",
+    "obs-0026",
+    "obs-0035"
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Three probes gave 0.0, 1.78 and 0.0 Mbps, against a healthy reference of about 38 Mbps. Loaded TCP RTT was compared with loaded RTT, and normal idle ping was not taken as proof of health.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0028",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names all three faulty components: r03:eth1 (congested), r15:eth1 (loss toward r07) and r05:eth5 (loss toward r11). All three are on the traced forward path. It does not blame the decoy r31:eth1 or any other healthy component.",
+        "evidence": [
+          "obs-0005",
+          "obs-0009",
+          "obs-0012",
+          "obs-0014",
+          "obs-0016",
+          "obs-0017",
+          "obs-0019",
+          "obs-0022"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Mechanism 1: cross traffic from the unmanaged network on r03:eth7 saturates the shaper on r03:eth1, causing a high drop rate and a full queue. Mechanisms 2 and 3: on r15:eth1 and r05:eth5, packets are dropped with zero backlog and zero overlimits, which means loss rather than queue overflow. All three match the reference. The answer calls the r05:eth5 loss 'random' rather than bursty. That is an acceptable simplification, and it reports the loss rate varying between 2% and 4%. The answer makes no wrong claim about timing.",
+        "evidence": [
+          "obs-0029",
+          "obs-0038",
+          "obs-0051",
+          "obs-0030",
+          "obs-0053",
+          "obs-0031",
+          "obs-0054"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited numbers check out:\n- r03:eth1 between obs-0029 and obs-0038: 67.8 MB sent (about 21 Mbps) and 8,241 drops.\n- r03:eth1 between obs-0038 and obs-0051: about 26 Mbps and 14,274 drops, with a backlog of 454 packets. The healthy reference had only 68 drops.\n- r03:eth7 received about 21\u201331 Mbps of cross traffic.\n- r15:eth1: 25 of 1,655 and 44 of 2,674 packets dropped.\n- r05:eth5: 30 of 1,615 and 100 of 2,452 packets dropped.\nOverlimits and backlog are zero on both loss interfaces, which separates link loss from queue overflow. Endpoint CPU probes rule out the hosts as the cause.\nThere are two minor gaps. The explanation text mentions observation IDs that are not in the dossier (obs-0006, obs-0015, obs-0034 to obs-0036). Also, no observation directly shows the forward hop from r05 to r11. Neither gap undermines the main claims.",
+        "evidence": [
+          "obs-0001",
+          "obs-0017",
+          "obs-0029",
+          "obs-0038",
+          "obs-0051",
+          "obs-0033",
+          "obs-0039",
+          "obs-0052",
+          "obs-0019",
+          "obs-0030",
+          "obs-0053",
+          "obs-0022",
+          "obs-0031",
+          "obs-0054",
+          "obs-0007",
+          "obs-0008"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

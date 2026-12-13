@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r28:eth1",
+  "mechanism": "routing",
+  "explanation": "Service is degraded. Three standard-workload probes measured 9.42, 9.40 and 9.31 Mbps (obs-0002, obs-0007, obs-0029). The healthy reference is about 38 Mbps across 5 runs (obs-0001), so throughput is roughly 75% lower, well past the 20% tolerance. The repeated samples are steady, so this is not normal variation.\n\nRoot cause: the r28\u2013r03 backbone link is down. r28:eth1 has no UP flag and its operstate is DOWN (obs-0011). The far end, r03:eth6, shows NO-CARRIER / LOWERLAYERDOWN (obs-0012). A ping across the link loses 100% of packets (obs-0013). The eBGP session between r28 and r03 is in the Active state on both routers, with 1 connection dropped and 0 prefixes exchanged (obs-0009, obs-0014). The large historical transmit counters on r28:eth1 / r03:eth6 (about 108 MB, obs-0011/obs-0012) and the healthy reference's queue on r03:eth1 (obs-0001) show the client-to-server flow normally used r39\u2192r28\u2192r03\u2192r01\u2192r08\u2192r31.\n\nWith that session gone, r28 now picks the equal-length AS path through r05 (65005 65001 65008 65031) (obs-0008). The forward path is now r39\u2192r28(eth2)\u2192r05\u2192r01\u2192r08\u2192r31 (obs-0003, obs-0005, obs-0010, obs-0016). The return path is r31\u2192r08\u2192r01\u2192r05 (obs-0004, obs-0006, obs-0015).\n\nThis detour has much less capacity. r28:eth2, toward r05, is the shaping bottleneck. Its counters showed a 79 KB backlog in the first reading (obs-0017). Across the next probe, overlimits rose from 71,875 to 93,317 and drops from 0 to 12 (obs-0017 \u2192 obs-0030). r05:eth1 also shows overlimits (obs-0018, obs-0031). Throughput holding at about 9.4 Mbps matches a link of roughly 10 Mbps. Loaded TCP RTT reached 106\u2013161 ms, compared with 46\u2013101 ms in the reference. Idle ping RTT is 15\u201325 ms instead of about 10 ms (obs-0025), consistent with the longer path and queueing.\n\nOther causes I checked and ruled out:\n- Endpoint overload: CPU was idle with no throttling on either host (obs-0026, obs-0027). These samples were taken between probes, not during one, so they don't rule out overload under load.\n- Cross-traffic from r28's unmanaged edge network: r28:eth6 is nearly idle (obs-0023).\n- Interface errors on the new path: none seen (obs-0021, obs-0022).\n\nThe cause is a link failure at r28:eth1 (the r28\u2013r03 link). It forced BGP onto a lower-capacity detour through r05, where the r28:eth2 queue limits the flow.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0007",
+    "obs-0029",
+    "obs-0003",
+    "obs-0005",
+    "obs-0008",
+    "obs-0009",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0014",
+    "obs-0010",
+    "obs-0016",
+    "obs-0015",
+    "obs-0017",
+    "obs-0030",
+    "obs-0018",
+    "obs-0031",
+    "obs-0025",
+    "obs-0023",
+    "obs-0026",
+    "obs-0027"
+  ]
+}

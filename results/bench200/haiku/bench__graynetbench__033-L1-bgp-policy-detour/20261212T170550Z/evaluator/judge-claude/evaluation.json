@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes show about 9.3\u20139.4 Mbps versus a healthy reference of about 38 Mbps. That is well beyond the 20% tolerance, so the answer correctly identifies degraded service despite working connectivity.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0064"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer blames r25's advertisements to r20 over the r20:eth2\u2013r25:eth3 link. The reference explicitly accepts r25 as an equivalent location because the inflated AS path is visible but the side applying it is not. The answer does not blame unrelated components, and it treats r20:eth1 congestion as a consequence rather than a separate fault.",
+        "evidence": [
+          "obs-0053",
+          "obs-0054",
+          "obs-0041"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a routing-policy cause. The AS path learned from r25 is inflated (65025 repeated six times), so r20 prefers the path via r02 and sends the service over a lower-capacity detour where it becomes congested. This matches the reference, which describes routing-induced use of a lower-capacity backup path. The answer makes no unsupported claim about timing.",
+        "evidence": [
+          "obs-0053",
+          "obs-0041",
+          "obs-0042",
+          "obs-0021",
+          "obs-0065"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "obs-0053 directly shows the prepended path from r25 and r20 choosing r02 by AS Path. The route lookups (obs-0005, 0041\u20130043) confirm the forward detour. The r20:eth1 qdisc counters show rising drops and overlimits, while r09:eth2 drops stay static and the direct r20\u2013r25 link qdisc is idle. The ss output shows a standing queue with few retransmits, which fits a capacity limit. Endpoint CPU and unmanaged traffic are ruled out. Two claims are not supported by the cited observations: the 12-second, 11.2 MB rate calculation, and that the counter samples were taken with no probe running. Neither is material.",
+        "evidence": [
+          "obs-0053",
+          "obs-0005",
+          "obs-0041",
+          "obs-0042",
+          "obs-0043",
+          "obs-0055",
+          "obs-0065",
+          "obs-0067",
+          "obs-0068",
+          "obs-0069",
+          "obs-0075",
+          "obs-0073",
+          "obs-0074",
+          "obs-0033",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

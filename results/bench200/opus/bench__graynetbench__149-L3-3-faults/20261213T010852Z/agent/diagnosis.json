@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r01:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is degraded. Three samples under the standard workload gave 9.1, 8.8 and 9.4 Mbps, against a healthy reference of about 38 Mbps (obs-0001, obs-0002, obs-0005, obs-0034). That is far outside the 20% tolerance. Loaded TCP RTT was 17\u201323 ms, well below the reference of about 100 ms. So the flow is not filling a queue; it is being held back by packet loss. Both endpoints have low CPU use and no throttling (obs-0040, obs-0041), so the hosts are not the cause. The route in both directions is r10-r01-r03-r02-r13-r15-r16-r06-r11-r05 (obs-0003 to obs-0020). On this path, r01:eth1 (the r01\u2192r03 link) is the only egress queue that drops packets during the test. Between obs-0022 and obs-0035, which spans a probe, its drops rose from 640 to 792 while about 7,660 packets were sent. That is roughly 2% loss, with overlimits at 0, so this is not a rate limiter or shaper. Its queue counters (57 MB sent) are far below the interface's transmitted bytes (170 MB, obs-0031). This suggests the queue on r01:eth1 was recently replaced or reset. The traffic on r01:eth1 matches what r10 sends (obs-0033), so cross-traffic is not congesting it. The other queues behave as they did in the healthy reference. r13:eth2 is the normal bottleneck and kept the same 85 drops as the reference, and neither it nor r10:eth1 changed during the probe (obs-0025, obs-0036, obs-0037). The other forward queues show nothing (obs-0023, 0024, 0026-0030). The same link also adds delay. Idle end-to-end ping is 15.2 ms against the 10.24 ms reference (obs-0039). Hop-by-hop pings put the extra ~5 ms entirely on r01\u2192r03 (obs-0043, 5.08 ms). Every other backbone hop is about 0.06\u20130.1 ms (obs-0042, 0044-0050, 0052), and the normal ~10 ms base comes from the client edge link (obs-0051). The queue on r03's side of the link is empty (obs-0053), which fits the impairment being on r01:eth1's outbound side. Conclusion: the r01:eth1 egress toward r03 is dropping about 2% of packets at random and adding about 5 ms of delay. Steady loss at that rate holds a single TCP flow to about 9 Mbps. Loss is the main cause and the extra delay makes it somewhat worse.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0034",
+    "obs-0004",
+    "obs-0006",
+    "obs-0020",
+    "obs-0019",
+    "obs-0022",
+    "obs-0035",
+    "obs-0031",
+    "obs-0033",
+    "obs-0025",
+    "obs-0037",
+    "obs-0036",
+    "obs-0039",
+    "obs-0043",
+    "obs-0042",
+    "obs-0044",
+    "obs-0051",
+    "obs-0053",
+    "obs-0040",
+    "obs-0041"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "detected": true,
+  "component": "r01:eth2",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput from client to server is effectively zero. Two standard probes returned 0.0 Mbps (obs-0002, obs-0027), against a healthy reference of about 38 Mbps (obs-0001). Idle ping over the same path is healthy at about 10.4 ms with 0% loss (obs-0005), so basic connectivity and routing are fine. The client's TCP sockets are stuck in CLOSING with cwnd 1, RTO backoff of 4\u20137, 11 segments lost, and only 38 bytes ever acked (obs-0004). Small packets get through but full-size data segments do not. Neither client nor server CPU is a factor (obs-0007, obs-0008).\n\nI traced the forward path r27 -> r34 -> r01 -> r20 -> r14 -> r18 -> ... -> r13. The fault is on the r34:eth1 <-> r01:eth2 link (10.200.4.0/30). r01:eth2 has an MTU of 1400. Every other interface I checked is at 1500, including its peer r34:eth1 (obs-0019, obs-0016, obs-0022, obs-0025, obs-0026). The client sends 1500-byte packets (mss 1448, pmtu 1500). r01 discards the oversized packets on receive, so the rx dropped counter on r01:eth2 grew from 143 (obs-0019) to 198 (obs-0028) during the second throughput probe. r34:eth1 tx dropped rose from 142 (obs-0016) to 198 (obs-0029), matching r01's count. The MTU mismatch drops the full-size TCP data segments and retransmissions, while small ACKs, pings and BGP keepalives pass. That is why routing sessions and ping look fine but the flow collapses. I found no sign of queue congestion on the path. The r27 and r34 queue counters show 0 drops and 0 backlog (obs-0014, obs-0015, obs-0017).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0027",
+    "obs-0004",
+    "obs-0005",
+    "obs-0019",
+    "obs-0028",
+    "obs-0016",
+    "obs-0029",
+    "obs-0007",
+    "obs-0008"
+  ]
+}

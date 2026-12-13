@@ -1,0 +1,104 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r02:eth2 periodically."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r01:eth1 toward r02 overflows on bursts and drops packets."
+      },
+      {
+        "index": 3,
+        "fault": "Packet loss in bursts on r04:eth2 toward r03. Decoys that must not be blamed: The backup link at r04:eth3 is down and its BGP session is idle, but no service traffic uses that link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r02:eth2",
+      "mechanism": "congestion",
+      "explanation": "The service path is user-client -> r01 -> r02 -> r04 -> r03 -> user-server, and the return path is the reverse (obs-0007..0012). BGP on r02 is choosing the normal shortest path through r04 (obs-0053), so routing is not the cause. In three standard tests, throughput was 0.0 Mbps against a healthy reference of about 38 Mbps (obs-0001, obs-0002, obs-0003, obs-0044). Idle end-to-end ping is about 128 ms against a reference of about 10 ms (obs-0004, obs-0052). Hop-by-hop pings from the client show r02 at a steady 15 ms (obs-0028). Pings to r04 climb 15 -> 81 -> 127 ms as a queue fills (obs-0029), and everything past r04 is about 127 ms (obs-0030, obs-0031). Direct pings across r02-r04 and r04-r03 take under 0.1 ms (obs-0014, obs-0035, obs-0036), so the extra ~113 ms is time spent waiting in the r02:eth2 egress queue. That queue fills to about 563 KB, the same maximum as in the reference (obs-0032, obs-0045). Its overlimit counter keeps rising, and its drops grew from about 39.5k to 66.7k in about 80 s, roughly 15% of packets even with no test running (obs-0022, obs-0042, obs-0049). The whole healthy reference run had only 65 drops. Unmanaged traffic arrives at r02:eth4 at about 23 Mbps (obs-0033, obs-0051) and leaves at r04:eth5 (obs-0034), so it shares the r02->r04 link. r02:eth2 sends only about 19-23 Mbps in total, even during a test, so nearly all of the link carries the unmanaged traffic. The service flow is left with heavy loss and a full queue, and its throughput collapses. Both endpoints are nearly idle with no CPU throttling (obs-0005, obs-0006). Other queues on the path show only small drop counts (obs-0020, obs-0046). Two secondary observations are not located precisely. First, client->r01 ping is about 10 ms (obs-0017, obs-0038) and r01->r02 is about 5 ms (obs-0013), so even with an empty queue the client->r04 floor is about 15 ms (obs-0029), about 5 ms more than the healthy end-to-end idle reference. This suggests added delay on the client edge or the r01-r02 link, but these measurements cannot show which. Second, r04:eth3 (the r04-r05 link) is DOWN (obs-0034); it is not on the service path. The dominant cause of the throughput collapse is congestion at r02:eth2.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0044",
+        "obs-0004",
+        "obs-0052",
+        "obs-0007",
+        "obs-0008",
+        "obs-0010",
+        "obs-0053",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0014",
+        "obs-0035",
+        "obs-0036",
+        "obs-0022",
+        "obs-0032",
+        "obs-0042",
+        "obs-0045",
+        "obs-0049",
+        "obs-0033",
+        "obs-0051",
+        "obs-0034",
+        "obs-0005",
+        "obs-0006",
+        "obs-0013",
+        "obs-0017",
+        "obs-0038",
+        "obs-0020",
+        "obs-0046"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer's main diagnosis is congestion at r02:eth2. It says unmanaged cross traffic entering at r02:eth4 fills that queue and causes drops, which matches the reference link and mechanism."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer only hedges about about 5 ms of extra delay on the client edge or the r01-r02 link. It never names r01:eth1 and never mentions a short queue overflowing or dropping packets. It says other queues have only small drop counts, so the mechanism does not match."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer never names r04:eth2 or the r04-r03 link as having burst loss. It treats the r04-r03 hop only as a sub-0.1 ms latency measurement, not as a fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer mentions the r04:eth3 decoy only as DOWN and not on the service path, so it does not blame it as a cause. The hedged secondary note about delay on the client edge or r01-r02 is not a firm diagnosis. It also points at the same place as reference fault 2, not at a healthy link. No other healthy component is blamed.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2125,
+      "cached_input_tokens": 1786,
+      "output_tokens": 786,
+      "total_input_tokens": 3913,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.026710200000000003
+    }
+  }
+}

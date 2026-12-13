@@ -1,0 +1,85 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large constant added delay on r98:eth4 toward r125 raises round-trip time and limits TCP throughput. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r98:eth4",
+      "mechanism": "delay",
+      "explanation": "The service is degraded. Three standard probes measured 26.7, 23.2 and 22.8 Mbps (obs-0002, obs-0003, obs-0033). The healthy reference is about 38 Mbps (obs-0001), so throughput is 30-40% lower, well beyond the 20% tolerance. Loaded TCP RTT was 286-328 ms against a reference of 75-111 ms. Idle ping from the client to the server is a steady 210 ms against a normal of about 10 ms (obs-0006). That points to a fixed added latency rather than queueing.\n\nRouting is normal. Both directions follow the same shortest path: r142 -eth1-> r92 -> r07 -> r05 -eth12-> r41 -eth8-> r98 -eth4-> r125 (obs-0004, 0005, 0007-0014). Pinging each hop in turn showed under 0.1 ms on every link except r98 -> r125 (10.204.64.2). That link shows about 200 ms with no loss (obs-0015 to obs-0020). The server's LAN segment is fine: r125 reaches 10.2.0.2 in 0.07 ms (obs-0023).\n\nThe qdisc on r98:eth4 has no backlog, drops or overlimits (obs-0021, obs-0036), so the delay is not caused by congestion. Its sent counter (139 MB) is far below the interface's own transmit counter (261 MB) (obs-0028). This suggests the qdisc was installed or reset after the link had already carried traffic, which fits a newly added fixed delay on r98:eth4, the r98-r125 link.\n\nEndpoints are not overloaded: CPU usage is near zero and there is no throttling (obs-0025, obs-0026). The unmanaged traffic networks attached to r05, r41, r92 and r142 are idle (obs-0037, obs-0050, obs-0051, obs-0052), so there is no cross-traffic congestion.\n\nThe shaped interfaces r142:eth1 and r05:eth12 are dropping roughly 1000 packets per service flow, about 9% (obs-0032, 0034, 0035, 0045, 0046). For comparison, the reference saw 87 drops at r05:eth12 over 5 healthy flows. Both of these qdiscs have counters that match their interface counters (obs-0041, obs-0042), so they appear to be original capacity limits rather than new changes. The drops come in bursts of tail drops: random loss at 9% would push throughput below 1 Mbps, not the roughly 23 Mbps observed. This fits TCP overshooting the queues during slow start because the delay has tripled the path RTT. I therefore treat these drops as a side effect of the 200 ms delay, not a separate fault. The root cause is the extra delay on the r98:eth4 / r125:eth1 link, which inflates RTT and slows TCP's ramp-up and loss recovery, so the 4-second standard flow reaches only about 60% of its normal throughput.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0033",
+        "obs-0006",
+        "obs-0004",
+        "obs-0005",
+        "obs-0013",
+        "obs-0010",
+        "obs-0015",
+        "obs-0016",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0023",
+        "obs-0028",
+        "obs-0036",
+        "obs-0025",
+        "obs-0026",
+        "obs-0034",
+        "obs-0035",
+        "obs-0045",
+        "obs-0046",
+        "obs-0041",
+        "obs-0042",
+        "obs-0037",
+        "obs-0050",
+        "obs-0051",
+        "obs-0052"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r98:eth4 (the r98-r125 link) as the component and says the mechanism is a fixed added delay of about 200 ms. Per-hop pings support this, and it matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer mentions tail drops at r142:eth1 and r05:eth12, but it explicitly calls them a side effect of the added delay and not a separate fault. It names no other component as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2088,
+      "cached_input_tokens": 1786,
+      "output_tokens": 340,
+      "total_input_tokens": 3876,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0176052
+    }
+  }
+}

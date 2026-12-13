@@ -1,0 +1,73 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r21:eth2 toward r23 is down. Routing fails over to a longer path that crosses a lower-capacity backup link, which limits throughput. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r21:eth2",
+      "mechanism": "routing",
+      "explanation": "The service is degraded. Two standard-workload probes measured 9.57 and 9.44 Mbps (obs-0002, obs-0003). The healthy reference is about 38 Mbps (obs-0001), so throughput is roughly 75% below normal, far outside the 20% tolerance. Both endpoints are lightly loaded and not throttled (obs-0006, obs-0007), so endpoint overload is ruled out.\n\nCause: interface r21:eth2 is administratively down. It has no UP flag and an operstate of DOWN (obs-0012), and FRR reports administrativeStatus \"down\", with the last link-down at 20:29:34 (obs-0021). Its peer, r23:eth1, shows NO-CARRIER / LOWERLAYERDOWN (obs-0011). As a result, the r23\u2013r21 BGP session is stuck in Active with 0 prefixes received (obs-0010). r23 now learns every route only from r22 (obs-0009). In the healthy reference, the bottleneck queue was r01:eth4, so the service normally ran r19\u2192r14\u2192r01\u2192r21\u2192r23.\n\nWith that link gone, routing falls back to a different path in both directions. Forward traffic goes r19\u2192r15\u2192r02\u2192r22\u2192r23 over r19:eth2: the BGP AS path is 65015 65002 65022 65023, while the r14 path has grown to 6 ASes through r24 and r22 (obs-0004, obs-0008). Return traffic goes r23\u2192r22\u2192r02\u2192r15\u2192r19 (obs-0005, obs-0009).\n\nThe new path has a much lower-capacity bottleneck at r19:eth2. That queue showed a 180 KB standing backlog, about 82\u201397k overlimits, and growing drops (68\u219277\u219286) (obs-0013, obs-0019, obs-0028). The other hops on the path showed no drops or backlog (obs-0014, obs-0015, obs-0016). The roughly 9.5 Mbps throughput matches the capacity of this fallback path.\n\nBase latency is not the cause. Hop-by-hop pings between routers are under 1 ms (obs-0022 to obs-0025, obs-0027, obs-0033), client to r19 is about 10 ms (obs-0026), and the minimum client-to-server idle RTT is still 10.2 ms (obs-0034). The extra client-to-server RTT seen in some samples (obs-0020, obs-0034) comes from queueing at the r19:eth2 bottleneck, not from added delay.\n\nConclusion: the root cause is the r21\u2013r23 link being taken down at r21:eth2. This forces a reroute onto a lower-capacity backbone path, so this is a routing/path-failover problem. I found no independent second fault: the r19:eth2 congestion is a side effect of the reroute.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0019",
+        "obs-0021",
+        "obs-0026",
+        "obs-0028",
+        "obs-0033",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer says r21:eth2 is down, which breaks the r21\u2013r23 link. It says routing then fails over to a longer, lower-capacity path that limits throughput. That matches the reference fault in both location and mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer notes congestion at r19:eth2, but says this is a side effect of the reroute onto the backup path. It also says it found no independent second fault, so it does not blame another component.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1950,
+      "cached_input_tokens": 1786,
+      "output_tokens": 341,
+      "total_input_tokens": 3738,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0169352
+    }
+  }
+}

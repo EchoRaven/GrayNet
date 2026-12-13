@@ -1,0 +1,71 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Random packet loss on r87:eth2 toward r178; its drop counter rises without a queue backlog. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r87:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is degraded: three standard-workload probes measured 6.7, 7.1 and 8.0 Mbps (obs-0002, obs-0003, obs-0051), against a healthy reference of about 38 Mbps (obs-0001). That is roughly 80% below normal, far outside the 20% tolerance. Loaded TCP RTT stayed low at about 11 ms, compared with 44-100 ms under the same workload in the reference. So the flow is not filling a queue; it is being held back by packet loss. Tracing the forward path hop by hop with ip route get (obs-0004 to obs-0026) gave r72-r17-r54-r120-r91-r145-r141-r179-r114-r171-r29-r176-r118-r104-r144-r100-r162-r166-r74-r127-r87-r178-r15. This path includes r176:eth3, the reference bottleneck queue, so routing is unchanged. Of all egress qdiscs on the path, only r87:eth2 (the r87->r178 link) shows drops with zero overlimits and zero backlog (obs-0047). That is the signature of random loss, not queue overflow. Its counter starts much lower than the other path qdiscs (about 35 MB versus about 144 MB), which suggests this qdisc was added after the reference run. Across one probe, r87:eth2 sent 5,619 more packets and dropped 128 more (obs-0047 -> obs-0052), a loss rate of about 2.3% on the service flow. The interface itself shows no errors (obs-0055, obs-0056). TCP's throughput limit for about 2.3% loss at about 11 ms RTT is around 7 Mbps, which matches the measurements. Other candidates were ruled out. r176:eth3 drops stayed at 66, the same count as in the reference (obs-0035, obs-0053), so this is normal shaping. r72:eth1 overlimits rose by only 1 with no drops (obs-0027, obs-0054). Neither endpoint shows CPU load or throttling (obs-0057, obs-0058). The return/ACK path was not traced hop by hop.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0051",
+        "obs-0025",
+        "obs-0026",
+        "obs-0047",
+        "obs-0052",
+        "obs-0055",
+        "obs-0056",
+        "obs-0035",
+        "obs-0053",
+        "obs-0027",
+        "obs-0054",
+        "obs-0016",
+        "obs-0057",
+        "obs-0058"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r87:eth2 (the r87->r178 link) and describes random packet loss: drops with no backlog and no overlimits. That matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only other candidates mentioned are r176:eth3, r72:eth1 and the endpoints, and the answer rules each of them out. It does not blame them as causes.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1687,
+      "cached_input_tokens": 1786,
+      "output_tokens": 254,
+      "total_input_tokens": 3475,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.013880199999999999
+    }
+  }
+}

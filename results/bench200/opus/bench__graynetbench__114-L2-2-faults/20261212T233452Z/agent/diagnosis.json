@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r08:eth3",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is degraded. Two standard-workload probes measured 3.0 and 3.9 Mbps (obs-0002, obs-0003), compared with about 38 Mbps in all five reference runs (obs-0001). That is far outside the 20% tolerance. Neither endpoint is overloaded: user-client CPU is about 0 and user-server uses 5% of its allocation with no throttling (obs-0004, obs-0005). Idle ping from the client is 100-122 ms, compared with a normal 10.2 ms (obs-0006). The 10 ms access-link part is normal (obs-0014).\n\nRouting is normal. The forward and return paths follow the expected shortest AS path, r32-r06-r28-r31-r13-r10-r08-r30-r01-r03-r20-r04-r12, in both directions (obs-0007, 0015, 0018, 0021, 0023, 0026-0033, 0045, 0046). Hop-by-hop pings show where the extra delay starts. Hops up to r08 respond in about 0.1 ms (obs-0022, 0034, 0035). Every hop after r08's egress toward r30 (r03, r20, r04, r12, server) shows about 69-113 ms with intermittent loss (obs-0038, 0039, 0040, 0041, 0011, 0012, 0013, 0024).\n\nThe r08:eth3 queue (r08 toward r30) is saturated. Its backlog is about 557-565 KB / 450 packets (obs-0049, obs-0052). At about 40 Mbps that is roughly 112 ms of queueing, which matches the added RTT. Drops are rising quickly: from 44,606 to 45,704 to 49,442 over about 12 s (obs-0042, 0049, 0052). The reference recorded only 63 drops on this queue for a whole run (obs-0001). Over one 5.6 s interval the queue sent about 40 Mbps, so it is running at its capacity.\n\nMost of that load is unmanaged cross traffic. It enters r08 on eth5 from the unmanaged 10.3.0.0/24 network and leaves r30 on eth4 toward 10.4.0.0/24 (obs-0047, 0051, 0053, 0056). During one sample it arrived at about 46 Mbps, more than the bottleneck can carry. It is bursty, and a later sample showed a lower rate (obs-0056), which fits the intermittent delay seen in pings. The service flow arrives on r08:eth1 and must share this queue, so it gets a small share and repeated loss, and throughput drops to about 3-4 Mbps. The other queues checked had no drops: r28, r31, r30:eth1, r01:eth1, r12:eth4 and r32:eth1 (obs-0016, 0017, 0019, 0020, 0043, 0044, 0054, 0055).\n\nConclusion: the cause is congestion at the r08:eth3 egress on the r08-r30 link, driven by unmanaged cross traffic. Routing, the endpoints, and the other links checked are not the cause. I found no other supportable fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0005",
+    "obs-0006",
+    "obs-0014",
+    "obs-0035",
+    "obs-0038",
+    "obs-0040",
+    "obs-0041",
+    "obs-0024",
+    "obs-0042",
+    "obs-0049",
+    "obs-0052",
+    "obs-0047",
+    "obs-0051",
+    "obs-0053",
+    "obs-0056",
+    "obs-0046",
+    "obs-0045",
+    "obs-0030",
+    "obs-0055",
+    "obs-0054"
+  ]
+}

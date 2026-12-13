@@ -1,0 +1,24 @@
+{
+  "detected": true,
+  "component": "user-server",
+  "mechanism": "endpoint_overload",
+  "explanation": "The slowdown is real but I could not find it in the network. I did not catch the endpoint throttling directly, so the endpoint attribution is an inference by elimination and moderately confident.\n\nThroughput is about 8 Mbps in three consecutive standard-workload samples (7.84, 8.37 and 8.10 Mbps), against a healthy reference of about 38 Mbps (obs-0001). That is roughly 80% below the reference and far outside the 20% tolerance. Loaded TCP RTT was only about 11 ms, where the reference runs show 51\u2013101 ms. In the healthy runs the flow fills the bottleneck queue; here it never builds a queue.\n\nThe network path looks clean:\n- BGP routing is sane. The forward path is r14, r08, r19, r32, r06, r11, r31, r13, r26, r23, r01, r28, r15, r16, and the return path is the reverse (obs-0006 to obs-0020). The path is symmetric, and idle ping RTT is 10.2 ms with 0% loss, matching the normal ~10 ms (obs-0061).\n- Interface counters along the path show no errors or drops (obs-0021 to obs-0027, obs-0043 to obs-0049).\n- The only queue drops are 85 packets at r31:eth2. That figure is identical to the healthy-reference drop count (obs-0001, obs-0028, obs-0059), and it did not change during my probes. It therefore comes from earlier runs and is not a current fault.\n- The queue counters at r31:eth2 and r14:eth1 show zero backlog and no change in overlimits during the probes (obs-0050, obs-0058, obs-0059).\n- Client transmit packets (109222) minus server receive packets (109137) equals 85, exactly the r31:eth2 drops (obs-0038, obs-0039). Nothing else is lost in transit.\n\nWith no loss, no queueing, no added delay and normal idle RTT, the sender or receiver is the limit. The client shows no allocation limit (obs-0036, obs-0063). user-server has an allocation of only 0.1 CPU cores (obs-0037, obs-0041, obs-0062). A receiver capped at that level would limit TCP throughput without loss or queueing, which matches the symptoms. The resource probes ran while the server was idle, with 0 throttled periods. I therefore could not observe throttling during a transfer, and I had no healthy reference for the server's allocation to compare against.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0040",
+    "obs-0057",
+    "obs-0037",
+    "obs-0041",
+    "obs-0062",
+    "obs-0036",
+    "obs-0063",
+    "obs-0059",
+    "obs-0028",
+    "obs-0058",
+    "obs-0050",
+    "obs-0038",
+    "obs-0039",
+    "obs-0061"
+  ]
+}

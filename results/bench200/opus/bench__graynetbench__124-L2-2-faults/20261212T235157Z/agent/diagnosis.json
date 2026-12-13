@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "r02:eth9",
+  "mechanism": "delay",
+  "explanation": "Throughput is degraded, but not all the time. In the healthy reference (obs-0001) the standard flow reached about 38 Mbps. Current probes measured 8.6, 35.5, 37.3 and 7.3 Mbps (obs-0002, obs-0003, obs-0009, obs-0012). Two of those four are far below the 20% tolerance. In the slow runs, loaded TCP RTT was only about 20 ms, compared with about 100 ms in the healthy reference. So the problem is not a full queue or congestion. Idle client-to-server ping alternated between 10 ms (normal) and 30 ms (obs-0006).\n\nPath tracing (obs-0004, 0007, 0010, 0013, 0005, 0008, 0011, 0014, 0015) shows:\n- Forward: r46:eth1 \u2192 r09:eth1 \u2192 r04:eth1 \u2192 r02:eth9 \u2192 r20:eth4 \u2192 r38\n- Return: r38:eth1 \u2192 r12 \u2192 r03 \u2192 r04 \u2192 r09 \u2192 r46\n\nPer-hop pings found where the delay is added:\n- r46\u2192r09, r04\u2192r02 and r20\u2192r38 were steady at about 0.06 ms (obs-0033, obs-0032, obs-0034).\n- r02\u2192r20 over r02:eth9 jumped between 0.06 ms and 20.1 ms (obs-0031, obs-0039).\n\nOn that link, r20:eth1's queue has carried no traffic (obs-0037). r02:eth9 has an active queue whose sent count is only about half of the interface's transmitted traffic (obs-0019 and obs-0038, compared with interface tx of about 229 MB in obs-0022). That suggests the queue on r02:eth9 was replaced or added partway through operation, which fits a newly applied fault there.\n\nThe sender's TCP state (obs-0024) shows what the extra delay does to the flow: reordering of 27, reord_seen 1165, 268 retransmissions, 264 duplicate-acknowledged (DSACK) segments, and ssthresh reduced to 13. Because some packets on r02:eth9 get an extra ~20 ms and others don't, they arrive out of order. TCP treats this as loss, retransmits data that wasn't lost, and keeps shrinking its sending window, which pulls throughput down to about 7\u20139 Mbps.\n\nOther things checked and ruled out:\n- r02's routes for 10.2.0.0/24 and 10.1.0.0/24 have been stable for about 2.5 minutes (obs-0023).\n- No interface on r02 shows errors or drops (obs-0022).\n- The r04:eth1 queue shows the same 88 drops as the healthy reference (obs-0018), so it looks normal.\n- The return-path queues show no drops (obs-0025\u20130030).\n\nConclusion: intermittent extra delay of about 20 ms on the r02:eth9 \u2192 r20 link reorders the service's packets and causes the throughput loss.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0009",
+    "obs-0012",
+    "obs-0006",
+    "obs-0013",
+    "obs-0010",
+    "obs-0007",
+    "obs-0004",
+    "obs-0031",
+    "obs-0039",
+    "obs-0032",
+    "obs-0033",
+    "obs-0034",
+    "obs-0037",
+    "obs-0038",
+    "obs-0019",
+    "obs-0022",
+    "obs-0024",
+    "obs-0018",
+    "obs-0023"
+  ]
+}

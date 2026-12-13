@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports degraded service. Two probes measured about 9.4\u20139.6 Mbps, compared with a healthy reference of about 37.9 Mbps, which is far beyond the 20% tolerance. It also separates the degraded runs from the healthy runs at about 38 Mbps.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0021",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies r05:eth1 and its peer r01:eth4 as the faulty link, which matches the reference component and its alias. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0018",
+          "obs-0019",
+          "obs-0022",
+          "obs-0020",
+          "obs-0031"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains that the r05\u2013r01 link repeatedly goes down and comes back. Each time, BGP withdraws and restores routes, and r05 moves the service prefix to the r02 backup path, so throughput falls during those periods. This is the reference routing mechanism. The claimed alternation between healthy and degraded samples is consistent with the throughput probes and with the BGP flap counters.",
+        "evidence": [
+          "obs-0016",
+          "obs-0017",
+          "obs-0009",
+          "obs-0015",
+          "obs-0023",
+          "obs-0031"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the central claims. They show r05:eth1 DOWN with NO-CARRIER on r01:eth4, then r05:eth1 UP again. The r01 BGP session was established 8 times and dropped 7, with uptimes of 3\u20137 seconds, while the other sessions were stable. During the outage, the kernel route to 10.2.0.2 went via r02 and the connected 10.200.12.0/30 route was missing. Counter deltas during the degraded test agree with the answer: about 0.93 MB on r05:eth1 and about 7.77 MB on r02:eth2. Some path and second-fault claims cite observations not supplied in the dossier (obs-0005\u20130008, obs-0010\u20130014, obs-0024, obs-0026\u20130028), so those claims are unverified. They are secondary to the main causal diagnosis.",
+        "evidence": [
+          "obs-0018",
+          "obs-0019",
+          "obs-0022",
+          "obs-0020",
+          "obs-0023",
+          "obs-0031",
+          "obs-0016",
+          "obs-0017",
+          "obs-0030",
+          "obs-0025",
+          "obs-0032"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~3.4-4.7 Mbps versus ~38 Mbps healthy reference clearly establish degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0019",
+          "obs-0036"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies both faulty components: r05:eth1 (forward path toward r01) and r02:eth7 (return path toward r31), matching the reference; does not blame healthy shaped interfaces r01:eth5 or r53:eth1.",
+        "evidence": [
+          "obs-0006",
+          "obs-0008",
+          "obs-0010",
+          "obs-0007",
+          "obs-0009",
+          "obs-0023",
+          "obs-0030",
+          "obs-0013",
+          "obs-0033"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Describes non-congestive packet loss on r05:eth1 (drops with zero backlog/overlimits) limiting TCP throughput, and loss of return-path ACKs on r02:eth7. Calling the forward loss 'random' instead of bursty is a minor gap that the observations could not settle; the loss mechanism itself is correct.",
+        "evidence": [
+          "obs-0013",
+          "obs-0020",
+          "obs-0038",
+          "obs-0018",
+          "obs-0033",
+          "obs-0037"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Counter changes across the probes show rising drops with zero backlog on both interfaces, and route lookups establish forward and return paths. Clean queues elsewhere, r01:eth5 drops unchanged from baseline, and no host CPU throttling distinguish these causes from congestion or endpoint limits.",
+        "evidence": [
+          "obs-0013",
+          "obs-0020",
+          "obs-0038",
+          "obs-0033",
+          "obs-0037",
+          "obs-0014",
+          "obs-0021",
+          "obs-0011",
+          "obs-0022",
+          "obs-0004",
+          "obs-0005",
+          "obs-0030"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r07:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is well below the agreed level. Four standard-workload probes measured 8.9, 4.7, 3.8 and 3.9 Mbps (obs-0002, obs-0004, obs-0033, obs-0047). The healthy reference is about 38 Mbps (obs-0001), so throughput is down 75-90%, far beyond the 20% tolerance. Idle ping is normal at 10.2 ms (obs-0003), so basic reachability works. Loaded TCP RTT was only about 11-17 ms, against 48-100 ms in the healthy reference. That means queues are not filling up: the TCP flow is being held back by losses, not by congestion. Neither endpoint is short of CPU: both show very low usage and no throttling (obs-0005, obs-0006). Routing is normal and symmetric. The forward path is r32-r15-r07-r03-r01-r05-r11-r23-r44, and the return path is the same in reverse (obs-0007 to obs-0023). Queue counters on the forward path show steady drops at r07:eth1, the egress toward r03. That interface had 1114 drops out of 22879 packets (obs-0026). During one probe, drops grew by 85 out of 1560 packets, about 5% (obs-0034). During a later probe they grew by 93 out of 1430, about 6.5% (obs-0049). These drops happen with zero overlimits and zero backlog, which means random packet loss, not a full queue. On the same path, r01:eth4's drop count stayed at 64, the same as in the healthy reference (obs-0028, obs-0035). The other path interfaces showed no drops (obs-0024, obs-0025, obs-0027, obs-0029 to obs-0032, obs-0038 to obs-0043, obs-0045, obs-0046). r07's other backbone interfaces, eth2 and eth4, showed no drops (obs-0050, obs-0051). There is a second, smaller loss point on the same router. r07:eth3, the return-path egress toward r15 that carries ACKs, also drops without any backlog: 209 out of 9898 packets (obs-0044), then 27 out of 1120 during a probe, about 2.4% (obs-0048). The main cause of the slowdown is about 5-6% random loss of forward data packets at r07:eth1, with lighter ACK loss at r07:eth3. Both suggest a fault on r07's forwarding interfaces.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0005",
+    "obs-0006",
+    "obs-0012",
+    "obs-0022",
+    "obs-0026",
+    "obs-0028",
+    "obs-0033",
+    "obs-0034",
+    "obs-0035",
+    "obs-0044",
+    "obs-0047",
+    "obs-0048",
+    "obs-0049",
+    "obs-0050",
+    "obs-0051"
+  ]
+}

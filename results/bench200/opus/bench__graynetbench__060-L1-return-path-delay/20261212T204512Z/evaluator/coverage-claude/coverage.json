@@ -1,0 +1,77 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r02:eth6 toward r07, which carries only the return path: data arrives promptly but acknowledgments come back late, so RTT rises and throughput falls while the forward path looks clean. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r02:eth6",
+      "mechanism": "delay",
+      "explanation": "Service is degraded. Three standard-workload probes gave 18.7, 19.9 and 19.6 Mbps (obs-0002, obs-0021, obs-0042). The healthy reference is about 38.0 Mbps in five stable runs (obs-0001), so throughput is down about 50%, well beyond the 20% tolerance. Mean loaded TCP RTT rose to 336\u2013346 ms, compared with 46\u2013100 ms in the reference. Idle ping from the client to the server is 260 ms, compared with the normal ~10 ms (obs-0027).\n\nPath: traffic goes user-client \u2192 r29 \u2192 r07 \u2192 r02 \u2192 r05 \u2192 r09 \u2192 r18 \u2192 user-server, and replies take the same routers in reverse (obs-0003, 0005, 0008, 0009, 0006, 0007, 0011, 0012, 0013). Routing is behaving as designed. r29 picks r07 over r17 on the lowest-router-ID tiebreak between equal-length AS paths (obs-0004). r02:eth4 is still the normal bottleneck queue listed in the healthy reference. So this is not a routing fault.\n\nWhere the delay is: I pinged each hop on the path directly. r29\u2194r07 is 0.05 ms (obs-0028). r02\u2194r05 is 0.08 ms (obs-0030). r05\u2194r09 is 0.08 ms (obs-0031). r09\u2194r18 is 0.06 ms (obs-0032). r29\u2194r17, which is off the path, is 0.07 ms (obs-0048). The r07:eth1 \u2194 r02:eth6 link (10.200.32.0/30) is about 250 ms in both directions (obs-0029 from r07, obs-0034 from r02). That one link accounts for almost all of the 260 ms end-to-end idle RTT.\n\nThe interface counters show no errors on this link. The r02:eth6 queue shows no drops or overlimits (obs-0033, obs-0041), so this is fixed added latency, not congestion. A single TCP flow over a path with ~25x the normal base RTT cannot fill the bottleneck with the same buffering, which roughly halves throughput. The loaded RTT matches this: about 260 ms of base delay plus the usual ~80\u2013100 ms of queueing.\n\nWhat I ruled out:\n- Endpoint load: CPU on both hosts was near idle with no throttling (obs-0025, obs-0026).\n- Cross-traffic from the unmanaged r29:eth4 network: it is negligible (obs-0024).\n- Shaper drops: the shaped queues at r29:eth1 and r02:eth4 do drop packets under load (about 670\u2013770 drops per probe; obs-0015/0022/0043, obs-0020/0023/0044). This is expected queueing behavior for the bottleneck, and drops also appear in the healthy reference. I can't show that it is a separate fault.\n\nThe ping tests can't tell which end of the r02:eth6\u2013r07:eth1 link adds the latency. I reported r02:eth6 as the component, but the fault should be treated as the r02\u2013r07 link (10.200.32.0/30).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0021",
+        "obs-0042",
+        "obs-0027",
+        "obs-0003",
+        "obs-0005",
+        "obs-0008",
+        "obs-0009",
+        "obs-0012",
+        "obs-0013",
+        "obs-0028",
+        "obs-0029",
+        "obs-0034",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0048",
+        "obs-0033",
+        "obs-0025",
+        "obs-0026",
+        "obs-0023",
+        "obs-0044"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r02:eth6 (the r02\u2013r07 link) as the faulty component and gives the mechanism as added fixed latency (delay). That matches the reference fault in both location and mechanism. The answer reads the delay as symmetric and does not say it affects only the return path, but that direction detail is not needed for a match."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames no other component. It explicitly rules out endpoint load, cross-traffic and routing. It treats shaper drops at r29:eth1 and r02:eth4 as expected bottleneck behaviour, not as a separate fault.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2112,
+      "cached_input_tokens": 1786,
+      "output_tokens": 395,
+      "total_input_tokens": 3900,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0188252
+    }
+  }
+}

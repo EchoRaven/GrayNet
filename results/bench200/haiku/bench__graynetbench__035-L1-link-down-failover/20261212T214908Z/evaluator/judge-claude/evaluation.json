@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes each show about 9.58 Mbps against a healthy reference of about 38 Mbps, which is well outside the 20% tolerance. Loaded TCP RTT (about 137 ms) is also above the reference loaded RTT values.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0048"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth1, the r11\u2013r05 link (10.200.44.0/30), as the failed component, which matches the reference. It also identifies r11:eth3 as the bottleneck on the detour, but frames it as a consequence of the reroute rather than a separate fault, so no unrelated component is blamed.",
+        "evidence": [
+          "obs-0059",
+          "obs-0024",
+          "obs-0058"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies the cause as routing failover: the interface is administratively down, the BGP session is stuck in Connect, and traffic detours r11\u2192r28\u2192r05, adding one AS hop. The detour crosses a narrower link (r11:eth3), where congestion and drops limit TCP throughput. This matches the reference's routing/backup-link mechanism. The answer makes no unsupported claim about time behavior. Its claim that the return path mirrors the forward path has no supporting observation, but it is minor.",
+        "evidence": [
+          "obs-0004",
+          "obs-0008",
+          "obs-0011",
+          "obs-0014",
+          "obs-0012",
+          "obs-0054"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Each step is supported by a cited observation:\n- obs-0059 shows r11:eth1 administratively down, with the last link-down after the last link-up.\n- obs-0024 shows r05:eth2 with NO-CARRIER.\n- obs-0058 shows the r05\u2013r11 BGP session in Connect.\n- Hop-by-hop route lookups (obs-0004, obs-0008, obs-0011, obs-0014) trace the detour path.\n- On r11:eth3, the queue counters rise between samples: drops go from 69 to 122 and overlimits roughly double. Its tx byte counter grows by about 7 Mbps.\n- r21:eth1 drops and overlimits stay flat, which supports the claim that it is no longer the bottleneck.\n- Repeated throughput probes confirm the degradation.\n- Idle ping RTT is normal and both hosts show about 0 CPU, which rules out propagation delay and endpoint load as alternative causes.",
+        "evidence": [
+          "obs-0059",
+          "obs-0024",
+          "obs-0058",
+          "obs-0008",
+          "obs-0011",
+          "obs-0012",
+          "obs-0054",
+          "obs-0047",
+          "obs-0049",
+          "obs-0033",
+          "obs-0056",
+          "obs-0007",
+          "obs-0051",
+          "obs-0052"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

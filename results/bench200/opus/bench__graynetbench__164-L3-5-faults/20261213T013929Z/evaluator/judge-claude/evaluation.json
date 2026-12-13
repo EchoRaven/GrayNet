@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three throughput samples of about 1.5\u20133 Mbps fall far below the roughly 38 Mbps healthy reference.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0019",
+          "obs-0040"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly locates three faults: the delay at r09:eth1 (r01\u2013r09 link), loss at r54:eth1 and loss at r54:eth5. It misses two faulty components: the duplication on user-client:eth1 and the corruption on r13:eth1. It also clears r13:eth1, which is faulty, by citing obs-0035, an observation that is not in the dossier.",
+        "evidence": [
+          "obs-0026",
+          "obs-0033",
+          "obs-0012",
+          "obs-0028"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly describes the added delay on the return path and the random loss without a backlog at r54:eth1 and r54:eth5. It does not identify the bit corruption or the packet duplication. It treats the duplicate ICMP replies as part of the r54 loss problem instead of recognizing duplication at the client edge. Two of the five causal mechanisms are therefore missing or misattributed.",
+        "evidence": [
+          "obs-0023",
+          "obs-0030",
+          "obs-0020",
+          "obs-0036",
+          "obs-0041"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The supplied observations support the delay claims (hop-by-hop pings and the r09:eth1 backlog) and the loss claims (rising qdisc drops with no backlog). However, the explanation rules out r13:eth1 and other hops using obs-0025 and obs-0035, which are not in the dossier. That claim is unsupported, and it is used to clear a component that is actually faulty. The explanation also mentions the DUP evidence without supporting where it comes from.",
+        "evidence": [
+          "obs-0024",
+          "obs-0029",
+          "obs-0031",
+          "obs-0033",
+          "obs-0034",
+          "obs-0012",
+          "obs-0043",
+          "obs-0011"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

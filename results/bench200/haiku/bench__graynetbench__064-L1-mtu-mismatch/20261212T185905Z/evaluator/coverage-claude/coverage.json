@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r01:eth2 has a smaller MTU than its peer r34:eth1. Full-size packets toward it are silently discarded while small packets such as pings pass. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput from user-client (10.1.0.2) to user-server (10.2.0.2) is effectively zero: two throughput probes measured 0.0 Mbps against a healthy reference of about 38 Mbps (obs-0001, obs-0003, obs-0010). Ping succeeds with 0% loss and about 10.3 ms RTT, matching the healthy idle reference of 10.316 ms (obs-0005, obs-0001). So the path carries small packets, but full-size TCP segments are dropped.\n\nThe cause is an MTU mismatch on the r01 to r34 backbone link 10.200.4.0/30. r01:eth2 (10.200.4.1) is configured with MTU 1400, while its peer r34:eth1 (10.200.4.2) and every other checked interface on the path use MTU 1500 (obs-0068, obs-0069, obs-0067, obs-0022). The forward path runs r27 -> r34 -> r01 -> r20 -> r14 -> r18 -> r10 -> r05 -> r04 -> r03 -> r29 -> r12 -> r07 -> r32 -> r22 -> r19 -> r28 -> r24 -> r09 -> r13 (obs-0013, obs-0016, obs-0019, obs-0025 through obs-0043 and obs-0054 through obs-0061). The 1500-byte data segments from r34 are dropped on this link: r34:eth1 shows 184 tx drops and r01:eth2 shows 184 rx drops (obs-0022, obs-0024). Small packets such as ICMP pass, so ping looks healthy.\n\nThe TCP sockets on user-client show the effect. They are stuck in CLOSING with cwnd 1, only 38 bytes acknowledged, the MSS of 1448 implying a 1500-byte MTU, repeated retransmissions, and RTO backoff up to 54 s (obs-0012). The server side has no matching established sockets (obs-0014). Endpoint CPU is not a factor (obs-0006, obs-0007), and endpoint interfaces show no errors or drops (obs-0008, obs-0009).\n\nOther causes I checked and did not find supported. Congestion: the r03:eth2 queue shows 0 backlog and 43 drops, the same as the healthy reference's 43 (obs-0064, obs-0001), and the r27 and r12 queues show no drops (obs-0018, obs-0059). Routing: the path is long (about 20 AS hops) but consistent with shortest-AS-path routing. The BGP session to r34 is Established (obs-0066), and the idle ping RTT matches healthy, so there is no sign of a detour adding delay (obs-0005, obs-0001). Other drops: small counts of 2 to 4 on r01:eth1, r01:eth3, r09:eth1 and r20:eth1 are off-path or negligible (obs-0024, obs-0029, obs-0027). Interface speeds on the path all read 10000 (obs-0067, obs-0068, obs-0070 to obs-0073), so I found no bottleneck link.\n\nRemediation for the operator, not applied here: set r01:eth2 MTU back to 1500 to match r34:eth1. After that, rerun the throughput probe and compare against the healthy reference of about 38 Mbps.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0005",
+        "obs-0010",
+        "obs-0012",
+        "obs-0014",
+        "obs-0013",
+        "obs-0016",
+        "obs-0019",
+        "obs-0022",
+        "obs-0024",
+        "obs-0064",
+        "obs-0066",
+        "obs-0067",
+        "obs-0068",
+        "obs-0069",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0018",
+        "obs-0059",
+        "obs-0027",
+        "obs-0029",
+        "obs-0070",
+        "obs-0071",
+        "obs-0072",
+        "obs-0073"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r01:eth2 and says its MTU is smaller (1400) than its peer r34:eth1 (1500). It says full-size segments are dropped while small packets like ping get through. That matches the reference fault's location and mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only the MTU mismatch on r01:eth2. It explicitly rules out congestion, routing and the other drop counters, so it doesn't name any extra component as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2196,
+      "cached_input_tokens": 1786,
+      "output_tokens": 285,
+      "total_input_tokens": 3984,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0170452
+    }
+  }
+}

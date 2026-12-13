@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured 1.57 and 4.96 Mbps, against a healthy reference of about 38 Mbps under the same workload. That is far outside the 20% tolerance. The answer also says a successful ping does not mean the service is healthy.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0032",
+          "obs-0050"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The structured label says only 'r07', but the explanation names both faulty interfaces: r07:eth1 toward r03 on the data path and r07:eth3 toward r15 on the ACK return path. Both match the reference. It explicitly clears r01:eth4, the endpoints and r07's other interfaces, and blames no healthy component.",
+        "evidence": [
+          "obs-0011",
+          "obs-0021",
+          "obs-0025",
+          "obs-0044",
+          "obs-0027",
+          "obs-0034",
+          "obs-0046"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies two separate packet-loss problems. (1) Drops on r07:eth1 hit the forward data. (2) Drops on r07:eth3 hit the returning ACKs. It shows these are not congestion: there is no backlog, overlimits are zero, and loaded RTT is about 10 ms instead of the normal 47-100 ms. It also explains why loss limits throughput, because TCP keeps cutting its sending window. It calls the eth1 loss 'random' rather than bursty, but it makes no steady-versus-intermittent claim that contradicts the reference. Burst timing is a schedule detail that is not required.",
+        "evidence": [
+          "obs-0002",
+          "obs-0032",
+          "obs-0001",
+          "obs-0025",
+          "obs-0033",
+          "obs-0044"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The r07:eth1 loss is well supported. Its drop counter rose from 1041 to 1146 across a probe with zero overlimits and zero backlog. The r32:eth1 packet delta (2995) equals r07:eth1's sent delta (2890) plus its drop delta (105). Over the same probe, the r01:eth4 shaper added no drops, which rules out normal bottleneck congestion. Route lookups on r07 confirm that eth1 carries forward traffic and eth3 carries return traffic. The r07:eth3 ACK-loss claim is weaker because it rests on a single snapshot: 232 drops with zero overlimits and no before-and-after comparison. Interfaces with no supplied counters show zero drops, which helps it. Some hop-by-hop path citations (obs-0005..0008, 0012..0020, 0028..0031, 0038..0043, 0045) are not in the dossier, but the material claims about r07 are supported.",
+        "evidence": [
+          "obs-0025",
+          "obs-0033",
+          "obs-0023",
+          "obs-0035",
+          "obs-0027",
+          "obs-0034",
+          "obs-0011",
+          "obs-0021",
+          "obs-0044",
+          "obs-0050"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

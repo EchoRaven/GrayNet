@@ -1,0 +1,33 @@
+{
+  "detected": true,
+  "component": "r10:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Service is degraded: four standard-workload probes gave 4.96, 4.32, 4.29 and 3.65 Mbps (obs-0002, -0003, -0027, -0051). The healthy reference under the same workload is about 38 Mbps (obs-0001), so the service is down about 88\u201390%, far beyond the 20% tolerance. Loaded TCP RTT is about 10\u201311 ms, near idle RTT. In the reference it is about 100 ms. This means the flow never grows its window enough to fill a queue, which points to loss rather than congestion. Both endpoints are idle and not throttled (obs-0004, -0005, -0011), so endpoint overload is ruled out. Routing is normal. The forward path is r20\u2192r10\u2192r09\u2192r13\u2192r07\u2192r18\u2192r17\u2192r19\u2192r06\u2192r03 (obs-0006, -0008, -0013, -0015, -0016, -0017, -0018). r10 picks r09 over r15 because both AS paths have 8 hops and the tie goes to the lower router ID, as expected (obs-0012). The return path is r03\u2192r06\u2192r19\u2192r17\u2192r16\u2192r04\u2192r05\u2192r15\u2192r10\u2192r20 (obs-0007, -0009, -0014, -0019, -0037, -0038, -0048). The fault is the egress qdisc on r10:eth1 (the link r10\u2013r09 on the forward path). It drops packets with 0 overlimits and 0 backlog (obs-0022, -0028, -0054). Between obs-0022 and obs-0028 it sent 1,905 packets and dropped 159 (about 8%). Between obs-0028 and obs-0054 it sent 5,006 and dropped 303 (about 6%). Drops with no backlog or rate-limit hits mean random loss on the link, not queue overflow. TCP reacts to this loss by keeping its window small, which explains the low throughput. The receiving side r09:eth1 and the next hop r09:eth2 show no errors (obs-0026, -0031). Every other forward and return egress qdisc I checked shows no drops (obs-0021, -0024, -0032 to -0036, -0039 to -0047, -0049). r07:eth4 has a large backlog of 422\u2013452 packets, about 520\u2013560 KB (obs-0020, -0050, -0053). That matches the reference queue on that interface (560 KB, obs-0001), and it had no new drops across a probe, so it is normal shared-backbone load rather than a second fault.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0027",
+    "obs-0051",
+    "obs-0004",
+    "obs-0005",
+    "obs-0011",
+    "obs-0006",
+    "obs-0008",
+    "obs-0012",
+    "obs-0013",
+    "obs-0016",
+    "obs-0022",
+    "obs-0028",
+    "obs-0054",
+    "obs-0026",
+    "obs-0031",
+    "obs-0020",
+    "obs-0050",
+    "obs-0053",
+    "obs-0021",
+    "obs-0049",
+    "obs-0041",
+    "obs-0047"
+  ]
+}

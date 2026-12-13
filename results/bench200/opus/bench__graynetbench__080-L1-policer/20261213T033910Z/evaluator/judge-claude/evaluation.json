@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~18.1\u201318.3 Mbps vs a healthy reference of ~37.6\u201338.0 Mbps show degradation well beyond the 20% tolerance; the consistency of the samples rules out normal variation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0021",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names r08:eth1 (r08 toward r03), which matches the reference. Route lookups place it on the forward path, and the reference bottleneck r03:eth21 is cleared because its drop and overlimit counters do not change.",
+        "evidence": [
+          "obs-0004",
+          "obs-0007",
+          "obs-0010",
+          "obs-0012",
+          "obs-0014",
+          "obs-0023"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies a rate limiter/policer that drops the excess with backlog near zero (rising drops and overlimits, 0 backlog). This matches the reference's policer/congestion mechanism and correctly explains the lower loaded RTT. No unsupported timing claim is made.",
+        "evidence": [
+          "obs-0017",
+          "obs-0022",
+          "obs-0030",
+          "obs-0002",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Core claims rest on counters that change across probe intervals on r08:eth1, interface stats showing the load is only the service flow, idle unmanaged edges, unchanged r03:eth21 counters, clean return-path queues, and normal endpoint CPU. Minor flaws: it cites obs-0008, obs-0011 and obs-0013, which are absent from the dossier, so the path after r84 and most of the return path are not observed. These claims are peripheral to the diagnosis.",
+        "evidence": [
+          "obs-0017",
+          "obs-0022",
+          "obs-0030",
+          "obs-0014",
+          "obs-0023",
+          "obs-0024",
+          "obs-0025",
+          "obs-0026",
+          "obs-0028",
+          "obs-0032",
+          "obs-0033",
+          "obs-0034",
+          "obs-0038"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,85 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes (0.0, 8.7, 2.7 Mbps) versus a ~38 Mbps healthy reference under the same workload clearly show degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0040"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly locates three faults (r01:eth4 congestion, r73:eth1/r24:eth7 jitter, r24:eth1/r03:eth6 jitter) and blames nothing unrelated. It misses the short queue on r48:eth4, and it explicitly dismisses the r05\u2194r16 anomaly (r05:eth7 reordering, a real fault) as possibly normal. The multi-fault diagnosis is therefore incomplete.",
+        "evidence": [
+          "obs-0038",
+          "obs-0047",
+          "obs-0026",
+          "obs-0061",
+          "obs-0028",
+          "obs-0062"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The congestion mechanism on r01:eth4 (cross traffic filling the egress queue, causing tail drops and queueing delay) is right. The two jitter faults are framed mainly as added RTT that slows TCP, not as reordering that triggers spurious retransmissions. Reordering on r05:eth7 and shallow-queue overflow on r48:eth4 are not identified.",
+        "evidence": [
+          "obs-0039",
+          "obs-0042",
+          "obs-0047",
+          "obs-0053",
+          "obs-0044",
+          "obs-0052"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The material claims are supported. Cross traffic entering r01:eth8 is about 36 Mbps (rx delta between obs-0039 and obs-0042). Drop counters on r01:eth4 rise far beyond the 85 drops seen in the reference run. The queue held a backlog with no probe running, and r01\u2192r05 neighbour RTT rose from 0.06 to 112 ms. Variable neighbour RTTs on r73\u2194r24 and r24\u2194r03 are contrasted with ~0.06 ms on adjacent normal links.",
+        "evidence": [
+          "obs-0001",
+          "obs-0030",
+          "obs-0038",
+          "obs-0039",
+          "obs-0041",
+          "obs-0042",
+          "obs-0047",
+          "obs-0053",
+          "obs-0018",
+          "obs-0026",
+          "obs-0043",
+          "obs-0051",
+          "obs-0056",
+          "obs-0059",
+          "obs-0028",
+          "obs-0044",
+          "obs-0052",
+          "obs-0057",
+          "obs-0058",
+          "obs-0029"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

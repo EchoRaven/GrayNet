@@ -1,0 +1,67 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r13:eth3: runs of consecutive packets are dropped. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r13:eth3",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is degraded. The probe measured 6.4 Mbps (obs-0002) against a healthy reference of about 38 Mbps (obs-0001), roughly 83% below it and far outside the 20% tolerance. Loaded TCP RTT during the probe was only 11 ms, against about 100 ms loaded in the healthy reference. Idle ping is normal at about 10.2 ms with 0% loss (obs-0025). A low loaded RTT means no standing queue is building, so this is not congestion or delay. It points to random loss that keeps TCP's window small. Endpoints are not the cause: CPU on user-client and user-server is near idle with no throttling (obs-0008, obs-0009), and the client NIC shows no errors or drops (obs-0005).\n\nI traced the forward path hop by hop: r17 \u2192 r26 \u2192 r13 \u2192 r28 \u2192 r07 \u2192 r14 \u2192 r05 \u2192 r16 \u2192 r22 \u2192 r27 (obs-0006, 0010, 0014, 0016, 0018, 0020, 0023, 0015). The return path is r27 \u2192 r22 \u2192 r16 \u2192 r05 \u2192 r04 \u2192 r23 \u2192 r31 \u2192 r13 \u2192 r26 \u2192 r17 (obs-0007, 0011, 0015, 0017, 0019, 0021, 0024).\n\nQueue counters on forward-path interfaces show no drops on r17:eth1, r26:eth1, r28:eth1, r14:eth1, r05:eth3, r16:eth3 or r22:eth3 (obs-0012, 0032, 0034 to 0038). r07:eth1 shows 89 drops (obs-0022), which matches the 89 drops in the healthy reference (obs-0001), so I treated that as normal.\n\nr13:eth3, the egress toward r28, shows 1190 drops out of about 25.7k packets (obs-0033). A later sample shows 1244 drops out of about 27.3k packets (obs-0039). That is about 54 new drops in about 1.7k packets, a drop rate of roughly 3 to 4%. Backlog is 0 and overlimits are 0 in both samples. The drops therefore are not caused by a full queue or a rate limit. They look like random loss injected on the link.\n\nThe return-path interfaces I checked (r27:eth1, r05:eth1, r04:eth3, r23:eth2, r31:eth1, r13:eth2) show no drops (obs-0040 to 0045). I found no other fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0025",
+        "obs-0033",
+        "obs-0039",
+        "obs-0014",
+        "obs-0022",
+        "obs-0008",
+        "obs-0009",
+        "obs-0012",
+        "obs-0032",
+        "obs-0034",
+        "obs-0040"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer blames r13:eth3, the same interface as the reference, and gives packet loss as the mechanism. It calls the loss random rather than bursty, but the loss mechanism is still compatible, and the reference says exact rates and schedules are not required."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r13:eth3. It explicitly treats the r07:eth1 drops and every other interface it checked as normal or healthy.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1768,
+      "cached_input_tokens": 1786,
+      "output_tokens": 322,
+      "total_input_tokens": 3556,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0156452
+    }
+  }
+}

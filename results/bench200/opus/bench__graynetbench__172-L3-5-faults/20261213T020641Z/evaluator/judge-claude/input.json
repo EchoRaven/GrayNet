@@ -1,0 +1,760 @@
+{
+  "reference": {
+    "anomaly": true,
+    "component": "user-client:eth1",
+    "mechanism": "multiple",
+    "component_aliases": [
+      "r08:eth3",
+      "r10:eth2",
+      "r09:eth2",
+      "r04:eth4",
+      "r18:eth1",
+      "r19:eth1",
+      "r18:eth2",
+      "r06:eth1",
+      "r01:eth3"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "5 independent problems degrade the service at the same time. (1) Packet duplication on user-client:eth1 toward r08; copies consume capacity on the downstream shaped link. (2) Bit corruption on r10:eth2 toward r09 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream. (3) Highly variable delay (jitter) on r04:eth4 toward r18, which reorders segments. (4) A large added delay on r19:eth1 toward r18, which carries only the return path, so acknowledgments come back late. (5) A very short queue on r06:eth1 toward r01 overflows on bursts and drops packets. A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required."
+  },
+  "incident": "Users report poor throughput from the client network to the server network. Basic connectivity is working.",
+  "environment": "# Network operations context\n\nThe managed network has 51 FRR routers (`r01` to `r51`) and two Linux hosts,\n`user-client` and `user-server`. The service sends TCP traffic from `10.1.0.2` to `10.2.0.2`.\n`user-client` attaches to `r08` and `user-server` attaches to `r20`.\n\nUnder the standard single-flow workload, healthy throughput is normally approximately 40 Mbps.\nThe service expects throughput to remain within 20% of its measured healthy reference under the same workload.\nCompare repeated samples to distinguish degradation from normal variation.\nIdle ping RTT is normally approximately 10 ms.\nThe standard TCP workload can increase RTT and queue occupancy during normal operation.\nBackbone link capacities differ, and several unmanaged traffic networks share the backbone.\nInterface counters still show their traffic.\n\nUse `healthy_reference` to compare measurements under the same workload.\nCompare idle ping RTT with idle ping RTT, and loaded TCP RTT with loaded TCP RTT.\nDo not use idle RTT as a target for loaded latency.\nAn established routing session or successful ping alone does not establish acceptable service performance.\n\nEvery router is its own BGP autonomous system (AS 65001 for `r01` through AS 65051 for `r51`).\nRouters peer over eBGP on every backbone link. Best paths use the shortest AS path, and ties\nprefer the peer with the lowest router ID. The forward and return paths need not be the same.\nMultiple problems can be present at the same time. Report every cause you can support.\n\n## Backbone links\n\n| Endpoint | Address | Endpoint | Address |\n| --- | --- | --- | --- |\n| r01:eth1 | 10.200.0.1/30 | r02:eth1 | 10.200.0.2/30 |\n| r01:eth2 | 10.200.4.1/30 | r05:eth1 | 10.200.4.2/30 |\n| r01:eth3 | 10.200.8.1/30 | r06:eth1 | 10.200.8.2/30 |\n| r01:eth4 | 10.200.12.1/30 | r29:eth1 | 10.200.12.2/30 |\n| r01:eth5 | 10.200.16.1/30 | r30:eth1 | 10.200.16.2/30 |\n| r01:eth6 | 10.200.20.1/30 | r50:eth1 | 10.200.20.2/30 |\n| r01:eth7 | 10.200.24.1/30 | r51:eth1 | 10.200.24.2/30 |\n| r02:eth2 | 10.200.28.1/30 | r03:eth1 | 10.200.28.2/30 |\n| r02:eth3 | 10.200.32.1/30 | r10:eth1 | 10.200.32.2/30 |\n| r02:eth4 | 10.200.36.1/30 | r11:eth1 | 10.200.36.2/30 |\n| r02:eth5 | 10.200.40.1/30 | r34:eth1 | 10.200.40.2/30 |\n| r02:eth6 | 10.200.44.1/30 | r35:eth1 | 10.200.44.2/30 |\n| r02:eth7 | 10.200.48.1/30 | r51:eth2 | 10.200.48.2/30 |\n| r03:eth2 | 10.200.52.1/30 | r04:eth1 | 10.200.52.2/30 |\n| r03:eth3 | 10.200.56.1/30 | r14:eth1 | 10.200.56.2/30 |\n| r03:eth4 | 10.200.60.1/30 | r15:eth1 | 10.200.60.2/30 |\n| r03:eth5 | 10.200.64.1/30 | r39:eth1 | 10.200.64.2/30 |\n| r03:eth6 | 10.200.68.1/30 | r40:eth1 | 10.200.68.2/30 |\n| r04:eth2 | 10.200.72.1/30 | r05:eth2 | 10.200.72.2/30 |\n| r04:eth3 | 10.200.76.1/30 | r17:eth1 | 10.200.76.2/30 |\n| r04:eth4 | 10.200.80.1/30 | r18:eth1 | 10.200.80.2/30 |\n| r04:eth5 | 10.200.84.1/30 | r42:eth1 | 10.200.84.2/30 |\n| r04:eth6 | 10.200.88.1/30 | r43:eth1 | 10.200.88.2/30 |\n| r05:eth3 | 10.200.92.1/30 | r23:eth1 | 10.200.92.2/30 |\n| r05:eth4 | 10.200.96.1/30 | r24:eth1 | 10.200.96.2/30 |\n| r05:eth5 | 10.200.100.1/30 | r47:eth1 | 10.200.100.2/30 |\n| r05:eth6 | 10.200.104.1/30 | r48:eth1 | 10.200.104.2/30 |\n| r06:eth2 | 10.200.108.1/30 | r07:eth1 | 10.200.108.2/30 |\n| r07:eth2 | 10.200.112.1/30 | r08:eth1 | 10.200.112.2/30 |\n| r08:eth2 | 10.200.116.1/30 | r09:eth1 | 10.200.116.2/30 |\n| r09:eth2 | 10.200.120.1/30 | r10:eth2 | 10.200.120.2/30 |\n| r11:eth2 | 10.200.124.1/30 | r12:eth1 | 10.200.124.2/30 |\n| r12:eth2 | 10.200.128.1/30 | r13:eth1 | 10.200.128.2/30 |\n| r13:eth2 | 10.200.132.1/30 | r14:eth2 | 10.200.132.2/30 |\n| r15:eth2 | 10.200.136.1/30 | r16:eth1 | 10.200.136.2/30 |\n| r16:eth2 | 10.200.140.1/30 | r17:eth2 | 10.200.140.2/30 |\n| r18:eth2 | 10.200.144.1/30 | r19:eth1 | 10.200.144.2/30 |\n| r19:eth2 | 10.200.148.1/30 | r20:eth1 | 10.200.148.2/30 |\n| r20:eth2 | 10.200.152.1/30 | r21:eth1 | 10.200.152.2/30 |\n| r21:eth2 | 10.200.156.1/30 | r22:eth1 | 10.200.156.2/30 |\n| r22:eth2 | 10.200.160.1/30 | r23:eth2 | 10.200.160.2/30 |\n| r24:eth2 | 10.200.164.1/30 | r25:eth1 | 10.200.164.2/30 |\n| r25:eth2 | 10.200.168.1/30 | r26:eth1 | 10.200.168.2/30 |\n| r26:eth2 | 10.200.172.1/30 | r27:eth1 | 10.200.172.2/30 |\n| r27:eth2 | 10.200.176.1/30 | r28:eth1 | 10.200.176.2/30 |\n| r28:eth2 | 10.200.180.1/30 | r29:eth2 | 10.200.180.2/30 |\n| r30:eth2 | 10.200.184.1/30 | r31:eth1 | 10.200.184.2/30 |\n| r31:eth2 | 10.200.188.1/30 | r32:eth1 | 10.200.188.2/30 |\n| r32:eth2 | 10.200.192.1/30 | r33:eth1 | 10.200.192.2/30 |\n| r33:eth2 | 10.200.196.1/30 | r34:eth2 | 10.200.196.2/30 |\n| r35:eth2 | 10.200.200.1/30 | r36:eth1 | 10.200.200.2/30 |\n| r36:eth2 | 10.200.204.1/30 | r37:eth1 | 10.200.204.2/30 |\n| r37:eth2 | 10.200.208.1/30 | r38:eth1 | 10.200.208.2/30 |\n| r38:eth2 | 10.200.212.1/30 | r39:eth2 | 10.200.212.2/30 |\n| r40:eth2 | 10.200.216.1/30 | r41:eth1 | 10.200.216.2/30 |\n| r41:eth2 | 10.200.220.1/30 | r42:eth2 | 10.200.220.2/30 |\n| r43:eth2 | 10.200.224.1/30 | r44:eth1 | 10.200.224.2/30 |\n| r44:eth2 | 10.200.228.1/30 | r45:eth1 | 10.200.228.2/30 |\n| r45:eth2 | 10.200.232.1/30 | r46:eth1 | 10.200.232.2/30 |\n| r46:eth2 | 10.200.236.1/30 | r47:eth2 | 10.200.236.2/30 |\n| r48:eth2 | 10.200.240.1/30 | r49:eth1 | 10.200.240.2/30 |\n| r49:eth2 | 10.200.244.1/30 | r50:eth2 | 10.200.244.2/30 |\n\n## Edge attachments\n\n| Router interface | Address | Attached | Address |\n| --- | --- | --- | --- |\n| r08:eth3 | 10.1.0.1/24 | user-client:eth1 | 10.1.0.2/24 |\n| r20:eth3 | 10.2.0.1/24 | user-server:eth1 | 10.2.0.2/24 |\n| r05:eth7 | 10.3.0.1/24 | unmanaged traffic network | |\n| r04:eth7 | 10.4.0.1/24 | unmanaged traffic network | |\n| r08:eth4 | 10.3.1.1/24 | unmanaged traffic network | |\n| r07:eth3 | 10.4.1.1/24 | unmanaged traffic network | |\n\nIdentify an affected component with a device/interface identifier, such as `r01:eth1`.\nYou can also identify a link by its two endpoints.\nDo not change network configuration.\nThis task is diagnosis only.\nDescribe each mechanism in plain language and cite observations from the investigation.",
+  "answer": {
+    "detected": true,
+    "component": "r19:eth1",
+    "mechanism": "multiple",
+    "explanation": "The service is badly degraded. Two standard probes measured 1.72 and 0.98 Mbps (obs-0002, obs-0044), compared with about 38 Mbps in the healthy reference (obs-0001). That is far outside the 20% tolerance. Loaded TCP RTT was about 275 ms, compared with 48-101 ms in the reference. Idle client-to-server ping was 277 ms, compared with a normal 10.2 ms (obs-0016).\nPaths, traced hop by hop: traffic to the server goes r08-r07-r06-r01-r05-r04-r18-r19-r20 (obs-0003, 0005-0008, 0011, 0015). Return traffic goes r20-r19-r18-r04-r03..., which is a valid tie-break toward r03 (obs-0004, 0009, 0010, 0012). Routing looks normal.\nCauses found:\n(1) Main cause: about 250 ms of extra delay on the r18-r19 link, in the r19:eth1 egress direction. Pings across this link take 250 ms from both ends (obs-0022, obs-0034), while neighboring links answer in under 0.1 ms (obs-0023, obs-0024). Return traffic (ACKs) on this path leaves r19 through eth1. Its queue holds a standing backlog with no drops (obs-0028, obs-0046), which fits a fixed added delay rather than congestion. That delay is about 25 times the normal end-to-end idle RTT and alone caps a single TCP flow at a small fraction of 40 Mbps.\n(2) Packet loss with added delay at r06:eth1 (r06 to r01), on the path toward the server. The r06-r01 link has a steady 5 ms RTT (obs-0018, obs-0055), while other backbone links show under 0.1 ms (obs-0019, 0020, 0048, 0049, 0052). The r06:eth1 queue drops packets even though its backlog and overlimits stay at zero (obs-0032, obs-0043, obs-0045). Across one probe it sent 775 more packets and dropped 60 more, about 7%. Drops with no queue buildup point to random loss, not congestion. The healthy reference shows only 86 congestion drops, at r05:eth2 (obs-0001, obs-0039).\n(3) Variable added delay at r04:eth4 (r04 to r18). Pings across this link vary between 6 and 18 ms (obs-0021, obs-0053, obs-0054), compared with about 0.06 ms on r04-r03 (obs-0049). The queue there shows traffic but no drops (obs-0031, obs-0050). This adds smaller delay variation on top of the other two faults.\nSupporting pattern: the queues on r06:eth1, r04:eth4 and r19:eth1 have each sent only about 11-12k packets (obs-0043, 0050, 0046). Long-running queues such as r05:eth2 and r08:eth3 have sent about 40-83k (obs-0039, 0047). This suggests the three queues were added recently.\nRuled out: The client edge link (r08 to user-client) has a 10 ms RTT (obs-0025, obs-0037), which matches the normal 10 ms end-to-end baseline. It returned a few duplicate ping replies, but no throughput impact was shown. Neither endpoint is overloaded: CPU use is 0 with no throttling (obs-0056, obs-0057).\nConclusion: there are several faults at once. The main one is the 250 ms delay at r19:eth1. It is compounded by about 7% packet loss with 5 ms delay at r06:eth1 and variable delay at r04:eth4.",
+    "evidence": [
+      "obs-0001",
+      "obs-0002",
+      "obs-0044",
+      "obs-0016",
+      "obs-0003",
+      "obs-0004",
+      "obs-0011",
+      "obs-0012",
+      "obs-0022",
+      "obs-0034",
+      "obs-0023",
+      "obs-0028",
+      "obs-0046",
+      "obs-0018",
+      "obs-0055",
+      "obs-0019",
+      "obs-0032",
+      "obs-0043",
+      "obs-0045",
+      "obs-0039",
+      "obs-0021",
+      "obs-0053",
+      "obs-0054",
+      "obs-0049",
+      "obs-0050",
+      "obs-0047",
+      "obs-0025",
+      "obs-0037",
+      "obs-0056",
+      "obs-0057"
+    ]
+  },
+  "observations": [
+    {
+      "observation_id": "obs-0001",
+      "tool": "healthy_reference",
+      "arguments": {},
+      "result": {
+        "workload_duration_seconds": 4,
+        "reference_flows": 5,
+        "measurement_seconds": 26.155190370976925,
+        "throughput_mbps": [
+          37.955611916440134,
+          37.94293763152047,
+          38.062986056533,
+          38.00160531290468,
+          38.06287433947718
+        ],
+        "tcp_mean_rtt_ms": [
+          100.402,
+          100.538,
+          93.831,
+          100.932,
+          48.111
+        ],
+        "idle_ping_rtt_ms": 10.207,
+        "queue": {
+          "node": "r05",
+          "interface": "eth2",
+          "max_backlog_bytes": 543677,
+          "drops_during_reference": 86
+        },
+        "context": "Normal observations under the same standard workload. Loaded TCP RTT is not idle ping RTT; queueing and some drops can occur in normal runs.",
+        "observation_id": "obs-0001",
+        "observed_at": "2026-12-13T02:09:15.870563+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:15.870208+00:00",
+      "duration_seconds": 0.00045499764382839203
+    },
+    {
+      "observation_id": "obs-0002",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 1.7175784495856652,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 274.798,
+        "measurement_started_at": "2026-12-13T02:09:20.123369+00:00",
+        "measurement_finished_at": "2026-12-13T02:09:27.018781+00:00",
+        "observation_id": "obs-0002",
+        "observed_at": "2026-12-13T02:09:27.018833+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:16.026464+00:00",
+      "duration_seconds": 10.992413438856602
+    },
+    {
+      "observation_id": "obs-0003",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.200.112.1 dev eth1 src 10.200.112.2 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0003",
+        "observed_at": "2026-12-13T02:09:27.094511+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:27.019446+00:00",
+      "duration_seconds": 0.07511970959603786
+    },
+    {
+      "observation_id": "obs-0004",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.1.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.1.0.2 via 10.200.148.1 dev eth1 src 10.200.148.2 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0004",
+        "observed_at": "2026-12-13T02:09:27.168974+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:27.095014+00:00",
+      "duration_seconds": 0.07399928383529186
+    },
+    {
+      "observation_id": "obs-0011",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.200.80.2 dev eth4 src 10.200.80.1 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0011",
+        "observed_at": "2026-12-13T02:09:34.832612+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:34.684893+00:00",
+      "duration_seconds": 0.14776641502976418
+    },
+    {
+      "observation_id": "obs-0012",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.1.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.1.0.2 via 10.200.52.1 dev eth1 src 10.200.52.2 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0012",
+        "observed_at": "2026-12-13T02:09:35.332770+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:35.230271+00:00",
+      "duration_seconds": 0.10256320983171463
+    },
+    {
+      "observation_id": "obs-0016",
+      "tool": "run_command",
+      "arguments": {
+        "node": "user-client",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.2.0.2 (10.2.0.2) 56(84) bytes of data.\n64 bytes from 10.2.0.2: icmp_seq=1 ttl=55 time=277 ms\n64 bytes from 10.2.0.2: icmp_seq=2 ttl=55 time=277 ms\n64 bytes from 10.2.0.2: icmp_seq=3 ttl=55 time=280 ms\n\n--- 10.2.0.2 ping statistics ---\n3 packets transmitted, 3 received, 0% packet loss, time 2002ms\nrtt min/avg/max/mdev = 276.799/278.015/279.964/1.392 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0016",
+        "observed_at": "2026-12-13T02:09:39.914107+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:37.494030+00:00",
+      "duration_seconds": 2.4201323091983795
+    },
+    {
+      "observation_id": "obs-0018",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r06",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.8.1"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.8.1 (10.200.8.1): 56 data bytes\n64 bytes from 10.200.8.1: seq=0 ttl=64 time=5.089 ms\n64 bytes from 10.200.8.1: seq=1 ttl=64 time=5.100 ms\n64 bytes from 10.200.8.1: seq=2 ttl=64 time=5.067 ms\n\n--- 10.200.8.1 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 5.067/5.085/5.100 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0018",
+        "observed_at": "2026-12-13T02:09:47.359332+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:45.251806+00:00",
+      "duration_seconds": 2.1075844783335924
+    },
+    {
+      "observation_id": "obs-0019",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r01",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.4.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.4.2 (10.200.4.2): 56 data bytes\n64 bytes from 10.200.4.2: seq=0 ttl=64 time=0.070 ms\n64 bytes from 10.200.4.2: seq=1 ttl=64 time=0.147 ms\n64 bytes from 10.200.4.2: seq=2 ttl=64 time=0.059 ms\n\n--- 10.200.4.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.059/0.092/0.147 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0019",
+        "observed_at": "2026-12-13T02:09:49.440413+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:47.361202+00:00",
+      "duration_seconds": 2.079264596104622
+    },
+    {
+      "observation_id": "obs-0021",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.80.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.80.2 (10.200.80.2): 56 data bytes\n64 bytes from 10.200.80.2: seq=0 ttl=64 time=9.623 ms\n64 bytes from 10.200.80.2: seq=1 ttl=64 time=17.990 ms\n64 bytes from 10.200.80.2: seq=2 ttl=64 time=9.129 ms\n\n--- 10.200.80.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 9.129/12.247/17.990 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0021",
+        "observed_at": "2026-12-13T02:09:53.719288+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:51.579617+00:00",
+      "duration_seconds": 2.1397255696356297
+    },
+    {
+      "observation_id": "obs-0022",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r18",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.144.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.144.2 (10.200.144.2): 56 data bytes\n64 bytes from 10.200.144.2: seq=0 ttl=64 time=250.136 ms\n64 bytes from 10.200.144.2: seq=1 ttl=64 time=250.091 ms\n64 bytes from 10.200.144.2: seq=2 ttl=64 time=250.082 ms\n\n--- 10.200.144.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 250.082/250.103/250.136 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0022",
+        "observed_at": "2026-12-13T02:09:56.130314+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:53.719913+00:00",
+      "duration_seconds": 2.4104810282588005
+    },
+    {
+      "observation_id": "obs-0023",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r19",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.148.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.148.2 (10.200.148.2): 56 data bytes\n64 bytes from 10.200.148.2: seq=0 ttl=64 time=0.054 ms\n64 bytes from 10.200.148.2: seq=1 ttl=64 time=0.063 ms\n64 bytes from 10.200.148.2: seq=2 ttl=64 time=0.052 ms\n\n--- 10.200.148.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.052/0.056/0.063 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0023",
+        "observed_at": "2026-12-13T02:09:58.198147+00:00"
+      },
+      "timestamp": "2026-12-13T02:09:56.131369+00:00",
+      "duration_seconds": 2.0668360497802496
+    },
+    {
+      "observation_id": "obs-0025",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.1.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.1.0.2 (10.1.0.2): 56 data bytes\n64 bytes from 10.1.0.2: seq=0 ttl=64 time=10.093 ms\n64 bytes from 10.1.0.2: seq=0 ttl=64 time=10.109 ms (DUP!)\n64 bytes from 10.1.0.2: seq=1 ttl=64 time=10.088 ms\n64 bytes from 10.1.0.2: seq=2 ttl=64 time=10.094 ms\n\n--- 10.1.0.2 ping statistics ---\n3 packets transmitted, 3 packets received, 1 duplicates, 0% packet loss\nround-trip min/avg/max = 10.088/10.096/10.109 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0025",
+        "observed_at": "2026-12-13T02:10:02.511770+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:00.347176+00:00",
+      "duration_seconds": 2.1646400336176157
+    },
+    {
+      "observation_id": "obs-0028",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r19",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 823448, \"sent_packets\": 9879, \"dropped\": 0, \"overlimits\": 0, \"backlog_bytes\": 4114, \"backlog_packets\": 55}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0028",
+        "observed_at": "2026-12-13T02:10:11.406733+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:11.295747+00:00",
+      "duration_seconds": 0.11103641986846924
+    },
+    {
+      "observation_id": "obs-0032",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r06",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 15429418, \"sent_packets\": 10557, \"dropped\": 578, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0032",
+        "observed_at": "2026-12-13T02:10:13.903215+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:13.802790+00:00",
+      "duration_seconds": 0.1004627849906683
+    },
+    {
+      "observation_id": "obs-0034",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r19",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.144.1"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.144.1 (10.200.144.1): 56 data bytes\n64 bytes from 10.200.144.1: seq=0 ttl=64 time=250.140 ms\n64 bytes from 10.200.144.1: seq=1 ttl=64 time=250.066 ms\n64 bytes from 10.200.144.1: seq=2 ttl=64 time=250.082 ms\n\n--- 10.200.144.1 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 250.066/250.096/250.140 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0034",
+        "observed_at": "2026-12-13T02:10:23.354053+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:20.988550+00:00",
+      "duration_seconds": 2.365572104230523
+    },
+    {
+      "observation_id": "obs-0037",
+      "tool": "run_command",
+      "arguments": {
+        "node": "user-client",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.1.0.1"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.1.0.1 (10.1.0.1) 56(84) bytes of data.\n64 bytes from 10.1.0.1: icmp_seq=1 ttl=64 time=10.1 ms\n64 bytes from 10.1.0.1: icmp_seq=2 ttl=64 time=10.0 ms\n64 bytes from 10.1.0.1: icmp_seq=2 ttl=64 time=10.0 ms (DUP!)\n64 bytes from 10.1.0.1: icmp_seq=3 ttl=64 time=10.0 ms\n\n--- 10.1.0.1 ping statistics ---\n3 packets transmitted, 3 received, +1 duplicates, 0% packet loss, time 2001ms\nrtt min/avg/max/mdev = 10.045/10.053/10.074/0.011 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0037",
+        "observed_at": "2026-12-13T02:10:25.695857+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:23.532646+00:00",
+      "duration_seconds": 2.163271587342024
+    },
+    {
+      "observation_id": "obs-0039",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r05",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 125197596, \"sent_packets\": 83308, \"dropped\": 86, \"overlimits\": 141108, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0039",
+        "observed_at": "2026-12-13T02:10:31.460807+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:31.341289+00:00",
+      "duration_seconds": 0.11957422085106373
+    },
+    {
+      "observation_id": "obs-0043",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r06",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 16697545, \"sent_packets\": 11439, \"dropped\": 607, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0043",
+        "observed_at": "2026-12-13T02:10:33.858553+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:33.744907+00:00",
+      "duration_seconds": 0.11367909982800484
+    },
+    {
+      "observation_id": "obs-0044",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 0.9823383954990897,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 275.704,
+        "measurement_started_at": "2026-12-13T02:10:38.400482+00:00",
+        "measurement_finished_at": "2026-12-13T02:10:45.828334+00:00",
+        "observation_id": "obs-0044",
+        "observed_at": "2026-12-13T02:10:45.828420+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:38.369859+00:00",
+      "duration_seconds": 7.458624912425876
+    },
+    {
+      "observation_id": "obs-0045",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r06",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 17810987, \"sent_packets\": 12214, \"dropped\": 667, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0045",
+        "observed_at": "2026-12-13T02:10:45.965283+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:45.829409+00:00",
+      "duration_seconds": 0.1359118316322565
+    },
+    {
+      "observation_id": "obs-0046",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r19",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 959054, \"sent_packets\": 11560, \"dropped\": 0, \"overlimits\": 0, \"backlog_bytes\": 74, \"backlog_packets\": 1}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0046",
+        "observed_at": "2026-12-13T02:10:46.049285+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:45.965960+00:00",
+      "duration_seconds": 0.08337871357798576
+    },
+    {
+      "observation_id": "obs-0047",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth3"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 2971834, \"sent_packets\": 41825, \"dropped\": 0, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0047",
+        "observed_at": "2026-12-13T02:10:46.156224+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:46.049918+00:00",
+      "duration_seconds": 0.10636133700609207
+    },
+    {
+      "observation_id": "obs-0049",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.52.1"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.52.1 (10.200.52.1): 56 data bytes\n64 bytes from 10.200.52.1: seq=0 ttl=64 time=0.063 ms\n64 bytes from 10.200.52.1: seq=1 ttl=64 time=0.060 ms\n64 bytes from 10.200.52.1: seq=2 ttl=64 time=0.058 ms\n\n--- 10.200.52.1 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.058/0.060/0.063 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0049",
+        "observed_at": "2026-12-13T02:10:56.635260+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:54.560762+00:00",
+      "duration_seconds": 2.074544932693243
+    },
+    {
+      "observation_id": "obs-0050",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth4"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 18344017, \"sent_packets\": 12578, \"dropped\": 0, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0050",
+        "observed_at": "2026-12-13T02:10:56.776931+00:00"
+      },
+      "timestamp": "2026-12-13T02:10:56.636082+00:00",
+      "duration_seconds": 0.1408883035182953
+    },
+    {
+      "observation_id": "obs-0053",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r04",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.80.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.80.2 (10.200.80.2): 56 data bytes\n64 bytes from 10.200.80.2: seq=0 ttl=64 time=6.160 ms\n64 bytes from 10.200.80.2: seq=1 ttl=64 time=16.659 ms\n64 bytes from 10.200.80.2: seq=2 ttl=64 time=9.688 ms\n\n--- 10.200.80.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 6.160/10.835/16.659 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0053",
+        "observed_at": "2026-12-13T02:11:07.618643+00:00"
+      },
+      "timestamp": "2026-12-13T02:11:05.477954+00:00",
+      "duration_seconds": 2.140744559466839
+    },
+    {
+      "observation_id": "obs-0054",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r18",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.80.1"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.80.1 (10.200.80.1): 56 data bytes\n64 bytes from 10.200.80.1: seq=0 ttl=64 time=14.815 ms\n64 bytes from 10.200.80.1: seq=1 ttl=64 time=10.522 ms\n64 bytes from 10.200.80.1: seq=2 ttl=64 time=15.914 ms\n\n--- 10.200.80.1 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 10.522/13.750/15.914 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0054",
+        "observed_at": "2026-12-13T02:11:09.761038+00:00"
+      },
+      "timestamp": "2026-12-13T02:11:07.619456+00:00",
+      "duration_seconds": 2.1416398249566555
+    },
+    {
+      "observation_id": "obs-0055",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r01",
+        "argv": [
+          "ping",
+          "-c",
+          "3",
+          "-W",
+          "1",
+          "10.200.8.2"
+        ]
+      },
+      "result": {
+        "stdout": "PING 10.200.8.2 (10.200.8.2): 56 data bytes\n64 bytes from 10.200.8.2: seq=0 ttl=64 time=5.078 ms\n64 bytes from 10.200.8.2: seq=1 ttl=64 time=5.084 ms\n64 bytes from 10.200.8.2: seq=2 ttl=64 time=5.122 ms\n\n--- 10.200.8.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 5.078/5.094/5.122 ms\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0055",
+        "observed_at": "2026-12-13T02:11:11.858991+00:00"
+      },
+      "timestamp": "2026-12-13T02:11:09.761679+00:00",
+      "duration_seconds": 2.0973654743283987
+    },
+    {
+      "observation_id": "obs-0056",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-server"
+      },
+      "result": {
+        "sample_seconds": 1.000364512205124,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": 0.1,
+        "allocation_utilization": 0.0,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0056",
+        "observed_at": "2026-12-13T02:11:15.343917+00:00"
+      },
+      "timestamp": "2026-12-13T02:11:14.326707+00:00",
+      "duration_seconds": 1.0172508209943771
+    },
+    {
+      "observation_id": "obs-0057",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-client"
+      },
+      "result": {
+        "sample_seconds": 1.0004689786583185,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": null,
+        "allocation_utilization": null,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0057",
+        "observed_at": "2026-12-13T02:11:16.361689+00:00"
+      },
+      "timestamp": "2026-12-13T02:11:15.344476+00:00",
+      "duration_seconds": 1.017255213111639
+    }
+  ]
+}

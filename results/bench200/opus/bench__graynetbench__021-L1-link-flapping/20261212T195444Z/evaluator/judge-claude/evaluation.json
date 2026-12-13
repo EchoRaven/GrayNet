@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports degraded service. Three repeated probes (23.3, 9.3 and 9.6 Mbps) fall far below the healthy reference of about 38 Mbps, outside the 20% tolerance. It also explains why a normal idle ping does not show healthy service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0025",
+          "obs-0018"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies the r05:eth2 to r06:eth1 link, which matches the reference component and its alias. It does not blame unrelated components; r07:eth2, endpoint CPU and cross-traffic are only mentioned as ruled-out alternatives.",
+        "evidence": [
+          "obs-0015",
+          "obs-0016",
+          "obs-0004"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer says the link repeatedly goes down and comes back. Each time, BGP resets and reconverges, moving the forward route between the r06 path and the 5-hop backup path through r04. TCP loses packets and has to recover during these changes. This matches the reference's routing mechanism and its packet-loss alias.",
+        "evidence": [
+          "obs-0020",
+          "obs-0022",
+          "obs-0027",
+          "obs-0015",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations show the link DOWN and then UP again (obs-0015/0016, then obs-0023/0029). Only the r05-r06 BGP session keeps resetting: its drops rose from 6 to 7 with uptimes of 3-6 s, while the other peers had 0 drops (obs-0020/0022/0027). Counters show traffic on the backup path (obs-0015/0017/0024). Alternatives are checked: the r07:eth2 drop count stayed at 317 (obs-0009/0028), server CPU was low (obs-0007/0026), and r07:eth3 carried almost no traffic (obs-0013). Several cited IDs (obs-0005, obs-0006, obs-0014, obs-0019, obs-0021) are not in the dossier, so the return-path and r08:eth3 claims are unsupported. The TTL inference reflects the reply's return path rather than the forward path. These are minor and do not affect the central diagnosis.",
+        "evidence": [
+          "obs-0015",
+          "obs-0016",
+          "obs-0023",
+          "obs-0029",
+          "obs-0020",
+          "obs-0022",
+          "obs-0027",
+          "obs-0017",
+          "obs-0024",
+          "obs-0009",
+          "obs-0028"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

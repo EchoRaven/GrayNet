@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated probes (8.10, 7.84, 6.80 Mbps) sit far below the ~37.9 Mbps healthy reference, well outside the 20% tolerance. The answer correctly calls the service degraded rather than relying on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r03:eth1, the egress toward r01, which matches the reference. Route lookups place r03 eth1 on the forward path. Other hops it examined (r27:eth1, r01:eth4) are shown to be clean, and it does not blame them.",
+        "evidence": [
+          "obs-0004",
+          "obs-0007",
+          "obs-0011",
+          "obs-0008",
+          "obs-0009",
+          "obs-0015",
+          "obs-0025",
+          "obs-0013",
+          "obs-0027",
+          "obs-0016",
+          "obs-0026"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies random packet loss. The r03:eth1 drop counter rose by 120 during a probe while sent packets rose by about 5,600 (\u22482%), with zero overlimits and no backlog at the snapshots. Low loaded RTT argues against queueing or congestion. The loss-limited TCP throughput estimate (~8\u20139 Mbps) roughly matches the measurements.",
+        "evidence": [
+          "obs-0015",
+          "obs-0025",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Before/after qdisc snapshots around a probe show drops rising on r03:eth1 with no overlimits, while the healthy-reference bottleneck r01:eth4 shows no new drops. Interface error counters on both ends of the link are clean, loaded RTT is low compared with the reference, and the endpoints are not CPU-limited. Together these separate random loss from congestion, link errors, and host limits. One small overstatement: 'no backlog over the probe' rests only on point snapshots, which is not material.",
+        "evidence": [
+          "obs-0001",
+          "obs-0015",
+          "obs-0025",
+          "obs-0016",
+          "obs-0026",
+          "obs-0020",
+          "obs-0021",
+          "obs-0028",
+          "obs-0029",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

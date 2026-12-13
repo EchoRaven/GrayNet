@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Three repeated throughput samples of about 38 Mbps match the healthy reference of about 38 Mbps and fall well within the 20% limit, and the reference also reports no anomaly.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0011"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names no faulty component. It says the r02:eth2 queue occupancy matches normal reference behavior and does not blame that interface or any other part.",
+        "evidence": [
+          "obs-0001",
+          "obs-0010"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the same-workload reference. Loaded RTT values fall into the same two groups as the reference (about 48 ms and about 99 ms). Queueing and drops on r02:eth2 are part of the normal reference pattern. The endpoints show no CPU pressure. Calling the single 61.7 ms ping a passing spike is a guess, but it is minor and does not contradict the evidence.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0011",
+          "obs-0008",
+          "obs-0012",
+          "obs-0013"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The main claim rests on repeated throughput samples compared with the reference under the same workload, which is strong evidence. Route lookups confirm r22\u2192r18\u2192r02\u2192r03 and return r15\u2192r03\u2192r02. No r03 lookup toward 10.2.0.2 was run, but r03\u2192r15 is the direct link, so this inference is minor. The resource probes rule out endpoint limits. The answer calls the queue counter normal but gives no supporting numbers. That counter is cumulative (190 drops vs 42 in the reference run), so this is a weak spot, though not a material one.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0011",
+          "obs-0003",
+          "obs-0006",
+          "obs-0009",
+          "obs-0004",
+          "obs-0007",
+          "obs-0010",
+          "obs-0012",
+          "obs-0013"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

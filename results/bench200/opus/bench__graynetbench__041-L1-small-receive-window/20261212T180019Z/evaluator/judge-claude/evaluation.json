@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four probes measured about 8.0\u20138.1 Mbps. The healthy reference is about 38 Mbps, so throughput is roughly 79% below normal, far outside the 20% tolerance. The answer correctly reports degraded service, and the ping is not used as proof of health.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0033",
+          "obs-0038"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names user-server as the affected component and explicitly says the network is not at fault. This matches the reference component. It does not blame any router or link.",
+        "evidence": [
+          "obs-0047",
+          "obs-0048",
+          "obs-0049",
+          "obs-0034",
+          "obs-0035"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The label endpoint_overload matches an accepted alias, but the explanation gives a different cause. It says a 0.1-core CPU cap starves the receiving process. The reference cause is a receive buffer limit that is too small, so the advertised TCP window caps throughput. The answer never mentions the receive window or buffer sizing. Its explanation contradicts the actual mechanism, so a matching label is not enough.",
+        "evidence": [
+          "obs-0037",
+          "obs-0039"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The claim that the network is healthy is well supported. Queue counters did not change during a degraded probe (no new drops or overlimit events). Packet counts match end to end: the 86-packet difference equals the 86 drops already recorded in the healthy reference, and all ACKs arrived. Loaded TCP RTT is about the same as idle RTT, so there is no queueing. However, the main causal claim, CPU starvation, is not supported. The resource probes show 0 CPU used and 0 throttled periods. The answer admits that it saw no throttling and inferred the cause from the configured cap alone. None of the cited observations separates CPU starvation from a receive-window limit.",
+        "evidence": [
+          "obs-0037",
+          "obs-0039",
+          "obs-0017",
+          "obs-0023",
+          "obs-0034",
+          "obs-0035",
+          "obs-0047",
+          "obs-0048",
+          "obs-0049"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

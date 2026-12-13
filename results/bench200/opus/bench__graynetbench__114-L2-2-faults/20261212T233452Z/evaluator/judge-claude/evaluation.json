@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured 3.0 and 3.9 Mbps, against about 38 Mbps in all five healthy reference runs. That is far outside the 20% tolerance, and it was confirmed by repeated samples.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies r08:eth3. It misses the second faulty component, r13:eth1 (the r13-r10 link), and says no other fault exists. That makes the localization incomplete for a case with two faults.",
+        "evidence": [
+          "obs-0046",
+          "obs-0049",
+          "obs-0052",
+          "obs-0024"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Congestion from unmanaged cross traffic entering at r08:eth5 is correctly identified as one cause. The independent burst packet loss on r13:eth1 is missing, and the answer says there is no other supportable fault. It reduces a two-cause case to one cause.",
+        "evidence": [
+          "obs-0047",
+          "obs-0051",
+          "obs-0052",
+          "obs-0024"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claim is well supported. Between obs-0047 and obs-0051, r08:eth5 received about 46 Mbps. Over about 5.6 s the r08:eth3 queue sent about 40 Mbps. Drops rose by about 4,800 in roughly 12 s, compared with 63 for a whole reference run. However, the answer cites obs-0024 as congestion-related intermittent loss. That ping lost 66% of packets while its one reply came back in 0.19 ms with no queueing delay. Loss without delay does not fit the queue explanation and points to a separate loss fault. The answer also does not support its claim that no other fault exists.",
+        "evidence": [
+          "obs-0042",
+          "obs-0047",
+          "obs-0049",
+          "obs-0051",
+          "obs-0052",
+          "obs-0024",
+          "obs-0001"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

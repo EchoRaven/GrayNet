@@ -1,0 +1,32 @@
+{
+  "detected": true,
+  "component": "r147:eth1",
+  "mechanism": "delay",
+  "explanation": "Throughput is clearly degraded. Three probes measured 20.7, 22.0 and 22.4 Mbps with a loaded TCP RTT of about 310\u2013325 ms (obs-0002, obs-0003, obs-0029). The healthy reference under the same workload is about 38 Mbps with about 100 ms loaded RTT (obs-0001). That is roughly 42\u201346% below the reference, well outside the 20% tolerance. Idle ping from the client to the server is about 210 ms, compared with the normal 10 ms (obs-0006).\n\nThe path is the same in both directions: user-client \u2192 r101 \u2192 r97 \u2192 r01 (eth28) \u2192 r145 (eth2) \u2192 r147 \u2192 user-server (obs-0004, 0005, 0007\u20130010). Pinging each hop on its own shows the following:\n- r101\u2192r97 and r97\u2192r01: under 0.1 ms (obs-0011, 0012).\n- r01\u2192r145: near 0 ms except for brief queueing spikes (obs-0013).\n- r147\u2192server: 0.07 ms (obs-0015).\n- r101\u2192client: 10 ms, which is the normal baseline delay (obs-0016).\n- r145\u2192r147 and r147\u2192r145: a constant 200 ms in both directions (obs-0014, obs-0023).\n\nThe steady, jitter-free 200 ms points to a fixed added delay on the r145\u2013r147 link, not congestion. That link shows no errors or drops (obs-0021, obs-0022). On the r145 side, eth2 shows no qdisc activity even though it forwarded about 165k packets (obs-0017), which suggests it is on the default queue with nothing added. On the r147 side, eth1 has an active qdisc carrying the return/ACK traffic with no drops (obs-0018, obs-0031). So the delay is most likely applied on egress at r147:eth1, which slows the ACKs for the flow. Ping alone cannot tell which direction gets the delay, so the safe statement is that the fault is on the r145\u2013r147 link, most likely at r147:eth1.\n\nWith about 200 ms more RTT, a single TCP flow cannot fill the path, which explains the lower throughput. The r01:eth28 bottleneck shaper dropped about 1,300 packets per probe (obs-0028 \u2192 obs-0030), more than the 107 drops in the reference window. However, no unmanaged cross traffic is entering at r01:eth33 or r145:eth5 (obs-0034, 0035), and the counters stayed flat while idle (obs-0037). These drops are most likely a side effect of the larger TCP window that the longer RTT causes, not a separate congestion fault. CPU on both endpoints is idle with no throttling (obs-0032, 0033), which rules out endpoint overload.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0029",
+    "obs-0006",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0014",
+    "obs-0015",
+    "obs-0016",
+    "obs-0023",
+    "obs-0017",
+    "obs-0018",
+    "obs-0031",
+    "obs-0021",
+    "obs-0022",
+    "obs-0028",
+    "obs-0030",
+    "obs-0034",
+    "obs-0035",
+    "obs-0037",
+    "obs-0032",
+    "obs-0033"
+  ]
+}

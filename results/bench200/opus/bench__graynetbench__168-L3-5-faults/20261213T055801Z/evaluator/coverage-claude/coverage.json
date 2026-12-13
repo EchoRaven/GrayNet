@@ -1,0 +1,123 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r12:eth8 toward r38."
+      },
+      {
+        "index": 2,
+        "fault": "Bit corruption on r06:eth8 toward r20 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      },
+      {
+        "index": 3,
+        "fault": "Packet loss on r20:eth1 toward r06; drops rise without a queue backlog."
+      },
+      {
+        "index": 4,
+        "fault": "Highly variable delay (jitter) on r06:eth1 toward r01, which reorders segments."
+      },
+      {
+        "index": 5,
+        "fault": "Packet loss in bursts on r04:eth6 toward r12."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r12:eth8",
+      "mechanism": "multiple",
+      "explanation": "Throughput is far below the healthy reference. Healthy runs gave 37.9\u201338.1 Mbps (obs-0001). Four repeated probes now give 1.13, 0.41, 0.49 and 1.56 Mbps (obs-0002, obs-0003, obs-0021, obs-0052), about 96\u201399% below normal. That is well outside the allowed 20%. Loaded TCP RTT is only about 20\u201323 ms, compared with about 80\u2013100 ms in healthy runs. So the cause is not a congested queue building up; the TCP window is collapsing.\n\nForward path (from route lookups): r61:eth1 \u2192 r20:eth1 \u2192 r06:eth1 \u2192 r01:eth3 \u2192 r04:eth6 \u2192 r12:eth8 \u2192 r38 (obs-0005, obs-0007, obs-0011, obs-0012, obs-0013, obs-0020). Return path: r38:eth1 \u2192 r12 \u2192 r04 \u2192 r01:eth5 \u2192 r06:eth8 \u2192 r20:eth8 \u2192 r61 (obs-0006, obs-0008, obs-0014, obs-0028, obs-0029, obs-0030). Interface byte counters show no shared traffic on these links (obs-0034 to obs-0039).\n\nProblems found:\n1) Packet loss at r12:eth8 (r12 to r38). Across the probes, the queue dropped 56 of about 680 packets (about 8%) and then 126 of about 2,170 (about 6%). There is no backlog and 0 overlimits (obs-0019, obs-0026, obs-0056). That points to random loss on the link, not congestion.\n2) Packet loss at r04:eth6 (r04 to r12). It dropped 21 of about 695 packets (about 3%) and then 93 of about 2,090 (about 4.4%), with 0 overlimits and no backlog (obs-0018, obs-0025, obs-0055).\n3) Packet loss at r20:eth1 (r20 to r06). It dropped 8 of about 590 packets and then 26 of about 2,190 (about 1.2%), with 0 overlimits (obs-0015, obs-0022, obs-0053).\n4) Added delay and jitter on the r06\u2013r01 link, most likely on r06:eth1. Ping across this link takes 4.7\u201316.5 ms (obs-0042, obs-0057), while every other backbone hop takes about 0.06 ms (obs-0041, obs-0043, obs-0044, obs-0045). The r20 to r06 ping, whose reply leaves through r06:eth8, is clean (obs-0041), so the return interface is not the delayed one. As a result, end-to-end idle ping is 13.4\u201316.1 ms, compared with 10.18 ms in the reference (obs-0004).\n\nThe qdisc counters on r20:eth1, r06:eth1, r04:eth6 and r12:eth8 are about 7\u201310 MB (obs-0015 to obs-0019). Interface byte counters on the same links show about 117 MB (obs-0034 to obs-0037). This suggests the queueing setup on those interfaces changed after the healthy reference was taken.\n\nRuled out:\n- r01:eth3 is the normal bottleneck from the reference. Its drops stayed at the reference value of 83 and did not rise during the probes (obs-0017, obs-0024).\n- The client edge r61:eth3 accounts for the expected ~10 ms of baseline delay (obs-0046).\n- The server edge is clean (obs-0047).\n- Neither endpoint is short of CPU (obs-0058, obs-0059).\n- Routing follows the expected shortest paths.\n\nCombined loss of roughly 10% across three forward hops, plus jitter on r06\u2013r01, explains the collapse in TCP throughput. r12:eth8 is listed as the component because it has the highest loss rate. r04:eth6, r20:eth1 and r06:eth1 are also contributing causes.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0021",
+        "obs-0052",
+        "obs-0004",
+        "obs-0005",
+        "obs-0007",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0020",
+        "obs-0015",
+        "obs-0018",
+        "obs-0019",
+        "obs-0022",
+        "obs-0025",
+        "obs-0026",
+        "obs-0053",
+        "obs-0055",
+        "obs-0056",
+        "obs-0017",
+        "obs-0024",
+        "obs-0042",
+        "obs-0057",
+        "obs-0041",
+        "obs-0043",
+        "obs-0044",
+        "obs-0045",
+        "obs-0046",
+        "obs-0047",
+        "obs-0058",
+        "obs-0059"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer names packet loss at r12:eth8 (r12 to r38) and attributes it to random loss on the link rather than congestion."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "r06:eth8 comes up only as the return interface that is clean or not delayed. The answer never names corruption or ACK loss on the return path there."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "Answer names packet loss at r20:eth1 (r20 to r06) with 0 overlimits, which means drops without queue backlog."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "Answer names added delay and jitter on the r06\u2013r01 link, most likely on r06:eth1."
+      },
+      {
+        "index": 5,
+        "found": true,
+        "reason": "Answer names packet loss at r04:eth6 (r04 to r12) with no backlog or overlimits."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Every component the answer blames (r12:eth8, r04:eth6, r20:eth1, r06:eth1) is in the reference list. The other components it mentions are ruled out.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2583,
+      "cached_input_tokens": 1786,
+      "output_tokens": 570,
+      "total_input_tokens": 4371,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0246802
+    }
+  }
+}

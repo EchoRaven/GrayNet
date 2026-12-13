@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Three current throughput samples (about 37.95\u201337.99 Mbps) match the healthy reference (about 37.93\u201337.97 Mbps) and are well within the 20% tolerance. This matches the reference diagnosis of no fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0018"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer blames no component. It says the queueing on r03:eth2 is the same queue point the reference shows as normal, and it treats shared traffic on that link as normal variation, not a fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0007",
+          "obs-0010",
+          "obs-0014",
+          "obs-0015",
+          "obs-0016",
+          "obs-0017"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput and loaded TCP RTT (about 100 ms) match the reference. Routes are shortest AS paths. Neither host is CPU-limited. The r03:eth2 backlog and drops match the reference's normal queueing. The higher idle ping RTT is attributed to traffic from the unmanaged network sharing the link, and that traffic does not lower service throughput.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0004",
+          "obs-0008",
+          "obs-0009",
+          "obs-0012",
+          "obs-0013"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated throughput probes compared against the same-workload reference support the healthy verdict. Route lookups confirm the path. Host resource probes rule out CPU limits. Two qdisc snapshots taken with no probe running show the r03:eth2 counters rising (about 11 MB in about 6 s) and the backlog clearing, which supports the cross-traffic explanation. The drop counter stays at 280, consistent with a small number of drops. The answer does not over-claim.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0018",
+          "obs-0007",
+          "obs-0010",
+          "obs-0006",
+          "obs-0011",
+          "obs-0008",
+          "obs-0009"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

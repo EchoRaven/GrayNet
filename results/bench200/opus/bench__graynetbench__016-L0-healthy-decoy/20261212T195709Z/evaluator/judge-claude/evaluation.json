@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Three repeated throughput samples of about 37.9 Mbps fall inside the healthy reference range of 36.9\u201338.0 Mbps, well within the 20% tolerance. The reference also says there is no fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names no faulty component. It does not blame the endpoints, the r15 route or the r33:eth2 queue, and it does not mention the r24:eth4 decoy.",
+        "evidence": [
+          "obs-0005",
+          "obs-0007",
+          "obs-0011",
+          "obs-0012"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the baseline under the same workload. Loaded RTT is compared with the loaded reference, and idle RTT with the idle reference. Queueing is treated as expected under load. One loaded RTT of 100.96 ms is slightly above the reference maximum of 100.18 ms, so calling it 'inside' the range is a minor overstatement. This does not change the conclusion. The cause given for the 40 ms ping spike (shared background traffic) is a guess, but it is a minor point.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0004",
+          "obs-0009"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated throughput probes compared with the same-workload healthy reference support the healthy verdict directly. A repeat idle ping returns to the baseline RTT. Repeat resource samples rule out endpoint CPU limits. The qdisc shows no standing backlog. Together, these cover the plausible alternative explanations.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0010",
+          "obs-0009",
+          "obs-0007",
+          "obs-0012"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

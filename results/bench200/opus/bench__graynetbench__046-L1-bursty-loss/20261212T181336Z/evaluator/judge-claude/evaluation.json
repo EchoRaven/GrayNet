@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes (13.6, 7.2, 5.2 Mbps) are far below the ~37.4-38.0 Mbps healthy reference, which is clear degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0036"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r13:eth3, which matches the reference. r13 forwards traffic for 10.2.0.2 out of eth3 toward r28, so the interface is on the forward path. The answer treats the 22 drops on r07:eth1 as normal because they match the healthy reference.",
+        "evidence": [
+          "obs-0009",
+          "obs-0028",
+          "obs-0037",
+          "obs-0030",
+          "obs-0001"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies packet loss: drops on r13:eth3 with no backlog and no overlimits, which rules out buffer-full congestion and rate limiting. Loaded RTT stays low. Calling the drops 'random' is a mild characterization that mainly contrasts them with congestion. The evidence cannot distinguish bursty from random loss, so it is not a material contradiction.",
+        "evidence": [
+          "obs-0028",
+          "obs-0037",
+          "obs-0002",
+          "obs-0036"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the core claims. Drops rose by 340 while 6371 packets were sent (about 5%), with 0 overlimits and 0 backlog. Transmit and receive counters match across the r13-r28 link with no errors. The endpoints have low CPU use and no throttling, and r07 drops match the reference. Caveats: the explanation references many observation IDs that are not supplied, so the full path tracing and the claim that every return-path queue is clean are not shown. Several cited 'no-drop' queues also sent 0 packets, which makes them weak evidence that the rest of the path is clean.",
+        "evidence": [
+          "obs-0028",
+          "obs-0037",
+          "obs-0038",
+          "obs-0039",
+          "obs-0006",
+          "obs-0007",
+          "obs-0030",
+          "obs-0009"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured 8.4 and 5.2 Mbps, while the healthy reference is about 37\u201338 Mbps. That is far outside the 20% tolerance, and the answer does not treat reachability as proof of health.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0046"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer blames r16 and says the loss falls between r16:eth2 receiving packets and r16:eth3 sending them. It points to eth2's rising receive drops and shows that the r16:eth3\u2192r35:eth4 link is clean, so the only open candidate is r16's eth2 receive side. That matches the reference alias r16:eth2. The answer does not name r22:eth1, and its claim that the r22\u2192r16 link is clean rests on obs-0070, which is not in the dossier. Even so, the component it identifies covers the faulty link endpoint and does not blame unrelated parts of the network.",
+        "evidence": [
+          "obs-0039",
+          "obs-0071",
+          "obs-0072",
+          "obs-0073",
+          "obs-0074"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies random packet loss rather than congestion or added delay. Loaded RTT stays close to idle RTT, and the r16 qdisc shows no queue drops. This matches the reference: corrupted packets are thrown away without being counted as queue drops. The answer does not name bit corruption as the source, but the rubric does not require that detail for packet_loss.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0046",
+          "obs-0048",
+          "obs-0062"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. The client sends about 511 more packets than the server receives. Inside r16, eth2 receives about 532 more packets than eth3 sends. The eth3\u2192r35:eth4 link counters match exactly, so loss on that link is ruled out. The qdisc shows zero drops, and the low loaded RTT argues against congestion. The endpoints show no CPU limits. Some side claims are not supported by supplied data: the obs-0070 comparison, the hop-by-hop route traces, and the statement that 'every other hop matches'. Still, r16 is plainly on the path, since its eth2 packet counts track the client's sent traffic, so the core diagnosis is grounded.",
+        "evidence": [
+          "obs-0064",
+          "obs-0065",
+          "obs-0071",
+          "obs-0072",
+          "obs-0073",
+          "obs-0074",
+          "obs-0048",
+          "obs-0004",
+          "obs-0005"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

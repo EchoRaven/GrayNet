@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly finds no degradation. Three repeated throughput samples of about 37.9\u201338.0 Mbps fall within the healthy reference range of 37.7\u201338.0 Mbps, which is well inside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No faulty component is invented. The answer mentions queueing at r01:eth1 but correctly says it matches the healthy reference and is not a fault. It does not blame the r04:eth2 decoy. The forward and return paths are checked and reported as expected.",
+        "evidence": [
+          "obs-0001",
+          "obs-0005",
+          "obs-0006",
+          "obs-0008",
+          "obs-0010"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput and loaded RTT match the reference under the same workload. Idle ping RTT is about 10 ms. Occasional ping spikes come from normal background queueing at r01:eth1, and the healthy reference shows the same queueing and drops there.",
+        "evidence": [
+          "obs-0001",
+          "obs-0004",
+          "obs-0009",
+          "obs-0014",
+          "obs-0008",
+          "obs-0010"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated throughput and loaded RTT samples are compared directly with the healthy reference. Counter deltas at r01:eth1 (about 22 MB and 22 drops over about 5.4 s, with no throughput probe running) support the background-traffic explanation for the ping spikes. Route checks and resource probes help rule out path or endpoint CPU problems. The backlog snapshots read 0 bytes, so the link between the spikes and background traffic is inferred rather than directly measured. That claim is minor and does not change the overall diagnosis.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0008",
+          "obs-0010",
+          "obs-0005",
+          "obs-0006",
+          "obs-0015",
+          "obs-0016"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

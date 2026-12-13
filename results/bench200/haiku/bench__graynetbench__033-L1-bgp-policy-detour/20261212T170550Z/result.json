@@ -1,0 +1,374 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-033",
+    "status": "valid",
+    "baseline": [
+      37.9695403444136,
+      37.964226042888704,
+      37.95589776155717,
+      37.95181335143179,
+      38.03864950797244
+    ],
+    "incident": [
+      9.575511844099866,
+      9.57059226342525,
+      9.57307097128527,
+      9.428379931712414,
+      9.433721569218651
+    ],
+    "recovery": [
+      37.724742030514015,
+      38.01802796723461,
+      38.10375662813152,
+      38.13599669159611,
+      38.10974549914087
+    ],
+    "validation": {
+      "valid": true,
+      "reasons": [],
+      "baseline_median": 37.964226042888704,
+      "incident_median": 9.57059226342525,
+      "recovery_median": 38.10375662813152,
+      "baseline_cv": 0.0008405280554026021,
+      "relative_change": 0.7479049815841572,
+      "affected_fraction": 1.0,
+      "recovery_deviation": 0.003675317523533523,
+      "temporal": null
+    },
+    "error": null,
+    "cleanup_errors": [],
+    "agent_status": "completed",
+    "agent_answer": {
+      "detected": true,
+      "component": "r25",
+      "mechanism": "routing",
+      "explanation": "Symptom: under the standard single-flow workload, throughput is 9.32 and 9.40 Mbps (obs-0003, obs-0064) against a healthy reference of 37.95-38.04 Mbps (obs-0001). That is about 75% below reference, far outside the 20% tolerance. Loaded TCP RTT was 141.6 ms in one probe and 104.3 ms in another (obs-0003, obs-0064), against a healthy loaded RTT of about 99-101 ms. The RTT is not consistently elevated, so throughput is the primary signal. Idle ping was not used for comparison. Endpoints are not overloaded (obs-0073, obs-0074). All BGP sessions are Established (obs-0049, obs-0050), so session state alone does not explain the fault.\n\nPath: user-client's route goes via r08 to r27 (obs-0006, obs-0005). r08's BGP best path for 10.2.0.0/24 is a 14-AS path through r27, r20, r02, r25, r15, r05, r09, r13, r11, r04, r07, r14, r06, r24 (obs-0005). The kernel forwarding path matches it: r20 next hop is r02 (obs-0041), r02 next hop is r25 (obs-0042), r25 next hop is r15 (obs-0043), and so on. A shorter 13-AS path exists because r20 and r25 are directly adjacent (r20:eth2 to r25:eth3).\n\nRouting cause: r20's BGP table holds two candidates for 10.2.0.0/24 (obs-0053). Via r02 the path is 12 AS entries and it is selected (\"AS Path\"). Via r25 the path is 16 entries, because r25's own AS 65025 is repeated six times (\"65025 65025 65025 65025 65025 65025 ...\"). The same six-fold repetition appears on every route r25 advertises to r20 (for example 10.200.12.0/30 and 10.200.16.0/30 in obs-0053). This points to an outbound AS-path prepend on r25 toward r20. r25 itself still reaches 10.2.0.0/24 directly via r15 with a 10-AS path (obs-0054). The prepend makes r20 prefer the detour via r02, so the forward data flow leaves the direct, unshaped r20-r25 link (obs-0068, obs-0069 show it carries no qdisc traffic).\n\nDownstream effect: the detour crosses r20:eth1 (r20 to r02). That link's qdisc shows heavy rate-limiting. Drops and overlimits climb across samples taken without any probe running: 66 drops and 66,415 overlimits (obs-0021), then 134 drops and 126,130 overlimits (obs-0055), then 143 drops and 155,600 overlimits (obs-0065). During a 12-second window around one probe, r20:eth1 carried about 11.2 MB, roughly 7.4 Mbps, which matches the throughput the probe measured. r02:eth2 shows overlimits but no drops (obs-0022, obs-0066). r09:eth2, the baseline bottleneck that the healthy reference expects (85 drops, large backlog, obs-0001), shows no new drops or overlimits during the probe window (static at 85 drops and 142,572 overlimits, obs-0026, obs-0067), so it is not the active limiter.\n\nTCP view (obs-0075): the flow's delivery rate is 9.5 Mbps and its pacing rate is 11.6 Mbps. Minimum RTT is 10.1 ms and smoothed RTT is 99 ms, which means a standing queue at the bottleneck. Retransmissions are 2 of 1393 segments, so this is capacity-limited rather than loss-collapsed.\n\nReturn path: r25 reaches 10.1.0.2 directly via r20 (obs-0070), and r20 forwards to r27 (obs-0072). The return path is therefore asymmetric and avoids r02 and r20:eth1, as the operational context allows.\n\nRuled out: unmanaged traffic networks show essentially no traffic (obs-0033 r27:eth3 and obs-0039 r09:eth5 each carry about 866 bytes). Endpoint CPU is low (obs-0073, obs-0074).\n\nCaveat: the configured rate of r20:eth1 is not readable, so its narrow capacity is inferred from its behaviour. The prepend is inferred from the AS-path pattern, not from config. I did not change any configuration. The primary cause is the r25 routing policy that pulls the service onto the narrower r20:eth1 detour. The narrow link's congestion is its consequence, not a separate fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0064",
+        "obs-0005",
+        "obs-0006",
+        "obs-0041",
+        "obs-0042",
+        "obs-0043",
+        "obs-0049",
+        "obs-0050",
+        "obs-0053",
+        "obs-0054",
+        "obs-0068",
+        "obs-0069",
+        "obs-0070",
+        "obs-0072",
+        "obs-0021",
+        "obs-0055",
+        "obs-0065",
+        "obs-0022",
+        "obs-0066",
+        "obs-0026",
+        "obs-0067",
+        "obs-0033",
+        "obs-0039",
+        "obs-0073",
+        "obs-0074",
+        "obs-0075"
+      ]
+    },
+    "agent_error": null,
+    "classification": {
+      "detection_correct": true,
+      "localization_correct": true,
+      "mechanism_correct": true
+    },
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r20",
+    "mechanism": "routing",
+    "component_aliases": [
+      "r20:eth2",
+      "r25:eth3",
+      "r25"
+    ],
+    "mechanism_aliases": [
+      "congestion"
+    ],
+    "diagnosis": "A BGP policy on r20 makes routes learned over r20:eth2 (toward r25) look longer, so r20 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r25's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "haiku",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.160420965,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "r08",
+                  "r09",
+                  "r10",
+                  "r11",
+                  "r12",
+                  "r13",
+                  "r14",
+                  "r15",
+                  "r16",
+                  "r17",
+                  "r18",
+                  "r19",
+                  "r20",
+                  "r21",
+                  "r22",
+                  "r23",
+                  "r24",
+                  "r25",
+                  "r26",
+                  "r27",
+                  "r28",
+                  "r29",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "47cb6d15540cc5544f12c9182b53c77b7d6e3fc6121e5acd7bf86445c3539f29",
+    "tool_definitions_sha256": "bf65d143258836ed4bc519b9a287d3ccfe744a24298e65c5106959458487f143",
+    "runtime_sha256": "9abad96bb928d727faabff905d9696894bb20ad7546b298d9a38856e74726803",
+    "environment_sha256": "d0abcded5d88fc38ee6d22ff98dccd343cbef614038bf7cace37567dbd62b447",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "completed",
+    "container_name": "graynet-agent-2b6a13dcff0e",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-2b6a13dcff0e"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 248.1218942385167,
+    "cleanup_errors": [],
+    "event_count": 329,
+    "resolved_model": "claude-haiku-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": true,
+      "references": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0064",
+        "obs-0005",
+        "obs-0006",
+        "obs-0041",
+        "obs-0042",
+        "obs-0043",
+        "obs-0049",
+        "obs-0050",
+        "obs-0053",
+        "obs-0054",
+        "obs-0068",
+        "obs-0069",
+        "obs-0070",
+        "obs-0072",
+        "obs-0021",
+        "obs-0055",
+        "obs-0065",
+        "obs-0022",
+        "obs-0066",
+        "obs-0026",
+        "obs-0067",
+        "obs-0033",
+        "obs-0039",
+        "obs-0073",
+        "obs-0074",
+        "obs-0075"
+      ],
+      "invalid_references": [],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "throughput_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "resource_probe",
+        "resource_probe",
+        "run_command"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 75,
+    "successful_tool_calls": 62,
+    "usage": {
+      "input_tokens": 28,
+      "cache_creation_input_tokens": 145765,
+      "cached_input_tokens": 1060688,
+      "output_tokens": 54894,
+      "total_input_tokens": 1206481,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "num_turns": 77,
+      "list_cost_usd": 0.160420965
+    }
+  }
+}

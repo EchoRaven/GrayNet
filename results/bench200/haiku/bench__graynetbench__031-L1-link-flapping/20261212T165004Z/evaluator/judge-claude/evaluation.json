@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Detection is correct. The answer separates degraded service from healthy service by comparing repeated throughput samples against the healthy reference. Most probes give about 9.4\u20139.6 Mbps, compared with a steady reference of about 38 Mbps. It also notes that the BGP sessions are up and connectivity works, so it does not treat reachability as proof of health.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0057",
+          "obs-0059",
+          "obs-0069",
+          "obs-0073",
+          "obs-0095",
+          "obs-0092"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Localization is correct. The answer names r19:eth1, which matches the reference component, and identifies its far end, r07:eth1, which is an accepted alias. It treats congestion on r04:eth2 as a downstream effect on the backup path, not a separate root cause. It also explicitly declines to blame r26:eth2 or the endpoints.",
+        "evidence": [
+          "obs-0111",
+          "obs-0112",
+          "obs-0113",
+          "obs-0103",
+          "obs-0110"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The mechanism matches the reference. The link flaps repeatedly, BGP reconverges each time, and traffic shifts from the r20\u2013r19\u2013r07 path to the r30 backup path, which has lower capacity and is congested. That explains the throughput drop. The intermittent behaviour it claims (unstable throughput and repeated link down/up events) is consistent with the evidence. Calling the latency 'queueing from shifted traffic' is a slight simplification, but it does not contradict the reference.",
+        "evidence": [
+          "obs-0112",
+          "obs-0005",
+          "obs-0093",
+          "obs-0096",
+          "obs-0103"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. obs-0112 shows 41 link-downs and 22 link-ups on r19:eth1. obs-0111 and obs-0113 show r19:eth1 down and r07:eth1 with no carrier. The byte counters on r04:eth1, r19:eth2 and r19:eth1 (about 518 MB each) show that traffic historically used the r20\u2013r19 path. obs-0103 and obs-0110 show the current route going through r30, and obs-0005 shows a 4-second-old route consistent with recent reconvergence. Overlimits and drops on r04:eth2 grew during a probe, which shows the backup path is congested. Endpoint CPU and r26:eth2 are reasonably ruled out. There are minor weaknesses. obs-0107 is mentioned in the explanation but is not in the dossier. The phrase 'queue grew' overstates obs-0096, where backlog was 0 and only the drop and overlimit counters rose. Neither weakness undermines the supported causal chain.",
+        "evidence": [
+          "obs-0104",
+          "obs-0106",
+          "obs-0111",
+          "obs-0112",
+          "obs-0113",
+          "obs-0103",
+          "obs-0110",
+          "obs-0005",
+          "obs-0093",
+          "obs-0096",
+          "obs-0063",
+          "obs-0064",
+          "obs-0052",
+          "obs-0097"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

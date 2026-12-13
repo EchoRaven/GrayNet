@@ -1,0 +1,82 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer says service is degraded, and the evidence backs it up. Three probes measured 20.4, 0.0 and 3.0 Mbps, against a stable healthy reference of about 37.9 Mbps with a 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0046"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Three of the four reference locations are named, and no healthy component is blamed. The primary component, r53:eth1, is a reference alias. r01:eth3 is the second congestion point. The user-client to r53:eth3 access link is noted as a place where packets are duplicated. The answer does not name r21:eth1, but that gap is a missing cause, so it is scored under mechanism.",
+        "evidence": [
+          "obs-0005",
+          "obs-0010",
+          "obs-0020",
+          "obs-0039"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The two cross-traffic mechanisms are correct: bursty unmanaged traffic congests the shaped r53:eth1 and r01:eth3 queues. However, the reference has four independent causes. The answer misses the packet duplication on r21:eth1 toward r07. It also downgrades the client-link duplication to a minor finding that 'doesn't explain the throughput collapse.' That conflicts with the reference, where the duplicate copies use up capacity on the downstream shaped link. The causal account is therefore incomplete and partly contradicts the reference.",
+        "evidence": [
+          "obs-0013",
+          "obs-0054",
+          "obs-0042",
+          "obs-0032",
+          "obs-0053",
+          "obs-0039",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The observations support every claim the answer actually makes. Counter changes over time show unmanaged traffic entering r53:eth4 and r01:eth8 and leaving through r21:eth7 and r04:eth9. Repeated tc samples show r53:eth1 drops climbing and its backlog switching between full and empty, and r01:eth3 staying full with drops far above the 86 seen in the reference. Per-hop ping RTTs place the delay after each queue. Route lookups confirm the forward path, and the duplicate ping replies at the first hop are cited correctly. This score covers only the claims made. The missing r21 duplication is scored under mechanism.",
+        "evidence": [
+          "obs-0010",
+          "obs-0035",
+          "obs-0041",
+          "obs-0044",
+          "obs-0047",
+          "obs-0020",
+          "obs-0036",
+          "obs-0048",
+          "obs-0013",
+          "obs-0054",
+          "obs-0032",
+          "obs-0053",
+          "obs-0042",
+          "obs-0055",
+          "obs-0025",
+          "obs-0034",
+          "obs-0031",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

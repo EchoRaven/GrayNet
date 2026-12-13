@@ -1,0 +1,66 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured 0.25 and 0.50 Mbps against a healthy reference of about 38 Mbps, and loaded TCP RTT rose to about 215 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0030"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r05:eth1 (return-path delay) and r05:eth4 (drops toward r09). It misses the third fault entirely: packet duplication on r03:eth1 toward r01, which is on the forward path. It also says it found only two faults, both on r05, so the diagnosis is incomplete.",
+        "evidence": [
+          "obs-0015",
+          "obs-0019",
+          "obs-0022",
+          "obs-0031",
+          "obs-0007"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The added-delay mechanism on r05:eth1 is correct. However, the answer says the r05:eth4 drops are 'random loss, not queue overflow'. That contradicts the reference: a very short queue overflowing on bursts. Zero overlimits and a zero backlog in a single idle snapshot do not rule out tail-drop from a short queue limit. The duplication mechanism is never identified.",
+        "evidence": [
+          "obs-0022",
+          "obs-0031"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claim is well supported. The r01-to-r05 link shows 200 ms while the other hops show about 0.06 ms, and r05:eth1 holds a backlog with zero overlimits. The 'random loss' claim rests on point-in-time backlog and overlimit counters, which cannot tell random loss apart from short-queue overflow. No observations examined r03:eth1 or the forward-path traffic counters that would expose duplication.",
+        "evidence": [
+          "obs-0015",
+          "obs-0012",
+          "obs-0014",
+          "obs-0019",
+          "obs-0032",
+          "obs-0022",
+          "obs-0031"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

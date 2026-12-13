@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A BGP policy on r01 makes routes learned over r01:eth4 (toward r05) look longer, so r01 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r05's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r05",
+      "mechanism": "routing",
+      "explanation": "Service is degraded. Three probes gave 9.58, 9.58 and 9.57 Mbps (obs-0002, obs-0003, obs-0029). The healthy reference is about 37.9 Mbps under the same workload (obs-0001), so throughput is about 75% lower, far outside the 20% limit. Loaded TCP RTT is about 135-140 ms versus about 100 ms in the reference. The endpoints are not the cause: both show almost no CPU use and no throttling (obs-0026, obs-0027). Cause: a BGP routing change at r05. r05 advertises 10.2.0.0/24 to r01 with its own AS number repeated six times (AS path \"65005 65005 65005 65005 65005 65005 65070\"), and its link addresses carry the same repeated path (obs-0012). r03 learns the r05 route without the extra AS numbers (r01 sees \"65003 65005 65070\"), so the inflation applies only to what r05 sends r01. Without it, r01's routes via r05 and via r24 would both be 2 AS hops, and the tie-break would choose r05 because it has the lower router ID. With the inflated path, r01 prefers r24 (\"65024 65070\") instead. The client-to-server traffic now goes r62 -> r38 -> r13 -> r06 -> r01 -> r24 -> r70 (obs-0004, obs-0006, obs-0008, obs-0010, obs-0017). It no longer uses the r01 -> r05 -> r70 path. r01:eth4 toward r05 and r05:eth3 toward r70 show zero bytes sent (obs-0030, obs-0019). On the new path, r01:eth10 toward r24 is the bottleneck. Its queue counters show heavy rate limiting (overlimits) and drops that rise with service traffic: 56 -> 65 -> 82 drops, and overlimits up by about 15k during one probe (obs-0013, obs-0022, obs-0031). r24:eth4 also shows rising overlimits (obs-0014, obs-0023). Meanwhile, drops on r06:eth1, the queue named in the reference, stayed at 108, matching the reference (obs-0015, obs-0024). Idle pings swing between 10 ms and about 150 ms (obs-0020), consistent with queueing on the new path. The flat throughput of about 9.6 Mbps points to a lower-capacity, rate-limited r01-r24-r70 path. In short, the extra AS numbers r05 adds toward r01 have moved the service off its normal r01-r05-r70 path onto this slower path. BGP sessions are all established (obs-0016, obs-0028), so this is a path-selection problem, not a connectivity problem. Return traffic (r70 -> r05 -> r01 -> r04 -> r26 -> r51 -> r62, obs-0005, obs-0007, obs-0009, obs-0011) is unaffected by the inflated path. No other independent fault was found.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0029",
+        "obs-0012",
+        "obs-0004",
+        "obs-0006",
+        "obs-0008",
+        "obs-0010",
+        "obs-0017",
+        "obs-0013",
+        "obs-0022",
+        "obs-0031",
+        "obs-0014",
+        "obs-0023",
+        "obs-0015",
+        "obs-0024",
+        "obs-0019",
+        "obs-0030",
+        "obs-0020",
+        "obs-0016",
+        "obs-0028",
+        "obs-0026",
+        "obs-0027",
+        "obs-0005",
+        "obs-0007",
+        "obs-0009",
+        "obs-0011"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer says the cause is a BGP routing change: r05 adds its AS number several times to the routes it sends r01 over the r01-r05 link. Because the longer path looks worse, r01 moves traffic from the healthy r01-r05-r70 path to the slower r01-r24-r70 backup path. This matches the reference link and mechanism, and the reference allows blaming r05's side."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer describes the rate limiting on r01:eth10 and r24 as the bottleneck on the slower backup path the traffic was moved to. It treats this as a result of the reroute, not as a separate fault, and says no other independent fault was found.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2124,
+      "cached_input_tokens": 1786,
+      "output_tokens": 472,
+      "total_input_tokens": 3912,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0204252
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r22:eth1: damaged packets are discarded at the receiving side without counting as queue drops. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r16:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is degraded: three probes gave 7.8, 6.8 and 6.0 Mbps (obs-0002, obs-0003, obs-0059), against a healthy reference of about 38 Mbps under the same workload (obs-0001). Loaded TCP RTT is only 10.7-12.3 ms, against 45-100 ms in the reference, so the flow never fills the normal bottleneck queue (r09:eth2). This points to loss limiting the TCP sending rate, not congestion. Idle ping is normal at 10.2 ms with no loss (obs-0040). Routing is normal: the path is symmetric (r13-r21-r18-r22-r16-r35-r09-r08-r25-r24-r14-r32-r26) and 12 AS hops is the shortest path (obs-0004/0005, obs-0008 to obs-0023). Endpoint CPU is low with no throttling (obs-0006, obs-0007). None of the queues on the path drop packets beyond the reference (obs-0024 to obs-0036, obs-0044 to obs-0046). Host counters show user-client sent 102,819 packets and user-server received 102,321 (obs-0048, obs-0049). Per-hop counters isolate the loss. In a quiet snapshot, r22:eth1 sent 105,653 packets and r16:eth2 received exactly 105,653, so the r22-r16 link itself loses nothing. But r16:eth3 forwarded only 105,224, which r35:eth4 received exactly. That is about 429 packets (690 KB of data) discarded inside r16 on the receive side from r22 (obs-0053, obs-0054, obs-0055). Every other hop balances to within a few control packets (obs-0050 to obs-0056). Across a fresh probe (obs-0057 to obs-0060/0061), r16 received 4,883 packets on eth2 and forwarded 4,820 on eth3, about 1.3% loss. Over the same interval r09 lost only about 6, consistent with routing-protocol packets r09 handles itself and normal queueing. r16:eth2's receive-drop counter rose steadily from 24 to 33 during the investigation (obs-0038, obs-0041, obs-0043, obs-0054, obs-0057, obs-0060). About 1.3% random loss at a 10 ms RTT limits a single TCP connection to roughly 6-12 Mbps, which matches the observed throughput. No second cause was supported.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0059",
+        "obs-0040",
+        "obs-0006",
+        "obs-0007",
+        "obs-0048",
+        "obs-0049",
+        "obs-0053",
+        "obs-0054",
+        "obs-0055",
+        "obs-0056",
+        "obs-0057",
+        "obs-0058",
+        "obs-0060",
+        "obs-0061",
+        "obs-0062",
+        "obs-0063",
+        "obs-0014",
+        "obs-0016",
+        "obs-0012"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r16:eth2, the receiving end of the r22:eth1\u2013r16:eth2 link. It attributes the loss to receive-side discards of traffic arriving from r22, about 1.3%, shown by the rising rx-drop counter on r16:eth2. It explicitly rules out queue overflow. Receive-side discard of corrupted packets is a compatible mechanism at the same hop."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r16:eth2, which is one end of the faulty link. It says no second cause was supported.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1841,
+      "cached_input_tokens": 1786,
+      "output_tokens": 580,
+      "total_input_tokens": 3629,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0211702
+    }
+  }
+}

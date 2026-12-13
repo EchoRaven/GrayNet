@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput probes measured 0 to 1.25 Mbps, against a healthy reference of about 38 Mbps.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0039",
+          "obs-0048"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places faults at r12:eth4 (return-path delay) and r03:eth6 (loss). However, it explicitly clears r01:eth2 ('not judged a cause'), which is one of the three real faulty components. It does not blame the r30:eth1 decoy.",
+        "evidence": [
+          "obs-0017",
+          "obs-0051",
+          "obs-0022",
+          "obs-0038",
+          "obs-0042",
+          "obs-0049"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly describes added delay on the ACK/return path at r12:eth4 and random loss on r03:eth6. However, it denies the congestion mechanism on r01:eth2, calling it normal shared load. So one of the three causal mechanisms is rejected rather than diagnosed.",
+        "evidence": [
+          "obs-0017",
+          "obs-0051",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The answer dismisses r01:eth2 by claiming loaded TCP RTT (about 211 ms) equals idle RTT. Its own cited probes contradict this: obs-0002 and obs-0003 show loaded RTTs of 299 and 322 ms with 0 Mbps throughput, which fits episodes of extra queueing. It also leans on a single instantaneous ping (obs-0018) to clear the link. The claim that r30:eth1 carries about 13 Mbps cites observations that are not in the dossier (obs-0032, obs-0041). The delay and loss findings are well supported, but the exoneration of r01:eth2 is not.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0018",
+          "obs-0017",
+          "obs-0051",
+          "obs-0053"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

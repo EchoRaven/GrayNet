@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes show ~19 Mbps vs ~38 Mbps healthy reference (>20% drop) with loaded TCP RTT 330-354 ms vs 45-114 ms reference; degradation correctly detected.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r14:eth1 on the r01-r14 link (return/ACK direction), matching the reference; r01:eth2 mentioned only as a hedged alternative, which is an accepted alias. No unrelated component blamed.",
+        "evidence": [
+          "obs-0019",
+          "obs-0021",
+          "obs-0027",
+          "obs-0028",
+          "obs-0035",
+          "obs-0040",
+          "obs-0030",
+          "obs-0034"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Diagnoses a fixed added delay (steady ~250 ms, no drops or backlog) on the return path that inflates RTT and limits single-flow TCP throughput, matching the reference delay mechanism; the 'steady' claim is consistent with the low-variance r01->r14 ping.",
+        "evidence": [
+          "obs-0035",
+          "obs-0033",
+          "obs-0034",
+          "obs-0036",
+          "obs-0037",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Core claims are supported by supplied observations: client->r01 ~10 ms vs r14 addresses ~260 ms, r01->r14 steady 250 ms, r01->r16 and r14->server sub-ms, no errors/drops/backlog, idle endpoint CPU, return route via r14:eth1, and qdisc traffic only on r14:eth1. Together these isolate the link and rule out congestion, loss, and host limits. Caveat: the explanation mentions IDs absent from the dossier (obs-0004, obs-0007-0018, obs-0020, obs-0022, obs-0024-0026, obs-0039), so its full forward-path and r27-drop remarks are unsupported. Those remarks are peripheral to the diagnosis.",
+        "evidence": [
+          "obs-0027",
+          "obs-0028",
+          "obs-0029",
+          "obs-0035",
+          "obs-0040",
+          "obs-0030",
+          "obs-0033",
+          "obs-0034",
+          "obs-0036",
+          "obs-0037",
+          "obs-0005",
+          "obs-0006",
+          "obs-0021"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

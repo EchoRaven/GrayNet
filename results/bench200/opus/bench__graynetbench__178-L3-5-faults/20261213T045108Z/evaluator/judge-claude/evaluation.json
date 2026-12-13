@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three throughput samples were near zero, against a healthy reference of about 38 Mbps. Loaded RTT was also higher than in the healthy runs.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0042"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r01:eth1, but it claims that every other cause was ruled out. It misses four affected components: r07:eth1, r82:eth1, r67:eth1 and r67:eth2. It also says r82\u2192r81 carries traffic without loss, which no observation shows. None of the r67 or r07 interfaces were examined, yet the answer treats the rest of the path as healthy.",
+        "evidence": [
+          "obs-0027",
+          "obs-0048",
+          "obs-0055",
+          "obs-0056"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Cross-traffic congestion on r01:eth1 is a valid mechanism, but it is only one of several simultaneous faults. The answer misses the jitter that reorders segments, the bursty loss, the ACK loss on the return path and the bit corruption. It describes the congestion as constant with a standing queue, but obs-0043 shows the backlog at 0, which points to intermittent congestion.",
+        "evidence": [
+          "obs-0027",
+          "obs-0043",
+          "obs-0048",
+          "obs-0035",
+          "obs-0053"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Interface and queue counters support congestion at r01:eth1 from the unmanaged traffic entering at r01:eth10. The rule-out claims are not supported. No counter for r82:eth1 or r81 was collected, so the claim that counters match along the path to r81 has no backing. The r07, r67 and r68 interfaces, which sit on the claimed forward path, were never inspected. 'No interface errors' was checked only on a few interfaces. Near-zero throughput on a link still sending about 29 Mbps also suggests other causes that the answer does not explain.",
+        "evidence": [
+          "obs-0035",
+          "obs-0053",
+          "obs-0049",
+          "obs-0054",
+          "obs-0055",
+          "obs-0056",
+          "obs-0057",
+          "obs-0058"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

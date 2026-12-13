@@ -1,0 +1,86 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A reduced forwarding rate on r34:eth2: the service queues there and caps near that rate. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r34:eth2",
+      "mechanism": "congestion",
+      "explanation": "Throughput is clearly below normal. Under the same standard workload, the healthy reference (obs-0001) is about 38 Mbps, with a loaded TCP RTT of about 98 ms. Four current samples all came in at about 22.6\u201322.8 Mbps, with a loaded RTT of 132\u2013140 ms (obs-0002, obs-0003, obs-0048, obs-0060). That is about 40% below the reference, well outside the 20% tolerance, and the samples are very consistent, which points to a fixed capacity limit rather than normal variation. Idle ping is normal at 10.3 ms with no loss (obs-0027), so there is no added fixed delay and basic connectivity works.\n\nForward path, traced with ip route get on each hop (obs-0006 to obs-0026): r10\u2192r34\u2192r22\u2192r08\u2192r32\u2192r18\u2192r29\u2192r24\u2192r21\u2192r27\u2192r15\u2192r07\u2192r25\u2192r26\u2192r30\u2192r03\u2192r14\u2192r04\u2192r06\u2192r16. In the healthy reference, the busy queue was on r27:eth1. Its counters have not moved during the current runs: overlimits stayed at 142642 and drops stayed at 84 (obs-0037, obs-0051, obs-0062). So the flow no longer reaches the old bottleneck's rate, which means a slower limit now sits further upstream.\n\nThe upstream limit is the egress queue on r34:eth2 (the r34\u2192r22 link):\n- Its counters are about 109 MB behind the upstream r10:eth1 counters by a constant amount (obs-0049/obs-0050, obs-0061/obs-0063, obs-0065/obs-0064). This means the r34:eth2 queue was set up again after the network had already carried traffic.\n- It is the only queue on the path holding a standing backlog: 16 packets in obs-0063, and 434 packets (654,180 bytes) in obs-0071. That is larger than the healthy reference's peak backlog at r27:eth1 (561,694 bytes).\n- During that period, r10:eth1 had no backlog and its overlimit count stayed at 20865 (obs-0065, obs-0070).\n- It does not drop packets (obs-0063, obs-0069 to obs-0072), so TCP is capped by the slower service rate and the queue build-up, not by loss. That explains the lower throughput together with the higher loaded RTT.\n\nWhat I ruled out:\n- Cross traffic: the unmanaged edge interfaces r10:eth3, r34:eth3, r27:eth4 and r15:eth5 carried only a handful of packets (obs-0052, obs-0055, obs-0056, obs-0058). Everything leaving r34:eth2 comes in on r34:eth1 from the client flow.\n- Interface faults: there are no interface errors or drops on the path (obs-0052, obs-0055, obs-0056, obs-0058, obs-0068).\n- Endpoint overload: neither host is CPU-limited or throttled (obs-0053, obs-0054).\n- Routing: the route chain is valid and idle RTT matches the reference, so there is no evidence of a routing fault.\n\nConclusion: the r34:eth2 egress toward r22 has reduced capacity and is now the bottleneck. The single flow builds a deep queue there and is held to about 22.6 Mbps instead of about 38 Mbps. I found no evidence of a second, independent fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0048",
+        "obs-0060",
+        "obs-0027",
+        "obs-0006",
+        "obs-0007",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0026",
+        "obs-0037",
+        "obs-0051",
+        "obs-0062",
+        "obs-0049",
+        "obs-0050",
+        "obs-0061",
+        "obs-0063",
+        "obs-0064",
+        "obs-0065",
+        "obs-0069",
+        "obs-0070",
+        "obs-0071",
+        "obs-0072",
+        "obs-0052",
+        "obs-0055",
+        "obs-0056",
+        "obs-0058",
+        "obs-0068",
+        "obs-0053",
+        "obs-0054"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r34:eth2 as the cause. It describes the fault as reduced capacity / a slower service rate, with a standing queue and throughput capped near 22.6 Mbps. That matches the injected reduced forwarding rate."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r34:eth2. It says r27:eth1, the edge interfaces, the endpoints and routing are healthy or ruled out, and it explicitly finds no second fault.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2221,
+      "cached_input_tokens": 1786,
+      "output_tokens": 285,
+      "total_input_tokens": 4009,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0171702
+    }
+  }
+}

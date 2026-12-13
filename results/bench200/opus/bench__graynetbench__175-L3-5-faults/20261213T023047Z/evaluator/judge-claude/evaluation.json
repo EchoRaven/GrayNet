@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two standard-workload probes give about 1.82 Mbps, against a healthy reference of about 37.8\u201338.1 Mbps. That is far outside the 20% tolerance, so the answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places faults at r91:eth1 and r39:eth2. It misses three affected components: r63:eth1, r22:eth1 and r10:eth2. It leaves r22:eth1 as an open question and says r10:eth2 and r63:eth1 show no loss or delay, which makes faulty components look healthy. This is an incomplete and partly wrong localization of a multi-fault incident.",
+        "evidence": [
+          "obs-0013",
+          "obs-0025",
+          "obs-0028",
+          "obs-0041",
+          "obs-0049"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right: random loss with no backlog at r91:eth1, and variable delay (jitter) at r39:eth2. Three are missing: reordering at r63:eth1, short-queue overflow at r22:eth1, and corruption at r10:eth2. The answer also says no other hop is dropping packets, which contradicts the overflow and corruption drops. It credits the throughput collapse to r91's loss alone.",
+        "evidence": [
+          "obs-0013",
+          "obs-0025",
+          "obs-0035",
+          "obs-0050",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r91 loss is well supported: drops rise between counter reads, backlog and overlimits stay at 0, and the link tx/rx counters match. The r39 delay is also supported by the per-hop pings and by r22's inactive queue toward r39. However, the claim that no other hop drops packets, and the claim that r10 and r63 look clean, rest on observation IDs that are not in the dossier (obs-0010, 0012, 0020, 0021, 0026, 0027, 0029, 0031, 0038, 0048, 0052, 0053). That claim is also false.",
+        "evidence": [
+          "obs-0013",
+          "obs-0025",
+          "obs-0032",
+          "obs-0033",
+          "obs-0041",
+          "obs-0044",
+          "obs-0049",
+          "obs-0050",
+          "obs-0051"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

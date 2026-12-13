@@ -1,0 +1,85 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer says service is degraded. Three repeated probes measured 22.8\u201326.7 Mbps against a healthy reference of about 38 Mbps, which is well outside the 20% tolerance. Idle RTT is about 210 ms against a normal of about 10 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0033",
+          "obs-0006"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r98:eth4, the r98\u2013r125 link, which matches the reference component and its alias r125:eth1. Route lookups place this link on both the forward and return paths. Hop-by-hop pings isolate the extra latency to this link alone, and the server LAN segment is clean.",
+        "evidence": [
+          "obs-0004",
+          "obs-0005",
+          "obs-0010",
+          "obs-0013",
+          "obs-0015",
+          "obs-0016",
+          "obs-0017",
+          "obs-0018",
+          "obs-0019",
+          "obs-0020",
+          "obs-0023"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a fixed added delay of about 200 ms that raises RTT and limits TCP throughput, which matches the reference. It rules out queueing on r98:eth4 because that qdisc shows no backlog, drops or overlimits. It treats the drops on the shaped upstream links as a side effect of the delay, not a separate cause. That is plausible and does not contradict the reference.",
+        "evidence": [
+          "obs-0006",
+          "obs-0020",
+          "obs-0021",
+          "obs-0036",
+          "obs-0002",
+          "obs-0003",
+          "obs-0033"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The main claims are well supported. Per-hop pings separate the steady ~200 ms on r98\u2192r125 from sub-0.1 ms on every other hop. The qdisc on r98:eth4 shows no congestion. CPU probes rule out endpoint load, and interface counters show the unmanaged networks are idle. Some side claims go beyond the evidence: the drops are not shown to be bursty tail drops, the 'per service flow' drop attribution is not tied to a recorded probe between samples, and obs-0007\u20130014 are cited as a range even though only obs-0010 and obs-0013 are supplied. These gaps do not affect the main diagnosis.",
+        "evidence": [
+          "obs-0020",
+          "obs-0015",
+          "obs-0019",
+          "obs-0021",
+          "obs-0036",
+          "obs-0025",
+          "obs-0026",
+          "obs-0037",
+          "obs-0050",
+          "obs-0051",
+          "obs-0052",
+          "obs-0034",
+          "obs-0045"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

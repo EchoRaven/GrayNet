@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r119:eth4",
+  "mechanism": "packet_loss",
+  "explanation": "The service is effectively down. Three standard-workload probes measured 0.0 Mbps (obs-0002, obs-0003, obs-0064), plus a fourth confirmation run (obs-0077). The healthy reference is about 38 Mbps (obs-0001). Idle ping still works at 10.4 ms with no loss (obs-0004), which matches the reference. Endpoint CPU is idle with no throttling (obs-0005, obs-0006), so the endpoints are not overloaded. The client's TCP sockets show only small segments getting through. Full-size 1448-byte MSS data segments are all lost: cwnd is 1, exponential RTO backoff is in progress, there are many retransmissions, and only 38 bytes were acked (obs-0007). Routing walks show the forward path is r63-r76-r49-r56-r26-r68-r124-r72-r106-r119-r100-r107-r94-r81-r60-r87-r19-r32-r116-r66-r59-r61-r50 (obs-0009, 0011, 0014, 0016, 0018, 0020, 0022, 0024, 0026, 0028, 0030, 0032, 0034, 0037, 0039, 0041, 0043-0047). That is 23 routers, consistent with ping TTL 41, and the unchanged idle RTT suggests routing is normal. I compared counters before and after a probe (obs-0058..0063 vs obs-0065..0070). r63:eth1 sent about 32 KB (61 packets), but r119:eth2 and every later hop forwarded only about 3.5 KB (about 40 small packets), so the bulk data disappears before r119. On the r106-r119 link, r119:eth4 has its MTU set to 1400 bytes (obs-0076). Its peer r106:eth3 and every other path interface use 1500 (obs-0075). r119:eth4 shows receive drops that rose from 223 to 257 during a probe, mirrored as tx drops on r106:eth3 (obs-0075/0076 to obs-0078/0079). 1500-byte TCP data frames from r106 are too large for r119:eth4 and are silently dropped. No ICMP 'fragmentation needed' message comes back, since the client pmtu stays at 1500 (obs-0007), so the sender never lowers its packet size. Small packets (pings, SYN/ACK, ACKs) still fit, which is why connectivity looks fine while TCP throughput is zero. Other queues on the path showed no drops (obs-0035, obs-0048-0055). Because throughput is zero, any additional, smaller fault behind this one could not be measured.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0005",
+    "obs-0007",
+    "obs-0026",
+    "obs-0028",
+    "obs-0058",
+    "obs-0065",
+    "obs-0059",
+    "obs-0066",
+    "obs-0062",
+    "obs-0069",
+    "obs-0074",
+    "obs-0075",
+    "obs-0076",
+    "obs-0077",
+    "obs-0078",
+    "obs-0079"
+  ]
+}

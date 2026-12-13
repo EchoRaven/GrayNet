@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput runs (22.8 and 23.3 Mbps) are about 40% below the roughly 38 Mbps healthy reference, which is outside the 20% band. Loaded RTT (317 and 329 ms) is far above the healthy loaded range of 47\u2013109 ms.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0059"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r04:eth1, the link from r04 to r18, which matches the reference and its alias. Per-hop route lookups place this link on the forward path. The r04\u2192r18 ping shows about 200 ms, while every other pinged hop is under 0.15 ms. The answer does not blame any unrelated component.",
+        "evidence": [
+          "obs-0010",
+          "obs-0011",
+          "obs-0013",
+          "obs-0047",
+          "obs-0048",
+          "obs-0049",
+          "obs-0050",
+          "obs-0051",
+          "obs-0052",
+          "obs-0053",
+          "obs-0054",
+          "obs-0055",
+          "obs-0056",
+          "obs-0057"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a constant added per-packet delay of about 200 ms, not queueing. This is supported by an idle ping that is high and stable (very low variation). The r04:eth1 qdisc shows no drops and almost no backlog. The answer also explains how a longer RTT limits TCP throughput, which matches the reference delay mechanism.",
+        "evidence": [
+          "obs-0046",
+          "obs-0047",
+          "obs-0015",
+          "obs-0061"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The material claims are supported. The end-to-end idle RTT is about 210 ms, against a normal 10 ms. Hop-by-hop pings isolate the roughly 200 ms to r04\u2192r18. Queue counters rule out congestion on r04:eth1. The r06:eth2 backlog matches the healthy reference. CPU probes rule out endpoint overload. There are minor flaws: the explanation cites obs-0012, which is not in the dossier. It says 6 hop links were pinged when it cited about 10. It asserts the return path without supporting evidence. None of these undermine the core diagnosis.",
+        "evidence": [
+          "obs-0002",
+          "obs-0046",
+          "obs-0047",
+          "obs-0015",
+          "obs-0061",
+          "obs-0032",
+          "obs-0058",
+          "obs-0006",
+          "obs-0007"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

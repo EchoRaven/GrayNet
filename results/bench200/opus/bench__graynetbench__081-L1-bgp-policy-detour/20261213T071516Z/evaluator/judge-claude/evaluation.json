@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~9.3-9.6 Mbps versus a ~38 Mbps healthy reference under the same workload show clear degradation beyond the 20% tolerance; loaded RTT is also elevated versus loaded reference RTT.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0045"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer localizes the fault to r07's advertisements toward r03 over the r03:eth3-r07:eth1 link. r07 is an accepted alias because the tools cannot show which side applies the prepend. The link and session are shown to be healthy, and no unrelated component is blamed.",
+        "evidence": [
+          "obs-0041",
+          "obs-0022",
+          "obs-0051",
+          "obs-0019"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It identifies a routing-policy cause: an inflated AS path (65007 repeated six times) makes r03 choose the r08 path by AS-path length, which pushes the service onto a shaped, lower-capacity detour. This matches the reference mechanism, and the answer makes no time-pattern claim.",
+        "evidence": [
+          "obs-0041",
+          "obs-0019",
+          "obs-0021"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "obs-0041 directly shows the prepended path through r07 and the r08 path selected with reason 'AS Path'. Route lookups (obs-0019, obs-0021) confirm the detour. Before/after counters show r03:eth4 rising by ~7.6k overlimits with 9 new drops, r08:eth3 rising by ~2.7k overlimits, and ~5.8 MB sent on r03:eth4, consistent with the ~10 Mbps cap. r01:eth2 shows negligible new overlimits and no drops, and the r03-r07 session and link are healthy. Minor issue: the prose cites IDs not in the dossier (e.g., obs-0004, obs-0029, obs-0049) for the hop-by-hop path lists, but the causal claims rest on supplied observations.",
+        "evidence": [
+          "obs-0041",
+          "obs-0019",
+          "obs-0021",
+          "obs-0042",
+          "obs-0046",
+          "obs-0043",
+          "obs-0047",
+          "obs-0026",
+          "obs-0048",
+          "obs-0022",
+          "obs-0051"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

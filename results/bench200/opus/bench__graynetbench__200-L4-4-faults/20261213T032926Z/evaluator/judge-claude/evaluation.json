@@ -1,0 +1,90 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput probes measured 0 Mbps, against a healthy reference of about 38 Mbps. Loaded TCP RTT and idle ping RTT were also far above their healthy reference values.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0053",
+          "obs-0007",
+          "obs-0058"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer places faults on the r53:eth1\u2013r52:eth2 link and on r01:eth2. Both match reference components, and it correctly clears the decoy r54:eth1. However, it says there are only two faults, but the reference has four. It never identifies r39:eth2 toward r38 as a faulty component, even though that link is on the forward path the answer itself lists. It also misses the separate fault on r53:eth1 toward r52.",
+        "evidence": [
+          "obs-0025",
+          "obs-0055",
+          "obs-0029",
+          "obs-0032",
+          "obs-0059"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right. The answer describes added delay on the r52\u2013r53 link and admits it cannot tell which direction carries the delay. It also describes intermittent cross-traffic congestion on r01:eth2, and the burst pattern it claims matches the reference and its cited pings. But it says there are exactly 'two separate faults' and calls the r53\u2013r52 problem a 'fixed delay', so it misses the reordering on r53:eth1. It also misses the burst loss on r39:eth2. The explanation therefore leaves out half of the causes.",
+        "evidence": [
+          "obs-0025",
+          "obs-0055",
+          "obs-0029",
+          "obs-0056",
+          "obs-0068",
+          "obs-0032",
+          "obs-0040",
+          "obs-0054",
+          "obs-0066"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the claims the answer makes. The ping across r53\u2013r52 was 250\u2013270 ms in repeated samples, while the other adjacent hops answered in under 0.1 ms. Pings from r54, r03, and r37 bracket the delay. Queue and interface counters on r53:eth1 and r52:eth2 show no drops or backlog, which rules out congestion there. On r01:eth2, the drop counter keeps rising and the queue backlog is full, and the r01\u2192r08 ping alternates between elevated and normal. Interface counters also show the unmanaged traffic entering at r01:eth10 and leaving at r08:eth9. The answer does not claim the faults it missed, so their absence is a completeness problem, not a grounding failure.",
+        "evidence": [
+          "obs-0024",
+          "obs-0026",
+          "obs-0027",
+          "obs-0028",
+          "obs-0034",
+          "obs-0025",
+          "obs-0055",
+          "obs-0063",
+          "obs-0064",
+          "obs-0065",
+          "obs-0030",
+          "obs-0031",
+          "obs-0038",
+          "obs-0039",
+          "obs-0032",
+          "obs-0040",
+          "obs-0054",
+          "obs-0066",
+          "obs-0029",
+          "obs-0056",
+          "obs-0048",
+          "obs-0049"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

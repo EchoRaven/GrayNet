@@ -1,0 +1,76 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r19:eth1 repeatedly goes down and comes back. Each time, routing reconverges and the service spends most of its time on a lower-capacity backup path. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r19:eth1",
+      "mechanism": "routing",
+      "explanation": "Throughput is degraded and the cause is routing instability. Interface r19:eth1, on the r07\u2013r19 backbone link, keeps going down and coming back up. Each time it changes state, the BGP session over that link resets, so the forward path from client to server keeps switching.\n\nService impact: three probes measured 22.3, 9.4 and 14.1 Mbps (obs-0002, obs-0003, obs-0033). Under the same workload the healthy reference is about 37.7\u201338.1 Mbps (obs-0001), so throughput is far more than 20% below normal.\n\nPath tracing: client traffic goes r04 to r30 (obs-0004). On r30 the route to 10.2.0.0/24 changed between reads: first via r08 (obs-0006), then via r19 (obs-0011), then back to r08 (obs-0012, obs-0017). FRR showed the route was only 5 seconds old (obs-0014). While the r19 path was gone, r08's best route pointed back toward r30 (obs-0008), so packets briefly looped between r30 and r08 until BGP settled on a longer path through r14 (obs-0016).\n\nCause: r19's BGP session to r07 (10.200.72.1) had connectionsEstablished=7 and connectionsDropped=6 with a 2-second uptime (obs-0019). r07 showed the same from its side, with a 7-second uptime (obs-0023). A later read showed 8 established and 8 dropped, with the session in Active state (obs-0034). r19's other sessions, to r20 and r30, had stayed up for about 4 minutes with no drops. At one point r19:eth1 had lost its UP and LOWER_UP flags, with operstate DOWN (obs-0025, obs-0026), and pings across the link to 10.200.72.1 lost all packets (obs-0024). Seconds later the interface was UP again (obs-0032). The queue counters on both ends of the link were empty (obs-0020, obs-0021), so this is not congestion.\n\nWhy throughput drops: each up/down cycle withdraws and re-advertises the r30\u2192r19\u2192r07\u2192r37\u2192r29 path (obs-0018, obs-0028, obs-0029). The forward route keeps moving between that path and alternatives, including the brief r30\u2194r08 loop. Those switches cause bursts of loss and reordering, so TCP keeps backing off. Basic connectivity still works because some path is usually available.\n\nI did not find a separate fault on the return path. It is stable through r03\u2192r33\u2192r09\u2192r02\u2192r31\u2192r06 (obs-0005, obs-0007, obs-0009, obs-0027, obs-0030).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0033",
+        "obs-0004",
+        "obs-0006",
+        "obs-0008",
+        "obs-0011",
+        "obs-0012",
+        "obs-0014",
+        "obs-0016",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0023",
+        "obs-0024",
+        "obs-0025",
+        "obs-0026",
+        "obs-0032",
+        "obs-0034",
+        "obs-0020",
+        "obs-0021"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r19:eth1 on the r07\u2013r19 link as repeatedly going down and coming back up. It ties this to BGP session resets and forward-path rerouting onto alternative paths, which reduces throughput. That matches both the interface and the flapping/reconvergence mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The r30\u2194r08 loop and the r14 path are described only as side effects of the r19:eth1 flap, not as separate causes. The return path and queues are explicitly ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1916,
+      "cached_input_tokens": 1786,
+      "output_tokens": 364,
+      "total_input_tokens": 3704,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0172252
+    }
+  }
+}

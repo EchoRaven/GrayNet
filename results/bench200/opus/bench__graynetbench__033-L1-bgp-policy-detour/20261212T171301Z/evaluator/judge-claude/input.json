@@ -1,0 +1,657 @@
+{
+  "reference": {
+    "anomaly": true,
+    "component": "r20",
+    "mechanism": "routing",
+    "component_aliases": [
+      "r20:eth2",
+      "r25:eth3",
+      "r25"
+    ],
+    "mechanism_aliases": [
+      "congestion"
+    ],
+    "diagnosis": "A BGP policy on r20 makes routes learned over r20:eth2 (toward r25) look longer, so r20 sends the service over a lower-capacity backup path even though the preferred link is healthy. The available tools show the inflated AS path but not which side applies it, so blaming r25's advertisements over the same link is equally acceptable. Exact rates, values, and schedules are not required."
+  },
+  "incident": "Users report poor throughput from the client network to the server network. Basic connectivity is working.",
+  "environment": "# Network operations context\n\nThe managed network has 29 FRR routers (`r01` to `r29`) and two Linux hosts,\n`user-client` and `user-server`. The service sends TCP traffic from `10.1.0.2` to `10.2.0.2`.\n`user-client` attaches to `r08` and `user-server` attaches to `r24`.\n\nUnder the standard single-flow workload, healthy throughput is normally approximately 40 Mbps.\nThe service expects throughput to remain within 20% of its measured healthy reference under the same workload.\nCompare repeated samples to distinguish degradation from normal variation.\nIdle ping RTT is normally approximately 10 ms.\nThe standard TCP workload can increase RTT and queue occupancy during normal operation.\nBackbone link capacities differ, and several unmanaged traffic networks share the backbone.\nInterface counters still show their traffic.\n\nUse `healthy_reference` to compare measurements under the same workload.\nCompare idle ping RTT with idle ping RTT, and loaded TCP RTT with loaded TCP RTT.\nDo not use idle RTT as a target for loaded latency.\nAn established routing session or successful ping alone does not establish acceptable service performance.\n\nEvery router is its own BGP autonomous system (AS 65001 for `r01` through AS 65029 for `r29`).\nRouters peer over eBGP on every backbone link. Best paths use the shortest AS path, and ties\nprefer the peer with the lowest router ID. The forward and return paths need not be the same.\nMultiple problems can be present at the same time. Report every cause you can support.\n\n## Backbone links\n\n| Endpoint | Address | Endpoint | Address |\n| --- | --- | --- | --- |\n| r01:eth1 | 10.200.0.1/30 | r04:eth1 | 10.200.0.2/30 |\n| r01:eth2 | 10.200.4.1/30 | r11:eth1 | 10.200.4.2/30 |\n| r01:eth3 | 10.200.8.1/30 | r19:eth1 | 10.200.8.2/30 |\n| r02:eth1 | 10.200.12.1/30 | r20:eth1 | 10.200.12.2/30 |\n| r02:eth2 | 10.200.16.1/30 | r25:eth1 | 10.200.16.2/30 |\n| r02:eth3 | 10.200.20.1/30 | r28:eth1 | 10.200.20.2/30 |\n| r03:eth1 | 10.200.24.1/30 | r05:eth1 | 10.200.24.2/30 |\n| r03:eth2 | 10.200.28.1/30 | r12:eth1 | 10.200.28.2/30 |\n| r03:eth3 | 10.200.32.1/30 | r15:eth1 | 10.200.32.2/30 |\n| r03:eth4 | 10.200.36.1/30 | r18:eth1 | 10.200.36.2/30 |\n| r04:eth2 | 10.200.40.1/30 | r07:eth1 | 10.200.40.2/30 |\n| r04:eth3 | 10.200.44.1/30 | r11:eth2 | 10.200.44.2/30 |\n| r04:eth4 | 10.200.48.1/30 | r19:eth2 | 10.200.48.2/30 |\n| r05:eth2 | 10.200.52.1/30 | r09:eth1 | 10.200.52.2/30 |\n| r05:eth3 | 10.200.56.1/30 | r15:eth2 | 10.200.56.2/30 |\n| r06:eth1 | 10.200.60.1/30 | r14:eth1 | 10.200.60.2/30 |\n| r06:eth2 | 10.200.64.1/30 | r21:eth1 | 10.200.64.2/30 |\n| r06:eth3 | 10.200.68.1/30 | r22:eth1 | 10.200.68.2/30 |\n| r06:eth4 | 10.200.72.1/30 | r24:eth1 | 10.200.72.2/30 |\n| r07:eth2 | 10.200.76.1/30 | r14:eth2 | 10.200.76.2/30 |\n| r07:eth3 | 10.200.80.1/30 | r19:eth3 | 10.200.80.2/30 |\n| r08:eth1 | 10.200.84.1/30 | r27:eth1 | 10.200.84.2/30 |\n| r09:eth2 | 10.200.88.1/30 | r13:eth1 | 10.200.88.2/30 |\n| r09:eth3 | 10.200.92.1/30 | r16:eth1 | 10.200.92.2/30 |\n| r09:eth4 | 10.200.96.1/30 | r18:eth2 | 10.200.96.2/30 |\n| r10:eth1 | 10.200.100.1/30 | r17:eth1 | 10.200.100.2/30 |\n| r10:eth2 | 10.200.104.1/30 | r21:eth2 | 10.200.104.2/30 |\n| r11:eth3 | 10.200.108.1/30 | r13:eth2 | 10.200.108.2/30 |\n| r11:eth4 | 10.200.112.1/30 | r19:eth4 | 10.200.112.2/30 |\n| r12:eth2 | 10.200.116.1/30 | r16:eth2 | 10.200.116.2/30 |\n| r12:eth3 | 10.200.120.1/30 | r18:eth3 | 10.200.120.2/30 |\n| r12:eth4 | 10.200.124.1/30 | r29:eth1 | 10.200.124.2/30 |\n| r14:eth3 | 10.200.128.1/30 | r21:eth3 | 10.200.128.2/30 |\n| r15:eth3 | 10.200.132.1/30 | r25:eth2 | 10.200.132.2/30 |\n| r16:eth3 | 10.200.136.1/30 | r18:eth4 | 10.200.136.2/30 |\n| r16:eth4 | 10.200.140.1/30 | r26:eth1 | 10.200.140.2/30 |\n| r17:eth2 | 10.200.144.1/30 | r21:eth4 | 10.200.144.2/30 |\n| r17:eth3 | 10.200.148.1/30 | r22:eth2 | 10.200.148.2/30 |\n| r20:eth2 | 10.200.152.1/30 | r25:eth3 | 10.200.152.2/30 |\n| r20:eth3 | 10.200.156.1/30 | r27:eth2 | 10.200.156.2/30 |\n| r20:eth4 | 10.200.160.1/30 | r28:eth2 | 10.200.160.2/30 |\n| r23:eth1 | 10.200.164.1/30 | r29:eth2 | 10.200.164.2/30 |\n\n## Edge attachments\n\n| Router interface | Address | Attached | Address |\n| --- | --- | --- | --- |\n| r08:eth2 | 10.1.0.1/24 | user-client:eth1 | 10.1.0.2/24 |\n| r24:eth2 | 10.2.0.1/24 | user-server:eth1 | 10.2.0.2/24 |\n| r09:eth5 | 10.3.0.1/24 | unmanaged traffic network | |\n| r13:eth3 | 10.4.0.1/24 | unmanaged traffic network | |\n| r08:eth3 | 10.3.1.1/24 | unmanaged traffic network | |\n| r27:eth3 | 10.4.1.1/24 | unmanaged traffic network | |\n\nIdentify an affected component with a device/interface identifier, such as `r01:eth1`.\nYou can also identify a link by its two endpoints.\nDo not change network configuration.\nThis task is diagnosis only.\nDescribe each mechanism in plain language and cite observations from the investigation.",
+  "answer": {
+    "detected": true,
+    "component": "r25:eth3",
+    "mechanism": "routing",
+    "explanation": "Service throughput is degraded. Three standard-workload probes gave 9.07, 9.58 and 9.44 Mbps (obs-0002, obs-0003, obs-0024). The healthy reference under the same workload is about 38 Mbps (obs-0001), so the drop is about 75%, far outside the allowed 20%. Loaded TCP RTT (98\u2013145 ms) is close to the reference loaded RTT (about 100 ms), so extra delay is not the problem. Neither endpoint is overloaded: both show no CPU use or throttling (obs-0029, obs-0030). The client socket shows a congestion-limited flow at about 9.6 Mbps with retransmissions (obs-0048).\n\nRoot cause: a routing detour at r20 caused by r25's BGP advertisements. r20 receives 10.2.0.0/24 directly from r25 over the r20:eth2\u2013r25:eth3 link, but with r25's AS repeated six times (65025 65025 65025 65025 65025 65025 65015 ...). r25 sends the same prefix to r02 without the repeats. As a result, r20 picks the path through r02 (65002 65025 ...) as the shortest AS path (obs-0037, obs-0033). r08 and r24 confirm the longer forward path r08\u2011r27\u2011r20\u2011r02\u2011r25\u2011... (obs-0005, obs-0007, obs-0023). The return path still uses r25\u2192r20 directly (obs-0023).\n\nInterface counters show the shift. r20:eth2, the direct link to r25, carries about 108 MB of mostly older traffic, and its queue shows no traffic now. r20:eth1 toward r02 is the link carrying the service flow now (obs-0032, obs-0035, obs-0036). The r20\u2013r02 detour link limits the flow. During and after the load runs, r20:eth1 queue drops rose from 82 to 91 to 141, with overlimits rising sharply (obs-0010, obs-0025, obs-0049). r02:eth2 also shows overlimits but no drops (obs-0011, obs-0026, obs-0050).\n\nThe normal bottleneck, r09:eth2, did not change during the test. Its counters stayed at 86 drops and 141461 overlimits, and the 86 drops match the reference (obs-0015, obs-0027, obs-0051). Unmanaged-traffic interfaces r09:eth5 and r08:eth3 are nearly idle (obs-0045, obs-0047), so cross-traffic congestion does not explain the slowdown.\n\nr20's BGP sessions were re-established about 2.5 minutes before the checks (obs-0034, obs-0039), which fits a recent policy change. The high RTTs in the ping checks (obs-0004, obs-0038, obs-0041 to obs-0043) happened while a service TCP flow was running (obs-0048), so they reflect load-related queueing rather than a separate delay fault. Conclusion: the fault is in r25's advertisements to r20 over r25:eth3 (AS-path prepending). It sends the service traffic onto the lower-capacity r20:eth1\u2192r02 detour, where it congests and drops packets, which caps throughput at about 9.5 Mbps.",
+    "evidence": [
+      "obs-0001",
+      "obs-0002",
+      "obs-0003",
+      "obs-0024",
+      "obs-0005",
+      "obs-0007",
+      "obs-0023",
+      "obs-0033",
+      "obs-0037",
+      "obs-0034",
+      "obs-0032",
+      "obs-0035",
+      "obs-0036",
+      "obs-0010",
+      "obs-0025",
+      "obs-0049",
+      "obs-0011",
+      "obs-0026",
+      "obs-0050",
+      "obs-0015",
+      "obs-0027",
+      "obs-0051",
+      "obs-0029",
+      "obs-0030",
+      "obs-0048",
+      "obs-0045",
+      "obs-0047"
+    ]
+  },
+  "observations": [
+    {
+      "observation_id": "obs-0001",
+      "tool": "healthy_reference",
+      "arguments": {},
+      "result": {
+        "workload_duration_seconds": 4,
+        "reference_flows": 5,
+        "measurement_seconds": 24.82631621696055,
+        "throughput_mbps": [
+          38.03740055639968,
+          37.97860392169064,
+          37.97536385741372,
+          37.95616516895149,
+          37.94623297762895
+        ],
+        "tcp_mean_rtt_ms": [
+          100.733,
+          100.815,
+          99.073,
+          99.89,
+          47.684
+        ],
+        "idle_ping_rtt_ms": 10.278,
+        "queue": {
+          "node": "r09",
+          "interface": "eth2",
+          "max_backlog_bytes": 551096,
+          "drops_during_reference": 86
+        },
+        "context": "Normal observations under the same standard workload. Loaded TCP RTT is not idle ping RTT; queueing and some drops can occur in normal runs.",
+        "observation_id": "obs-0001",
+        "observed_at": "2026-12-12T17:14:51.454364+00:00"
+      },
+      "timestamp": "2026-12-12T17:14:51.454123+00:00",
+      "duration_seconds": 0.0003020782023668289
+    },
+    {
+      "observation_id": "obs-0002",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 9.07129120156219,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 145.41,
+        "measurement_started_at": "2026-12-12T17:14:53.744157+00:00",
+        "measurement_finished_at": "2026-12-12T17:14:58.806763+00:00",
+        "observation_id": "obs-0002",
+        "observed_at": "2026-12-12T17:14:58.806830+00:00"
+      },
+      "timestamp": "2026-12-12T17:14:51.503666+00:00",
+      "duration_seconds": 7.303213635459542
+    },
+    {
+      "observation_id": "obs-0003",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 9.576888115501738,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 139.959,
+        "measurement_started_at": "2026-12-12T17:15:00.320460+00:00",
+        "measurement_finished_at": "2026-12-12T17:15:05.537076+00:00",
+        "observation_id": "obs-0003",
+        "observed_at": "2026-12-12T17:15:05.537157+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:00.260934+00:00",
+      "duration_seconds": 5.27628573961556
+    },
+    {
+      "observation_id": "obs-0005",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "ip",
+          "route",
+          "get",
+          "10.2.0.2"
+        ]
+      },
+      "result": {
+        "stdout": "10.2.0.2 via 10.200.84.2 dev eth1 src 10.200.84.1 uid 0 \n    cache \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0005",
+        "observed_at": "2026-12-12T17:15:07.878301+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:07.812055+00:00",
+      "duration_seconds": 0.06630686111748219
+    },
+    {
+      "observation_id": "obs-0007",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "vtysh",
+          "-c",
+          "show bgp ipv4 unicast json"
+        ]
+      },
+      "result": {
+        "stdout": "{\n \"vrfId\": 0,\n \"vrfName\": \"default\",\n \"tableVersion\": 90,\n \"routerId\": \"10.255.0.8\",\n \"defaultLocPrf\": 100,\n \"localAS\": 65008,\n \"routes\": { \"10.1.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.1.0.0\",\"prefixLen\":24,\"network\":\"10.1.0.0/24\",\"version\":2,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r08\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.2.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.2.0.0\",\"prefixLen\":24,\"network\":\"10.2.0.0/24\",\"version\":53,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006 65024\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.3.0.0\",\"prefixLen\":24,\"network\":\"10.3.0.0/24\",\"version\":54,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.3.1.0\",\"prefixLen\":24,\"network\":\"10.3.1.0/24\",\"version\":3,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r08\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.4.0.0\",\"prefixLen\":24,\"network\":\"10.4.0.0/24\",\"version\":57,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.4.1.0\",\"prefixLen\":24,\"network\":\"10.4.1.0/24\",\"version\":11,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.0.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.0.0\",\"prefixLen\":30,\"network\":\"10.200.0.0/30\",\"version\":59,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.4.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.4.0\",\"prefixLen\":30,\"network\":\"10.200.4.0/30\",\"version\":61,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.8.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.8.0\",\"prefixLen\":30,\"network\":\"10.200.8.0/30\",\"version\":60,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.12.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":18,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.16.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.16.0\",\"prefixLen\":30,\"network\":\"10.200.16.0/30\",\"version\":21,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.20.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.20.0\",\"prefixLen\":30,\"network\":\"10.200.20.0/30\",\"version\":22,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.24.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.24.0\",\"prefixLen\":30,\"network\":\"10.200.24.0/30\",\"version\":65,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.28.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.28.0\",\"prefixLen\":30,\"network\":\"10.200.28.0/30\",\"version\":66,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.32.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.32.0\",\"prefixLen\":30,\"network\":\"10.200.32.0/30\",\"version\":68,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.36.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.36.0\",\"prefixLen\":30,\"network\":\"10.200.36.0/30\",\"version\":67,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.40.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.40.0\",\"prefixLen\":30,\"network\":\"10.200.40.0/30\",\"version\":70,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.44.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.44.0\",\"prefixLen\":30,\"network\":\"10.200.44.0/30\",\"version\":62,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.48.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.48.0\",\"prefixLen\":30,\"network\":\"10.200.48.0/30\",\"version\":71,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.52.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.52.0\",\"prefixLen\":30,\"network\":\"10.200.52.0/30\",\"version\":72,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.56.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.56.0\",\"prefixLen\":30,\"network\":\"10.200.56.0/30\",\"version\":69,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.60.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.60.0\",\"prefixLen\":30,\"network\":\"10.200.60.0/30\",\"version\":73,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.64.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.64.0\",\"prefixLen\":30,\"network\":\"10.200.64.0/30\",\"version\":75,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.68.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.68.0\",\"prefixLen\":30,\"network\":\"10.200.68.0/30\",\"version\":76,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.72.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":77,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.76.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.76.0\",\"prefixLen\":30,\"network\":\"10.200.76.0/30\",\"version\":78,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.80.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.80.0\",\"prefixLen\":30,\"network\":\"10.200.80.0/30\",\"version\":79,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65019\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.84.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"Weight\",\"pathFrom\":\"external\",\"prefix\":\"10.200.84.0\",\"prefixLen\":30,\"network\":\"10.200.84.0/30\",\"version\":1,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r08\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.84.0\",\"prefixLen\":30,\"network\":\"10.200.84.0/30\",\"version\":1,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.88.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.88.0\",\"prefixLen\":30,\"network\":\"10.200.88.0/30\",\"version\":55,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.92.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.92.0\",\"prefixLen\":30,\"network\":\"10.200.92.0/30\",\"version\":56,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.96.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.96.0\",\"prefixLen\":30,\"network\":\"10.200.96.0/30\",\"version\":80,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65018\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.100.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.100.0\",\"prefixLen\":30,\"network\":\"10.200.100.0/30\",\"version\":82,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65021 65010\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.104.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.104.0\",\"prefixLen\":30,\"network\":\"10.200.104.0/30\",\"version\":83,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65021\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.108.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.108.0\",\"prefixLen\":30,\"network\":\"10.200.108.0/30\",\"version\":58,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.112.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.112.0\",\"prefixLen\":30,\"network\":\"10.200.112.0/30\",\"version\":63,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.116.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.116.0\",\"prefixLen\":30,\"network\":\"10.200.116.0/30\",\"version\":85,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65012\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.120.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.120.0\",\"prefixLen\":30,\"network\":\"10.200.120.0/30\",\"version\":86,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65012\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.124.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.124.0\",\"prefixLen\":30,\"network\":\"10.200.124.0/30\",\"version\":87,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65012\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.128.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.128.0\",\"prefixLen\":30,\"network\":\"10.200.128.0/30\",\"version\":74,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.132.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.132.0\",\"prefixLen\":30,\"network\":\"10.200.132.0/30\",\"version\":64,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.136.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.136.0\",\"prefixLen\":30,\"network\":\"10.200.136.0/30\",\"version\":81,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65018\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.140.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.140.0\",\"prefixLen\":30,\"network\":\"10.200.140.0/30\",\"version\":88,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65012 65016\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.144.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.144.0\",\"prefixLen\":30,\"network\":\"10.200.144.0/30\",\"version\":84,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65021\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.148.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.148.0\",\"prefixLen\":30,\"network\":\"10.200.148.0/30\",\"version\":89,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006 65022\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.152.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.152.0\",\"prefixLen\":30,\"network\":\"10.200.152.0/30\",\"version\":19,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.156.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.156.0\",\"prefixLen\":30,\"network\":\"10.200.156.0/30\",\"version\":12,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.160.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.160.0\",\"prefixLen\":30,\"network\":\"10.200.160.0/30\",\"version\":20,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.164.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.164.0\",\"prefixLen\":30,\"network\":\"10.200.164.0/30\",\"version\":90,\"weight\":0,\"peerId\":\"10.200.84.2\",\"path\":\"65027 65020 65002 65025 65015 65003 65012 65029\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.84.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n } , \"totalRoutes\": 48, \"totalPaths\": 49 } \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0007",
+        "observed_at": "2026-12-12T17:15:10.607143+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:10.501924+00:00",
+      "duration_seconds": 0.10539678856730461
+    },
+    {
+      "observation_id": "obs-0010",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 51171302, \"sent_packets\": 34102, \"dropped\": 82, \"overlimits\": 66621, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0010",
+        "observed_at": "2026-12-12T17:15:16.197356+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:16.061418+00:00",
+      "duration_seconds": 0.13597020879387856
+    },
+    {
+      "observation_id": "obs-0011",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r02",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 51170294, \"sent_packets\": 34115, \"dropped\": 0, \"overlimits\": 27824, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0011",
+        "observed_at": "2026-12-12T17:15:16.802064+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:16.696943+00:00",
+      "duration_seconds": 0.10517632029950619
+    },
+    {
+      "observation_id": "obs-0015",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r09",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 159707220, \"sent_packets\": 105903, \"dropped\": 86, \"overlimits\": 141461, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0015",
+        "observed_at": "2026-12-12T17:15:19.202348+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:19.074005+00:00",
+      "duration_seconds": 0.1284013595432043
+    },
+    {
+      "observation_id": "obs-0023",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r24",
+        "argv": [
+          "vtysh",
+          "-c",
+          "show bgp ipv4 unicast json"
+        ]
+      },
+      "result": {
+        "stdout": "{\n \"vrfId\": 0,\n \"vrfName\": \"default\",\n \"tableVersion\": 54,\n \"routerId\": \"10.255.0.24\",\n \"defaultLocPrf\": 100,\n \"localAS\": 65024,\n \"routes\": { \"10.1.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.1.0.0\",\"prefixLen\":24,\"network\":\"10.1.0.0/24\",\"version\":51,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020 65027 65008\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.2.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.2.0.0\",\"prefixLen\":24,\"network\":\"10.2.0.0/24\",\"version\":2,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r24\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.3.0.0\",\"prefixLen\":24,\"network\":\"10.3.0.0/24\",\"version\":22,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.3.1.0\",\"prefixLen\":24,\"network\":\"10.3.1.0/24\",\"version\":52,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020 65027 65008\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.4.0.0\",\"prefixLen\":24,\"network\":\"10.4.0.0/24\",\"version\":26,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.4.1.0\",\"prefixLen\":24,\"network\":\"10.4.1.0/24\",\"version\":49,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020 65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.0.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.0.0\",\"prefixLen\":30,\"network\":\"10.200.0.0/30\",\"version\":11,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.4.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.4.0\",\"prefixLen\":30,\"network\":\"10.200.4.0/30\",\"version\":14,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.8.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.8.0\",\"prefixLen\":30,\"network\":\"10.200.8.0/30\",\"version\":15,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65019\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.12.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":42,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.16.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.16.0\",\"prefixLen\":30,\"network\":\"10.200.16.0/30\",\"version\":40,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.20.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.20.0\",\"prefixLen\":30,\"network\":\"10.200.20.0/30\",\"version\":43,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.24.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.24.0\",\"prefixLen\":30,\"network\":\"10.200.24.0/30\",\"version\":28,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.28.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.28.0\",\"prefixLen\":30,\"network\":\"10.200.28.0/30\",\"version\":30,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.32.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.32.0\",\"prefixLen\":30,\"network\":\"10.200.32.0/30\",\"version\":31,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.36.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.36.0\",\"prefixLen\":30,\"network\":\"10.200.36.0/30\",\"version\":53,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65018\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.40.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.40.0\",\"prefixLen\":30,\"network\":\"10.200.40.0/30\",\"version\":17,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.44.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.44.0\",\"prefixLen\":30,\"network\":\"10.200.44.0/30\",\"version\":12,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.48.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.48.0\",\"prefixLen\":30,\"network\":\"10.200.48.0/30\",\"version\":13,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.52.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.52.0\",\"prefixLen\":30,\"network\":\"10.200.52.0/30\",\"version\":23,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.56.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.56.0\",\"prefixLen\":30,\"network\":\"10.200.56.0/30\",\"version\":29,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.60.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.60.0\",\"prefixLen\":30,\"network\":\"10.200.60.0/30\",\"version\":3,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.64.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.64.0\",\"prefixLen\":30,\"network\":\"10.200.64.0/30\",\"version\":4,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.68.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.68.0\",\"prefixLen\":30,\"network\":\"10.200.68.0/30\",\"version\":5,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.72.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"Weight\",\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":1,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r24\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":1,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.76.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.76.0\",\"prefixLen\":30,\"network\":\"10.200.76.0/30\",\"version\":19,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.80.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.80.0\",\"prefixLen\":30,\"network\":\"10.200.80.0/30\",\"version\":18,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.84.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.84.0\",\"prefixLen\":30,\"network\":\"10.200.84.0/30\",\"version\":50,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020 65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.88.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.88.0\",\"prefixLen\":30,\"network\":\"10.200.88.0/30\",\"version\":27,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.92.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.92.0\",\"prefixLen\":30,\"network\":\"10.200.92.0/30\",\"version\":24,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.96.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.96.0\",\"prefixLen\":30,\"network\":\"10.200.96.0/30\",\"version\":25,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.100.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.100.0\",\"prefixLen\":30,\"network\":\"10.200.100.0/30\",\"version\":9,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65021 65010\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.104.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.104.0\",\"prefixLen\":30,\"network\":\"10.200.104.0/30\",\"version\":6,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65021\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.108.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.108.0\",\"prefixLen\":30,\"network\":\"10.200.108.0/30\",\"version\":21,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.112.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.112.0\",\"prefixLen\":30,\"network\":\"10.200.112.0/30\",\"version\":16,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65019\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.116.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.116.0\",\"prefixLen\":30,\"network\":\"10.200.116.0/30\",\"version\":33,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65016\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.120.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.120.0\",\"prefixLen\":30,\"network\":\"10.200.120.0/30\",\"version\":54,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65018\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.124.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.124.0\",\"prefixLen\":30,\"network\":\"10.200.124.0/30\",\"version\":37,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65016 65012\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.128.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.128.0\",\"prefixLen\":30,\"network\":\"10.200.128.0/30\",\"version\":20,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.132.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.132.0\",\"prefixLen\":30,\"network\":\"10.200.132.0/30\",\"version\":39,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.136.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.136.0\",\"prefixLen\":30,\"network\":\"10.200.136.0/30\",\"version\":34,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65016\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.140.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.140.0\",\"prefixLen\":30,\"network\":\"10.200.140.0/30\",\"version\":35,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65016\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.144.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.144.0\",\"prefixLen\":30,\"network\":\"10.200.144.0/30\",\"version\":8,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65021\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.148.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.148.0\",\"prefixLen\":30,\"network\":\"10.200.148.0/30\",\"version\":48,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65022\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.152.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.152.0\",\"prefixLen\":30,\"network\":\"10.200.152.0/30\",\"version\":41,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.156.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.156.0\",\"prefixLen\":30,\"network\":\"10.200.156.0/30\",\"version\":46,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.160.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.160.0\",\"prefixLen\":30,\"network\":\"10.200.160.0/30\",\"version\":47,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65005 65015 65025 65020\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.164.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.200.164.0\",\"prefixLen\":30,\"network\":\"10.200.164.0/30\",\"version\":38,\"weight\":0,\"peerId\":\"10.200.72.1\",\"path\":\"65006 65014 65007 65004 65011 65013 65009 65016 65012 65029\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.72.1\",\"hostname\":\"r06\",\"afi\":\"ipv4\",\"used\":true}]}]\n } , \"totalRoutes\": 48, \"totalPaths\": 49 } \n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0023",
+        "observed_at": "2026-12-12T17:15:27.078410+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:26.952553+00:00",
+      "duration_seconds": 0.12595185078680515
+    },
+    {
+      "observation_id": "obs-0024",
+      "tool": "throughput_probe",
+      "arguments": {},
+      "result": {
+        "throughput_mbps": 9.441285855949577,
+        "duration_seconds": 4,
+        "tcp_mean_rtt_ms": 98.442,
+        "measurement_started_at": "2026-12-12T17:15:32.303218+00:00",
+        "measurement_finished_at": "2026-12-12T17:15:37.437119+00:00",
+        "observation_id": "obs-0024",
+        "observed_at": "2026-12-12T17:15:37.437184+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:32.279951+00:00",
+      "duration_seconds": 5.157279726117849
+    },
+    {
+      "observation_id": "obs-0025",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 62544777, \"sent_packets\": 41675, \"dropped\": 91, \"overlimits\": 81434, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0025",
+        "observed_at": "2026-12-12T17:15:37.545862+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:37.438029+00:00",
+      "duration_seconds": 0.10787263326346874
+    },
+    {
+      "observation_id": "obs-0026",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r02",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 62644994, \"sent_packets\": 41771, \"dropped\": 0, \"overlimits\": 32432, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0026",
+        "observed_at": "2026-12-12T17:15:37.626536+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:37.549787+00:00",
+      "duration_seconds": 0.07679483853280544
+    },
+    {
+      "observation_id": "obs-0027",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r09",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 170992360, \"sent_packets\": 113412, \"dropped\": 86, \"overlimits\": 141461, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0027",
+        "observed_at": "2026-12-12T17:15:37.727162+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:37.627301+00:00",
+      "duration_seconds": 0.09989148005843163
+    },
+    {
+      "observation_id": "obs-0029",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-server"
+      },
+      "result": {
+        "sample_seconds": 1.0005632881075144,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": 0.1,
+        "allocation_utilization": 0.0,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0029",
+        "observed_at": "2026-12-12T17:15:46.827276+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:45.806416+00:00",
+      "duration_seconds": 1.0209405105561018
+    },
+    {
+      "observation_id": "obs-0030",
+      "tool": "resource_probe",
+      "arguments": {
+        "node": "user-client"
+      },
+      "result": {
+        "sample_seconds": 1.0009786188602448,
+        "cpu_usage_cores": 0.0,
+        "allocated_cores": null,
+        "allocation_utilization": null,
+        "throttled_periods": 0,
+        "throttled_seconds": 0.0,
+        "observation_id": "obs-0030",
+        "observed_at": "2026-12-12T17:15:47.892712+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:46.828187+00:00",
+      "duration_seconds": 1.0645691510289907
+    },
+    {
+      "observation_id": "obs-0032",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth1\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:06:72:82\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 14965, \"packets\": 154, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 68326524, \"packets\": 45520, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth2\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:e8:d7:4f\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 4075299, \"packets\": 60338, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 108378887, \"packets\": 71837, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth3\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:4a:8b:c3\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 176833704, \"packets\": 117319, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 4073657, \"packets\": 60343, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth4\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:a4:43:46\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 12364, \"packets\": 114, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 16747, \"packets\": 153, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0032",
+        "observed_at": "2026-12-12T17:15:48.119888+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:48.000119+00:00",
+      "duration_seconds": 0.11982892453670502
+    },
+    {
+      "observation_id": "obs-0033",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "ip",
+          "-j",
+          "route",
+          "show"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"dst\": \"10.1.0.0/24\", \"nhid\": 37, \"gateway\": \"10.200.156.2\", \"dev\": \"eth3\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.2.0.0/24\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.3.0.0/24\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.3.1.0/24\", \"nhid\": 37, \"gateway\": \"10.200.156.2\", \"dev\": \"eth3\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.4.0.0/24\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.4.1.0/24\", \"nhid\": 37, \"gateway\": \"10.200.156.2\", \"dev\": \"eth3\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.0.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.4.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.8.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.12.0/30\", \"dev\": \"eth1\", \"protocol\": \"kernel\", \"scope\": \"link\", \"prefsrc\": \"10.200.12.2\", \"flags\": []}, {\"dst\": \"10.200.16.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.20.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.24.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.28.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.32.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.36.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.40.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.44.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.48.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.52.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.56.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.60.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.64.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.68.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.72.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.76.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.80.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.84.0/30\", \"nhid\": 37, \"gateway\": \"10.200.156.2\", \"dev\": \"eth3\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.88.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.92.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.96.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.100.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.104.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.108.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.112.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.116.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.120.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.124.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.128.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.132.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.136.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.140.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.144.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.148.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}, {\"dst\": \"10.200.152.0/30\", \"dev\": \"eth2\", \"protocol\": \"kernel\", \"scope\": \"link\", \"prefsrc\": \"10.200.152.1\", \"flags\": []}, {\"dst\": \"10.200.156.0/30\", \"dev\": \"eth3\", \"protocol\": \"kernel\", \"scope\": \"link\", \"prefsrc\": \"10.200.156.1\", \"flags\": []}, {\"dst\": \"10.200.160.0/30\", \"dev\": \"eth4\", \"protocol\": \"kernel\", \"scope\": \"link\", \"prefsrc\": \"10.200.160.1\", \"flags\": []}, {\"dst\": \"10.200.164.0/30\", \"nhid\": 22, \"gateway\": \"10.200.12.1\", \"dev\": \"eth1\", \"protocol\": \"bgp\", \"metric\": 20, \"flags\": []}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0033",
+        "observed_at": "2026-12-12T17:15:52.203980+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:52.090217+00:00",
+      "duration_seconds": 0.11384020745754242
+    },
+    {
+      "observation_id": "obs-0034",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "vtysh",
+          "-c",
+          "show bgp ipv4 unicast summary json"
+        ]
+      },
+      "result": {
+        "stdout": "{\n  \"routerId\":\"10.255.0.20\",\n  \"as\":65020,\n  \"vrfId\":0,\n  \"vrfName\":\"default\",\n  \"tableVersion\":117,\n  \"ribCount\":95,\n  \"ribMemory\":12160,\n  \"peerCount\":4,\n  \"peerMemory\":67616,\n  \"peers\":{\n    \"10.200.12.1\":{\n      \"hostname\":\"r02\",\n      \"softwareVersion\":\"n/a\",\n      \"remoteAs\":65002,\n      \"localAs\":65020,\n      \"version\":4,\n      \"msgRcvd\":98,\n      \"msgSent\":120,\n      \"tableVersion\":117,\n      \"outq\":0,\n      \"inq\":0,\n      \"peerUptime\":\"00:02:39\",\n      \"peerUptimeMsec\":159000,\n      \"peerUptimeEstablishedEpoch\":1797095593,\n      \"pfxRcd\":41,\n      \"pfxSnt\":48,\n      \"state\":\"Established\",\n      \"peerState\":\"OK\",\n      \"connectionsEstablished\":1,\n      \"connectionsDropped\":0,\n      \"idType\":\"ipv4\"\n    },\n    \"10.200.152.2\":{\n      \"hostname\":\"r25\",\n      \"softwareVersion\":\"n/a\",\n      \"remoteAs\":65025,\n      \"localAs\":65020,\n      \"version\":4,\n      \"msgRcvd\":153,\n      \"msgSent\":223,\n      \"tableVersion\":117,\n      \"outq\":0,\n      \"inq\":0,\n      \"peerUptime\":\"00:02:37\",\n      \"peerUptimeMsec\":157000,\n      \"peerUptimeEstablishedEpoch\":1797095595,\n      \"pfxRcd\":42,\n      \"pfxSnt\":48,\n      \"state\":\"Established\",\n      \"peerState\":\"OK\",\n      \"connectionsEstablished\":1,\n      \"connectionsDropped\":0,\n      \"idType\":\"ipv4\"\n    },\n    \"10.200.156.2\":{\n      \"hostname\":\"r27\",\n      \"softwareVersion\":\"n/a\",\n      \"remoteAs\":65027,\n      \"localAs\":65020,\n      \"version\":4,\n      \"msgRcvd\":104,\n      \"msgSent\":119,\n      \"tableVersion\":117,\n      \"outq\":0,\n      \"inq\":0,\n      \"peerUptime\":\"00:02:36\",\n      \"peerUptimeMsec\":156000,\n      \"peerUptimeEstablishedEpoch\":1797095596,\n      \"pfxRcd\":5,\n      \"pfxSnt\":48,\n      \"state\":\"Established\",\n      \"peerState\":\"OK\",\n      \"connectionsEstablished\":1,\n      \"connectionsDropped\":0,\n      \"idType\":\"ipv4\"\n    },\n    \"10.200.160.2\":{\n      \"hostname\":\"r28\",\n      \"softwareVersion\":\"n/a\",\n      \"remoteAs\":65028,\n      \"localAs\":65020,\n      \"version\":4,\n      \"msgRcvd\":103,\n      \"msgSent\":126,\n      \"tableVersion\":117,\n      \"outq\":0,\n      \"inq\":0,\n      \"peerUptime\":\"00:02:43\",\n      \"peerUptimeMsec\":163000,\n      \"peerUptimeEstablishedEpoch\":1797095589,\n      \"pfxRcd\":42,\n      \"pfxSnt\":48,\n      \"state\":\"Established\",\n      \"peerState\":\"OK\",\n      \"connectionsEstablished\":1,\n      \"connectionsDropped\":0,\n      \"idType\":\"ipv4\"\n    }\n  },\n  \"failedPeers\":0,\n  \"displayedPeers\":4,\n  \"totalPeers\":4,\n  \"dynamicPeers\":0,\n  \"bestPath\":{\n    \"multiPathRelax\":\"false\",\n    \"compareRouterId\":\"true\"\n  }\n}\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0034",
+        "observed_at": "2026-12-12T17:15:52.797387+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:52.676049+00:00",
+      "duration_seconds": 0.12149143777787685
+    },
+    {
+      "observation_id": "obs-0035",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 0, \"sent_packets\": 0, \"dropped\": 0, \"overlimits\": 0, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0035",
+        "observed_at": "2026-12-12T17:15:53.463494+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:53.347426+00:00",
+      "duration_seconds": 0.11612167209386826
+    },
+    {
+      "observation_id": "obs-0036",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r25",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth1\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:ab:42:64\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 71584502, \"packets\": 47715, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 12211, \"packets\": 115, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth2\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:b0:e6:d7\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 4163591, \"packets\": 61641, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 179940031, \"packets\": 119415, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth3\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:a9:fe:8c\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 108379189, \"packets\": 71841, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 4168693, \"packets\": 61660, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0036",
+        "observed_at": "2026-12-12T17:15:53.943179+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:53.774275+00:00",
+      "duration_seconds": 0.16894976422190666
+    },
+    {
+      "observation_id": "obs-0037",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "vtysh",
+          "-c",
+          "show bgp ipv4 unicast json"
+        ]
+      },
+      "result": {
+        "stdout": "{\n \"vrfId\": 0,\n \"vrfName\": \"default\",\n \"tableVersion\": 117,\n \"routerId\": \"10.255.0.20\",\n \"defaultLocPrf\": 100,\n \"localAS\": 65020,\n \"routes\": { \"10.1.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.1.0.0\",\"prefixLen\":24,\"network\":\"10.1.0.0/24\",\"version\":74,\"weight\":0,\"peerId\":\"10.200.156.2\",\"path\":\"65027 65008\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.156.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.2.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.2.0.0\",\"prefixLen\":24,\"network\":\"10.2.0.0/24\",\"version\":80,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006 65024\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.2.0.0\",\"prefixLen\":24,\"network\":\"10.2.0.0/24\",\"version\":80,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006 65024\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.2.0.0\",\"prefixLen\":24,\"network\":\"10.2.0.0/24\",\"version\":80,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006 65024\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.3.0.0\",\"prefixLen\":24,\"network\":\"10.3.0.0/24\",\"version\":81,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.3.0.0\",\"prefixLen\":24,\"network\":\"10.3.0.0/24\",\"version\":81,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.3.0.0\",\"prefixLen\":24,\"network\":\"10.3.0.0/24\",\"version\":81,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.3.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.3.1.0\",\"prefixLen\":24,\"network\":\"10.3.1.0/24\",\"version\":75,\"weight\":0,\"peerId\":\"10.200.156.2\",\"path\":\"65027 65008\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.156.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.0.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.4.0.0\",\"prefixLen\":24,\"network\":\"10.4.0.0/24\",\"version\":84,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.4.0.0\",\"prefixLen\":24,\"network\":\"10.4.0.0/24\",\"version\":84,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.4.0.0\",\"prefixLen\":24,\"network\":\"10.4.0.0/24\",\"version\":84,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.4.1.0/24\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"First path received\",\"pathFrom\":\"external\",\"prefix\":\"10.4.1.0\",\"prefixLen\":24,\"network\":\"10.4.1.0/24\",\"version\":72,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.156.2\",\"path\":\"65027\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.156.2\",\"hostname\":\"r27\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.0.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.0.0\",\"prefixLen\":30,\"network\":\"10.200.0.0/30\",\"version\":86,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.0.0\",\"prefixLen\":30,\"network\":\"10.200.0.0/30\",\"version\":86,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.0.0\",\"prefixLen\":30,\"network\":\"10.200.0.0/30\",\"version\":86,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.4.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.4.0\",\"prefixLen\":30,\"network\":\"10.200.4.0/30\",\"version\":88,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.4.0\",\"prefixLen\":30,\"network\":\"10.200.4.0/30\",\"version\":88,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.4.0\",\"prefixLen\":30,\"network\":\"10.200.4.0/30\",\"version\":88,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.8.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.8.0\",\"prefixLen\":30,\"network\":\"10.200.8.0/30\",\"version\":87,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.8.0\",\"prefixLen\":30,\"network\":\"10.200.8.0/30\",\"version\":87,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.8.0\",\"prefixLen\":30,\"network\":\"10.200.8.0/30\",\"version\":87,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65001\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.12.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"Weight\",\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":3,\"metric\":0,\"weight\":32768,\"peerId\":\"(unspec)\",\"path\":\"\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"0.0.0.0\",\"hostname\":\"r20\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":3,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":3,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.12.0\",\"prefixLen\":30,\"network\":\"10.200.12.0/30\",\"version\":3,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.16.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.16.0\",\"prefixLen\":30,\"network\":\"10.200.16.0/30\",\"version\":4,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.16.0\",\"prefixLen\":30,\"network\":\"10.200.16.0/30\",\"version\":4,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.16.0\",\"prefixLen\":30,\"network\":\"10.200.16.0/30\",\"version\":4,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.20.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"Router ID\",\"pathFrom\":\"external\",\"prefix\":\"10.200.20.0\",\"prefixLen\":30,\"network\":\"10.200.20.0/30\",\"version\":5,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.20.0\",\"prefixLen\":30,\"network\":\"10.200.20.0/30\",\"version\":5,\"metric\":0,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.20.0\",\"prefixLen\":30,\"network\":\"10.200.20.0/30\",\"version\":5,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65002\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.24.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.24.0\",\"prefixLen\":30,\"network\":\"10.200.24.0/30\",\"version\":92,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.24.0\",\"prefixLen\":30,\"network\":\"10.200.24.0/30\",\"version\":92,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.24.0\",\"prefixLen\":30,\"network\":\"10.200.24.0/30\",\"version\":92,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.28.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.28.0\",\"prefixLen\":30,\"network\":\"10.200.28.0/30\",\"version\":93,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.28.0\",\"prefixLen\":30,\"network\":\"10.200.28.0/30\",\"version\":93,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.28.0\",\"prefixLen\":30,\"network\":\"10.200.28.0/30\",\"version\":93,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.32.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.32.0\",\"prefixLen\":30,\"network\":\"10.200.32.0/30\",\"version\":95,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.32.0\",\"prefixLen\":30,\"network\":\"10.200.32.0/30\",\"version\":95,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.32.0\",\"prefixLen\":30,\"network\":\"10.200.32.0/30\",\"version\":95,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.36.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.36.0\",\"prefixLen\":30,\"network\":\"10.200.36.0/30\",\"version\":94,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.36.0\",\"prefixLen\":30,\"network\":\"10.200.36.0/30\",\"version\":94,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.36.0\",\"prefixLen\":30,\"network\":\"10.200.36.0/30\",\"version\":94,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65003\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.40.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.40.0\",\"prefixLen\":30,\"network\":\"10.200.40.0/30\",\"version\":97,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.40.0\",\"prefixLen\":30,\"network\":\"10.200.40.0/30\",\"version\":97,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.40.0\",\"prefixLen\":30,\"network\":\"10.200.40.0/30\",\"version\":97,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.44.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.44.0\",\"prefixLen\":30,\"network\":\"10.200.44.0/30\",\"version\":89,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.44.0\",\"prefixLen\":30,\"network\":\"10.200.44.0/30\",\"version\":89,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.44.0\",\"prefixLen\":30,\"network\":\"10.200.44.0/30\",\"version\":89,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.48.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.48.0\",\"prefixLen\":30,\"network\":\"10.200.48.0/30\",\"version\":98,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.48.0\",\"prefixLen\":30,\"network\":\"10.200.48.0/30\",\"version\":98,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.48.0\",\"prefixLen\":30,\"network\":\"10.200.48.0/30\",\"version\":98,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.52.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.52.0\",\"prefixLen\":30,\"network\":\"10.200.52.0/30\",\"version\":99,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.52.0\",\"prefixLen\":30,\"network\":\"10.200.52.0/30\",\"version\":99,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.52.0\",\"prefixLen\":30,\"network\":\"10.200.52.0/30\",\"version\":99,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.56.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.56.0\",\"prefixLen\":30,\"network\":\"10.200.56.0/30\",\"version\":96,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.56.0\",\"prefixLen\":30,\"network\":\"10.200.56.0/30\",\"version\":96,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.56.0\",\"prefixLen\":30,\"network\":\"10.200.56.0/30\",\"version\":96,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.60.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.60.0\",\"prefixLen\":30,\"network\":\"10.200.60.0/30\",\"version\":100,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.60.0\",\"prefixLen\":30,\"network\":\"10.200.60.0/30\",\"version\":100,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.60.0\",\"prefixLen\":30,\"network\":\"10.200.60.0/30\",\"version\":100,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007 65014\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.64.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.64.0\",\"prefixLen\":30,\"network\":\"10.200.64.0/30\",\"version\":102,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.64.0\",\"prefixLen\":30,\"network\":\"10.200.64.0/30\",\"version\":102,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.64.0\",\"prefixLen\":30,\"network\":\"10.200.64.0/30\",\"version\":102,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.68.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.68.0\",\"prefixLen\":30,\"network\":\"10.200.68.0/30\",\"version\":103,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.68.0\",\"prefixLen\":30,\"network\":\"10.200.68.0/30\",\"version\":103,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.68.0\",\"prefixLen\":30,\"network\":\"10.200.68.0/30\",\"version\":103,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.72.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":104,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":104,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.72.0\",\"prefixLen\":30,\"network\":\"10.200.72.0/30\",\"version\":104,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007 65014 65006\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.76.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.76.0\",\"prefixLen\":30,\"network\":\"10.200.76.0/30\",\"version\":105,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65004 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.76.0\",\"prefixLen\":30,\"network\":\"10.200.76.0/30\",\"version\":105,\"weight\":0,\"peerId\":\"10.200.160.2\",\"path\":\"65028 65002 65025 65015 65005 65009 65013 65011 65004 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.160.2\",\"hostname\":\"r28\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.76.0\",\"prefixLen\":30,\"network\":\"10.200.76.0/30\",\"version\":105,\"weight\":0,\"peerId\":\"10.200.152.2\",\"path\":\"65025 65025 65025 65025 65025 65025 65015 65005 65009 65013 65011 65004 65007\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.152.2\",\"hostname\":\"r25\",\"afi\":\"ipv4\",\"used\":true}]}]\n,\"10.200.80.0/30\": [{\"valid\":true,\"bestpath\":true,\"selectionReason\":\"AS Path\",\"pathFrom\":\"external\",\"prefix\":\"10.200.80.0\",\"prefixLen\":30,\"network\":\"10.200.80.0/30\",\"version\":106,\"weight\":0,\"peerId\":\"10.200.12.1\",\"path\":\"65002 65025 65015 65005 65009 65013 65011 65019\",\"origin\":\"IGP\",\"nexthops\":[{\"ip\":\"10.200.12.1\",\"hostname\":\"r02\",\"afi\":\"ipv4\",\"used\":true}]},{\"valid\":true,\"pathFrom\":\"external\",\"prefix\":\"10.200.80.0\",\"prefixLen\":30,\"network\":\"10.200.80.0/30\",\"version\":106,\"weight\":0,\"peerId\":\"10.200.160.2\",\"pa",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0037",
+        "observed_at": "2026-12-12T17:15:57.871491+00:00"
+      },
+      "timestamp": "2026-12-12T17:15:57.737932+00:00",
+      "duration_seconds": 0.13382355496287346
+    },
+    {
+      "observation_id": "obs-0045",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r09",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth4\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:c3:a3:64\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 9658, \"packets\": 94, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 13829, \"packets\": 158, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth5\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:af:67:8d\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 866, \"packets\": 11, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 866, \"packets\": 11, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth1\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:40:c3:27\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 194110375, \"packets\": 128866, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 4538715, \"packets\": 67146, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth2\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:ca:7e:6d\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 4540939, \"packets\": 67182, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 193976949, \"packets\": 128730, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth3\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:19:11:3a\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 15007, \"packets\": 175, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 12517, \"packets\": 132, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0045",
+        "observed_at": "2026-12-12T17:16:27.711226+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:27.603894+00:00",
+      "duration_seconds": 0.10740898363292217
+    },
+    {
+      "observation_id": "obs-0047",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r08",
+        "argv": [
+          "ip",
+          "-j",
+          "-s",
+          "link",
+          "show"
+        ]
+      },
+      "result": {
+        "stdout": "[{\"ifname\": \"eth3\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:0f:9a:1f\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 866, \"packets\": 11, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 866, \"packets\": 11, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth1\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:42:0f:66\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 4630698, \"packets\": 68431, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 197115516, \"packets\": 130812, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}, {\"ifname\": \"eth2\", \"flags\": [\"BROADCAST\", \"MULTICAST\", \"UP\", \"LOWER_UP\"], \"mtu\": 1500, \"operstate\": \"UP\", \"link_type\": \"ether\", \"address\": \"aa:c1:ab:b2:9f:8a\", \"broadcast\": \"ff:ff:ff:ff:ff:ff\", \"stats64\": {\"rx\": {\"bytes\": 197103783, \"packets\": 130718, \"errors\": 0, \"dropped\": 0, \"over_errors\": 0, \"multicast\": 0}, \"tx\": {\"bytes\": 4614703, \"packets\": 68270, \"errors\": 0, \"dropped\": 0, \"carrier_errors\": 0, \"collisions\": 0}}}]",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0047",
+        "observed_at": "2026-12-12T17:16:34.327141+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:34.246493+00:00",
+      "duration_seconds": 0.08068238757550716
+    },
+    {
+      "observation_id": "obs-0048",
+      "tool": "run_command",
+      "arguments": {
+        "node": "user-client",
+        "argv": [
+          "ss",
+          "-tin"
+        ]
+      },
+      "result": {
+        "stdout": "State Recv-Q Send-Q Local Address:Port  Peer Address:Port                                                                                                                                                                                                                                                                                                                                                                                                                   \nESTAB 0      0           10.1.0.2:46920     10.2.0.2:5201\n\t cubic wscale:7,7 rto:212 rtt:10.255/2.257 ato:40 mss:1448 pmtu:1500 rcvmss:536 advmss:1448 cwnd:10 bytes_sent:166 bytes_acked:167 bytes_received:4 segs_out:9 segs_in:9 data_segs_out:3 data_segs_in:4 send 11295953bps lastsnd:2496 lastrcv:2464 lastack:2484 pacing_rate 22589976bps delivery_rate 2262936bps delivered:4 app_limited busy:24ms rcv_space:14480 rcv_ssthresh:64088 minrtt:10.054 snd_wnd:65152\nESTAB 0      913688      10.1.0.2:46922     10.2.0.2:5201\n\t cubic wscale:7,7 rto:336 rtt:132.82/1.193 mss:1448 pmtu:1500 rcvmss:536 advmss:1448 cwnd:113 ssthresh:98 bytes_sent:3169709 bytes_retrans:11584 bytes_acked:2994502 segs_out:2192 segs_in:1436 data_segs_out:2190 send 9855383bps lastsnd:4 lastrcv:2480 lastack:4 pacing_rate 11826448bps delivery_rate 9566008bps delivered:2070 busy:2480ms unacked:113 retrans:0/8 reordering:13 reord_seen:5 rcv_space:14480 rcv_ssthresh:64088 notsent:750064 minrtt:10.186 snd_wnd:1881600\n",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0048",
+        "observed_at": "2026-12-12T17:16:34.715905+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:34.643435+00:00",
+      "duration_seconds": 0.07253323495388031
+    },
+    {
+      "observation_id": "obs-0049",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r20",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth1"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 91461108, \"sent_packets\": 60937, \"dropped\": 141, \"overlimits\": 119147, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0049",
+        "observed_at": "2026-12-12T17:16:41.853638+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:41.758216+00:00",
+      "duration_seconds": 0.09545906446874142
+    },
+    {
+      "observation_id": "obs-0050",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r02",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 91461471, \"sent_packets\": 60973, \"dropped\": 0, \"overlimits\": 46896, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0050",
+        "observed_at": "2026-12-12T17:16:42.430834+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:42.366871+00:00",
+      "duration_seconds": 0.06402291357517242
+    },
+    {
+      "observation_id": "obs-0051",
+      "tool": "run_command",
+      "arguments": {
+        "node": "r09",
+        "argv": [
+          "tc",
+          "-s",
+          "qdisc",
+          "show",
+          "dev",
+          "eth2"
+        ]
+      },
+      "result": {
+        "stdout": "{\"queues\": [{\"sent_bytes\": 199680234, \"sent_packets\": 132509, \"dropped\": 86, \"overlimits\": 141461, \"backlog_bytes\": 0, \"backlog_packets\": 0}]}",
+        "stderr": "",
+        "exit_code": 0,
+        "observation_id": "obs-0051",
+        "observed_at": "2026-12-12T17:16:43.052588+00:00"
+      },
+      "timestamp": "2026-12-12T17:16:42.955081+00:00",
+      "duration_seconds": 0.09755541943013668
+    }
+  ]
+}

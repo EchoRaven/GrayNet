@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r03:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput is degraded. Three probes measured 8.10, 7.84 and 6.80 Mbps (obs-0002, obs-0003, obs-0024). The healthy reference under the same workload is about 37.9 Mbps (obs-0001), so throughput is roughly 80% lower, far beyond the 20% tolerance. Loaded TCP RTT was only about 10.7\u201311.6 ms, compared with 46\u2013102 ms in the healthy reference. That means queues are not filling, which rules out congestion and added delay. Idle ping is normal at 10.1 ms with no loss (obs-0006), and both endpoints are nearly idle with no CPU throttling (obs-0028, obs-0029). Routing is normal: the forward path is r27 eth1 \u2192 r09 \u2192 r03 eth1 \u2192 r01 eth4 \u2192 r05 eth6 \u2192 r15 \u2192 r28 (obs-0004, obs-0007, obs-0011, obs-0008, obs-0009), and the return path runs r28 \u2192 r15 \u2192 r05 \u2192 r01 (obs-0005, obs-0010, obs-0012). The fault is at r03:eth1, the egress toward r01 on the r03\u2013r01 link. Its queue had 602 drops (obs-0015). During one probe the drop count rose from 602 to 722, which is 120 drops out of about 5,600 packets sent, or about 2% (obs-0025). Over that same probe the queue held no backlog and recorded no overlimits. Drops with an empty queue point to random packet loss, not overflow from congestion. The interface itself reports no errors (obs-0020), and the r01 end of the link received traffic normally (obs-0021). On r01:eth4, the bottleneck in the healthy reference, drops stayed at the reference level of 64 and overlimits did not change during the probe (obs-0016, obs-0026). The ingress router r27:eth1 had no drops (obs-0013, obs-0027). About 2% random loss at a 10 ms RTT caps a single TCP flow at roughly 8\u20139 Mbps, which matches the measured throughput.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0024",
+    "obs-0006",
+    "obs-0004",
+    "obs-0005",
+    "obs-0007",
+    "obs-0008",
+    "obs-0009",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0015",
+    "obs-0025",
+    "obs-0020",
+    "obs-0021",
+    "obs-0016",
+    "obs-0026",
+    "obs-0013",
+    "obs-0027",
+    "obs-0028",
+    "obs-0029"
+  ]
+}

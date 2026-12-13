@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput probes of 2.2, 0.0 and 1.5 Mbps versus the ~38 Mbps healthy reference, with elevated loaded RTT, clearly establish degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0043",
+          "obs-0049"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Correctly names the r05:eth1/r03:eth2 link, r01:eth7 and r35:eth3, but omits two faulty components: duplication on user-client:eth1 and on r03:eth1. The answer claims the duplicates could not be pinned to one interface, yet single-hop pings show duplicates on the r03-r01 link and on the r05-client link.",
+        "evidence": [
+          "obs-0015",
+          "obs-0019",
+          "obs-0014",
+          "obs-0026",
+          "obs-0025",
+          "obs-0044"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Delay, cross-traffic congestion and non-queue loss are correctly explained. However, the answer explicitly dismisses packet duplication as a cause, so it misses two of the five concurrent mechanisms. Its claim that the delay is in both directions is not established by round-trip pings.",
+        "evidence": [
+          "obs-0005",
+          "obs-0015",
+          "obs-0019",
+          "obs-0014",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay, congestion (eth14 ingress growth, eth7 drops and backlog) and r35:eth3 loss claims are well supported. However, the explanation cites observations absent from the dossier (obs-0008, obs-0010, obs-0012, obs-0013, obs-0056) for its routing and latency claims. It also disregards supplied duplicate-packet evidence that contradicts its dismissal of duplication.",
+        "evidence": [
+          "obs-0014",
+          "obs-0016",
+          "obs-0017",
+          "obs-0025",
+          "obs-0031",
+          "obs-0032",
+          "obs-0037",
+          "obs-0044",
+          "obs-0050",
+          "obs-0054",
+          "obs-0055",
+          "obs-0015",
+          "obs-0019"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

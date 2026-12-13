@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly concludes the service is healthy. Six repeated throughput probes, about 37.75\u201338.00 Mbps, sit within roughly 0.5% of the healthy reference of 37.95\u201338.13 Mbps. That is well inside the 20% tolerance. The answer bases this on throughput compared against the reference, not on reachability alone.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0005",
+          "obs-0008",
+          "obs-0009",
+          "obs-0014"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "No faulty component is invented. The r12:eth1 queue drops are explicitly described as normal bottleneck queueing, not a fault. The r24 and r23 interfaces are correctly reported as clean.",
+        "evidence": [
+          "obs-0007",
+          "obs-0011",
+          "obs-0012",
+          "obs-0013"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Loaded TCP RTT (73\u2013102 ms) falls within the reference loaded range (48\u2013101 ms). Idle ping (10.2 ms) matches the idle reference (10.3 ms). Queue backlog and drops on r12:eth1 are consistent with normal TCP behaviour under a saturating flow, and the reference also shows drops there. This agrees with the reference diagnosis.",
+        "evidence": [
+          "obs-0002",
+          "obs-0006",
+          "obs-0007",
+          "obs-0013"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The material claims are supported. Repeated throughput samples were compared against the same-workload reference. Idle RTT was compared with idle RTT and loaded RTT with loaded RTT. Interface counters show no errors, and queue drops between obs-0007 and obs-0013 (41) are comparable to the reference window (62). There is one minor bookkeeping error: the answer claims seven probes and attributes a value to a nonexistent 'probe in obs-0003 series', but only six probes exist and one value is misassigned. This does not change the conclusion, because every real sample is within tolerance.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0005",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008",
+          "obs-0009",
+          "obs-0011",
+          "obs-0012",
+          "obs-0013",
+          "obs-0014"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

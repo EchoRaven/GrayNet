@@ -1,0 +1,84 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput probes of 0.25\u20133.6 Mbps against a roughly 38 Mbps healthy reference show clear degradation. The endpoints are not throttled.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0025",
+          "obs-0085",
+          "obs-0039",
+          "obs-0040"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly locates three faults: r01:eth4, r03:eth1 toward r01, and r05:eth9 toward r52. It misses the corruption on r44:eth1 and explicitly dismisses the r44\u2013r03 loss as ICMP rate-limiting. It also leaves the duplication source (user-client:eth1) unlocated. Two of the five faulty components are missing or wrongly cleared.",
+        "evidence": [
+          "obs-0016",
+          "obs-0064",
+          "obs-0060",
+          "obs-0088",
+          "obs-0059",
+          "obs-0089"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly explains congestion on r01:eth4 from unmanaged cross traffic and jitter-induced reordering on two links. It never identifies bit corruption, and it falsely claims that loss on the managed links is small. Duplication is noted but not diagnosed as a located cause. Two of the five mechanisms are missing or contradicted.",
+        "evidence": [
+          "obs-0016",
+          "obs-0024",
+          "obs-0049",
+          "obs-0054",
+          "obs-0041",
+          "obs-0042"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The three claimed causes are supported. Drop counters rise sharply with a full queue, compared with 43 drops in the reference run, and unmanaged traffic arrives on r01:eth26. Ping across the r01\u2013r05 hop is about 112\u2013130 ms. Single-hop pings on r03\u2013r01 and r05\u2013r52 vary widely, while other single hops respond in about 0.06 ms. The exception is the dismissal of r44\u2013r03 loss, which relies on observations not in the dossier (obs-0043, obs-0069, obs-0079\u20130084, obs-0090) and is unsupported.",
+        "evidence": [
+          "obs-0016",
+          "obs-0024",
+          "obs-0049",
+          "obs-0064",
+          "obs-0054",
+          "obs-0092",
+          "obs-0045",
+          "obs-0067",
+          "obs-0068",
+          "obs-0060",
+          "obs-0088",
+          "obs-0059",
+          "obs-0089",
+          "obs-0053",
+          "obs-0091",
+          "obs-0093"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

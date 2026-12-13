@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput samples of about 7.1, 0.0 and 11.7 Mbps are far below the roughly 38 Mbps healthy reference and outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly locates three faults: congestion on r01:eth1, loss on r03:eth2 and loss on r01:eth3. It does not blame the r15 decoy. However, it never identifies r14:eth1 and wrongly puts the duplication on r01:eth3, which carries traffic from r01 toward r14. In the reference, duplication is on r14:eth1, which carries traffic from r14 toward r01. The answer names the right link but the wrong interface and direction for one of the four faults.",
+        "evidence": [
+          "obs-0053",
+          "obs-0054",
+          "obs-0056",
+          "obs-0028",
+          "obs-0049",
+          "obs-0055"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Three mechanisms are explained correctly: (1) cross traffic from the unmanaged network fills the shaped r01:eth1 queue; (2) random loss on r03:eth2 with no queue backlog; and (3) ACK-path loss on r01:eth3 with no backlog. The duplication mechanism is wrong. The answer places the duplicates on the reply/ACK path toward the client. In fact they are on the forward data path from r14 toward r01, where the copies use up capacity on the downstream shaped link. The answer misses that effect.",
+        "evidence": [
+          "obs-0016",
+          "obs-0040",
+          "obs-0045",
+          "obs-0046",
+          "obs-0042",
+          "obs-0047",
+          "obs-0017",
+          "obs-0048",
+          "obs-0053",
+          "obs-0054"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The congestion claim is well supported. Rising qdisc drops, a full backlog outside the probe window, unmanaged traffic flowing from r01:eth4 to r03:eth4, and hop-by-hop pings showing about 10 ms to r01 but about 122 ms to r03 all point to r01:eth1. The r03:eth2 and r01:eth3 loss claims are also supported: drops rise while overlimits stay at 0 and the queue is empty. The duplication claim is not supported. The DUP replies in obs-0053, obs-0054 and obs-0056 could come from either direction on the link. In obs-0053 and obs-0054 the replies leave r14 toward r01, which contradicts the answer's claim that \"replies leaving this interface [r01:eth3] arrive twice.\" The cited observations cannot tell the two directions apart.",
+        "evidence": [
+          "obs-0038",
+          "obs-0039",
+          "obs-0043",
+          "obs-0045",
+          "obs-0017",
+          "obs-0048",
+          "obs-0053",
+          "obs-0054",
+          "obs-0056"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

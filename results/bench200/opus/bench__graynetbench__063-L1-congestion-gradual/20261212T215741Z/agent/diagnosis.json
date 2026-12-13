@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r01:eth4",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is degraded beyond the 20% tolerance. Under the standard workload the healthy reference is about 38 Mbps with a loaded RTT of about 100 ms (obs-0001). Current probes measured 27.4, 25.3 and 3.3 Mbps (obs-0002, obs-0003, obs-0027), and in the last one loaded RTT rose to 123 ms. Neither endpoint is short of CPU or being throttled (obs-0006, obs-0007). Routing is as expected and symmetric: forward traffic goes r32 \u2192 r28 \u2192 r01 \u2192 r21 \u2192 r25, and return traffic takes the reverse path (obs-0004, obs-0005, obs-0008 to obs-0013), so routing is not the cause. The shared bottleneck is r01:eth4, the r01\u2192r21 link, which is the same queue the healthy reference tracks. Its qdisc showed 1838 drops, then 2062, then 2301 (obs-0016, obs-0022, obs-0028), compared with 105 in the whole reference window. Drops kept climbing even while no probe was running. Interface counters show heavy cross traffic from the unmanaged network on r01:eth9 (10.3.0.0/24). Its receive counter went from 325 MB to 352 MB to 458 MB (obs-0019, obs-0021, obs-0029), a steady rate of about 37 Mbps between probes. That traffic leaves through r01:eth4, whose sent bytes (about 753 MB) roughly equal the service bytes from r01:eth5 (about 430 MB) plus the eth9 traffic. It then exits r21 through eth7 to the unmanaged 10.4.0.0/24 network: r21 eth1 received about 820 MB and eth7 sent about 389 MB (obs-0026). Over about 22 seconds, r01:eth4 sent roughly 38.7 Mbps (obs-0022 to obs-0028), which is essentially the link's full capacity of about 40 Mbps, and most of it was unmanaged cross traffic. The other queues on the path showed no drops (obs-0014, obs-0015, obs-0017, obs-0018, obs-0023 to obs-0025). Conclusion: the client\u2192server flow is starved by competing unmanaged traffic that saturates the r01:eth4 (r01\u2013r21) backbone link, causing congestion drops and lower throughput.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0027",
+    "obs-0006",
+    "obs-0007",
+    "obs-0004",
+    "obs-0005",
+    "obs-0009",
+    "obs-0011",
+    "obs-0016",
+    "obs-0022",
+    "obs-0028",
+    "obs-0019",
+    "obs-0021",
+    "obs-0029",
+    "obs-0026",
+    "obs-0014",
+    "obs-0017"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "detected": true,
+  "component": "r11:eth3",
+  "mechanism": "multiple",
+  "explanation": "Throughput is degraded, not healthy. Two probes gave 9.3 and 9.4 Mbps, against a healthy reference of about 38 Mbps (obs-0001). The service allows 20% variation, so the floor is about 30 Mbps. Idle ping client to server is 10.2 ms (obs-0026), the same as the healthy idle RTT of 10.26 ms, so there is no added fixed delay. Loaded TCP RTT was 104-142 ms (obs-0002, obs-0057), against 47-99 ms in the reference, which is consistent with a standing queue.\n\nThere are two linked causes.\n\n1. Routing: the r11 to r05 backbone link is down. r11:eth1 shows operstate DOWN and r05:eth2 shows NO-CARRIER (obs-0028, obs-0030). BGP therefore sends traffic from r06 via r11 and r28 to r05 (r06, r11, r28, r05, r03, r25, r18, r21, r12, r27, r15, r13, r23, r02, r24; obs-0005, obs-0008, obs-0010, obs-0012, obs-0014, obs-0016, obs-0018, obs-0020, obs-0022, obs-0024, obs-0027). The detour uses the r11:eth3 to r28:eth1 link instead of the direct r11 to r05 link.\n\n2. Congestion: r11:eth3 is now the active bottleneck on that detour. Its queue shows a standing backlog of 133 KB (88 packets), heavy overlimits, and drops that grew from 97 to 106 between samples (obs-0043, obs-0058). r28:eth1 also shows overlimits rising (obs-0044, obs-0060). The loss at r11:eth3 holds the single TCP flow near 9.4 Mbps.\n\nOther hops are not the cause:\n- The drop and overlimit counters on r21:eth1 did not change between my two reads (obs-0049, obs-0059). That is consistent with the normal baseline queue that the healthy reference also recorded (obs-0001).\n- Interface error counters on the path are clean, and I found no other active drops.\n- Many mid-path queues on the forward path (r05, r03, r25, r18, r12, r27, r15, r13, r23, r02) return all-zero counters (obs-0045 to obs-0048, obs-0050 to obs-0056). Those routers' tc counters give no information.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0057",
+    "obs-0026",
+    "obs-0028",
+    "obs-0030",
+    "obs-0027",
+    "obs-0043",
+    "obs-0058",
+    "obs-0044",
+    "obs-0060",
+    "obs-0049",
+    "obs-0059",
+    "obs-0008",
+    "obs-0010",
+    "obs-0012"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r04:eth2",
+  "mechanism": "delay",
+  "explanation": "Throughput is down. Two standard-workload samples gave 15.9 and 20.1 Mbps with loaded TCP RTT of 300 and 247 ms (obs-0002, obs-0005). The healthy reference under the same workload is about 38 Mbps with loaded RTT of about 46\u2013101 ms (obs-0001). That is well outside the 20% tolerance. Routing is normal and the same in both directions: client\u2192r10\u2192r03(eth3)\u2192r04(eth7)\u2192r09\u2192server, and back via r04 eth2\u2192r03 eth5\u2192r10 (obs-0003, 0004, 0006\u20130009). So routing is not the cause. Neither endpoint is overloaded: CPU is near zero with no throttling (obs-0014, obs-0015). Idle ping from client to server is about 229 ms, against a normal of about 10 ms (obs-0018). Pinging hop by hop puts all the extra delay on the r03\u2013r04 link: client\u2192r10 is about 10 ms (obs-0019), r10\u2192r03 is under 1 ms (obs-0020), r04\u2192r09 is about 10\u201320 ms (obs-0022), and r09\u2192server is under 0.1 ms (obs-0023). But r03\u2194r04 pings take 200\u2013306 ms in both directions (obs-0021, obs-0027). Interface counters show no cross traffic on that link: the unmanaged edge ports r03:eth6 and r04:eth8 are nearly idle (obs-0016, obs-0026), so this is not congestion. At r04:eth2 (r04 toward r03, the ACK/return direction), the queue held a backlog of 193 small packets (about 18 KB) with 0 drops and 0 overlimits (obs-0025, later 13 packets in obs-0028). Packets were being held without any rate limiting, which fits an added fixed delay on that interface. In contrast, r03:eth3 shows the normal pattern of shaping overlimits and some drops with a backlog that drains (obs-0010, obs-0024, obs-0029), matching the reference behaviour (obs-0001). The extra ~200+ ms of RTT on the r03\u2013r04 hop slows the TCP window's growth and cuts single-flow throughput by about half. I've placed the fault at r04:eth2 on the r03\u2013r04 link. The round-trip measurements alone can't rule out that some of the delay is applied at r03:eth3, but the queue evidence points to r04:eth2.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0003",
+    "obs-0004",
+    "obs-0006",
+    "obs-0007",
+    "obs-0008",
+    "obs-0009",
+    "obs-0014",
+    "obs-0015",
+    "obs-0018",
+    "obs-0019",
+    "obs-0020",
+    "obs-0021",
+    "obs-0022",
+    "obs-0023",
+    "obs-0027",
+    "obs-0025",
+    "obs-0028",
+    "obs-0024",
+    "obs-0026",
+    "obs-0016"
+  ]
+}

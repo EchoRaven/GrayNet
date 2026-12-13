@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated probes measured about 12\u201314 Mbps against a healthy reference of about 38 Mbps, which is well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0030"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies both affected components, r01:eth1 toward r02 and r08:eth2 on the r08\u2013r09 link. Both match the reference. It also checks and clears r09:eth1 and the endpoints instead of blaming them.",
+        "evidence": [
+          "obs-0014",
+          "obs-0033",
+          "obs-0043",
+          "obs-0008",
+          "obs-0038",
+          "obs-0024",
+          "obs-0018",
+          "obs-0034"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The reordering mechanism on r08:eth2 is correct: some packets are delayed, which reorders the stream and causes spurious duplicate ACKs and retransmissions. For r01:eth1, however, the answer explicitly rules out queue overflow (\"these drops are not from a full queue\") and calls the drops random loss. The actual cause is a very short queue that overflows on bursts. This contradicts the reference for one of the two causes.",
+        "evidence": [
+          "obs-0014",
+          "obs-0033",
+          "obs-0043"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The cited r01:eth1 counters show drops rising (140\u2192198\u2192298) while the backlog is small (3\u20138 packets) and overlimits are zero. That pattern fits a tiny queue limit overflowing, so it does not support the claim of random, non-queue loss. The answer misreads its own evidence on this material claim. The bimodal pings across the r08\u2013r09 link do reasonably support the reordering claim.",
+        "evidence": [
+          "obs-0014",
+          "obs-0033",
+          "obs-0043",
+          "obs-0008",
+          "obs-0038",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

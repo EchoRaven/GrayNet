@@ -1,0 +1,72 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports real degradation. Three repeated probes gave about 14.86\u201314.87 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance, so this is degradation, not normal variation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0025",
+          "obs-0063"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r17:eth2 (the r17 to r19 egress) as the contended point, which matches the reference component. It dismisses r02:eth1 as not significant and does not blame any unrelated component.",
+        "evidence": [
+          "obs-0023",
+          "obs-0040",
+          "obs-0060",
+          "obs-0024",
+          "obs-0029"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies the cause as congestion. Steady unmanaged cross traffic enters on r17:eth4 and leaves toward r19:eth5, sharing the shaped r17:eth2 queue with the service flow and squeezing its share of the bottleneck. This matches the reference mechanism, and the claim that the traffic is steady is consistent with the reference. One minor inaccuracy: the answer says loaded RTT of 93\u2013113 ms falls within the reference range of 47\u2013101 ms, but the upper values exceed it. This does not affect the causal claim.",
+        "evidence": [
+          "obs-0042",
+          "obs-0059",
+          "obs-0023",
+          "obs-0060"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims:\n- **Throughput:** repeated probes show a steady deficit.\n- **Cross-traffic rate:** r17:eth4 rx grew by about 229 MB over about 74 s, roughly 25 Mbps of sustained load.\n- **Cross-traffic exit:** r19:eth5 tx is large.\n- **Queue counters:** r17:eth2 drops and overlimits keep rising, with a backlog of about 518 KB.\n- **Bandwidth arithmetic:** about 25 Mbps of cross traffic plus about 15 Mbps for the flow is consistent with a bottleneck near 40 Mbps, which distinguishes congestion from host limits (the endpoints are idle) and link errors.\n\nThere are some weaknesses. The path-tracing claims cite observation IDs that are not in the dossier, such as obs-0007, obs-0032 and obs-0039, so they cannot be verified. The ping interpretation is also loose: r19:eth2, which sits beyond the queue, showed about 0.15 ms. However, the core congestion evidence is sound.",
+        "evidence": [
+          "obs-0042",
+          "obs-0059",
+          "obs-0029",
+          "obs-0023",
+          "obs-0026",
+          "obs-0040",
+          "obs-0060",
+          "obs-0061",
+          "obs-0062",
+          "obs-0050"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

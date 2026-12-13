@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two probes gave about 18.5 and 18.8 Mbps, against healthy runs of about 38 Mbps. That is far outside the 20% tolerance, so the answer correctly reports degraded service even though the network is reachable.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0041"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r16:eth2 (the r16\u2013r21 link), which matches the reference. r16 receives about 131.9k packets on eth1 but sends only about 131.4k on eth2. The r16:eth2 qdisc drops rose from 606 to 672 during a probe, while r09:eth4 stayed at its baseline of 112, so the answer rules out that interface. The hop-by-hop path citations (obs-0007 to obs-0024) are not in the dossier, so the claim that every other hop is clean is unverified. The cited counters still place the fault at r16:eth2.",
+        "evidence": [
+          "obs-0025",
+          "obs-0037",
+          "obs-0042",
+          "obs-0022",
+          "obs-0043"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer says the r16:eth2 egress drops packets with zero backlog (so these are not tail drops from a full queue) and that this loss keeps TCP's congestion window small. Loaded RTT is low (about 14 ms against about 100 ms healthy), which rules out a standing queue. This matches the reference's packet_loss alias and its signature: drops rise while backlog stays near zero. Calling the loss 'random' is an unsupported label. The rising overlimits counter points to rate enforcement (a policer). The causal chain is still right.",
+        "evidence": [
+          "obs-0002",
+          "obs-0041",
+          "obs-0006",
+          "obs-0037",
+          "obs-0042"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. ss output shows retransmissions and a small cwnd/ssthresh of 19. Endpoint CPU is negligible with no throttling, so endpoint overload is ruled out. The r16:eth2 qdisc drops rose during a probe with zero backlog, and the r09:eth4 drops did not change. Some side claims (the full path trace, and that every other hop forwards cleanly) rely on observations missing from the dossier. The 'random' label is not backed by the evidence. Neither gap undermines the core diagnosis.",
+        "evidence": [
+          "obs-0004",
+          "obs-0005",
+          "obs-0006",
+          "obs-0025",
+          "obs-0037",
+          "obs-0042",
+          "obs-0022",
+          "obs-0043"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degradation. Repeated probes measured about 14.9\u201315.1 Mbps against a healthy reference of about 38 Mbps under the same workload, a drop of roughly 60%, well outside the 20% tolerance. It also correctly compares idle RTT with idle RTT and loaded RTT with loaded RTT. Minor error: it cites four probe values when only three probes were supplied.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0004",
+          "obs-0042",
+          "obs-0039"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r17:eth2 (the r17\u2013r19 link), which matches the reference. It traces the forward path from interface byte counters and a route lookup, showing the service crosses r14\u2192r17\u2192r19. It treats the BGP tie-break as baseline behaviour, not a separate fault, and does not blame any unrelated component.",
+        "evidence": [
+          "obs-0019",
+          "obs-0020",
+          "obs-0021",
+          "obs-0028",
+          "obs-0035",
+          "obs-0022",
+          "obs-0023"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies congestion from competing unmanaged traffic as the cause. About 24.8 Mbps enters at r17:eth4, leaves over r17:eth2, and exits at r19:eth5. The traffic is steady across the 38.75 s and 79.7 s intervals, consistent with the answer's 'steady' claim. One error: the answer describes the link as roughly 30 Mbps, which conflicts with the healthy 38 Mbps through the same link. This does not undermine the congestion diagnosis, because about 40 Mbps minus about 25 Mbps of cross-traffic matches the roughly 15 Mbps the service gets.",
+        "evidence": [
+          "obs-0020",
+          "obs-0031",
+          "obs-0043",
+          "obs-0021",
+          "obs-0025",
+          "obs-0032",
+          "obs-0044"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated r17 interface samples show a steady 24.8 Mbps arriving on eth4. The roughly 329 MB received on r17:eth4 matches the roughly 329 MB sent on r19:eth5, which ties the cross-traffic to the bottleneck link. Repeated tc samples show a persistent backlog and rising drops and overlimits on r17:eth2. Probe results and resource probes rule out endpoint CPU limits. Counters on the alternative r24/r23 path rule out a different route. Together these distinguish cross-traffic congestion from plausible alternatives.",
+        "evidence": [
+          "obs-0020",
+          "obs-0031",
+          "obs-0043",
+          "obs-0021",
+          "obs-0025",
+          "obs-0032",
+          "obs-0044",
+          "obs-0040",
+          "obs-0041",
+          "obs-0035",
+          "obs-0036"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two probes measured about 19\u201321 Mbps, against a repeated healthy reference of about 38 Mbps. Loaded TCP RTT was about 284\u2013333 ms, against about 97\u201399 ms in the healthy reference.",
+        "evidence": [
+          "obs-0002",
+          "obs-0003",
+          "obs-0053"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r14:eth1, the egress toward r01, which matches the reference component. It describes this as the return (ACK) direction of the client-to-server flow. It does not blame any other component: it mentions forward-path drops at r11:eth1 and r27:eth2 but explicitly does not call them a fault.",
+        "evidence": [
+          "obs-0007",
+          "obs-0076",
+          "obs-0010",
+          "obs-0041"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a large fixed added delay of about 250 ms on the return path. It explains how this hurts throughput: late ACKs stretch the ACK clock and the sending window. This matches the reference mechanism. It also argues that this is fixed delay rather than queueing, because minrtt is 260 ms and repeated pings vary very little.",
+        "evidence": [
+          "obs-0057",
+          "obs-0062",
+          "obs-0076"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. Idle end-to-end RTT is a stable 260 ms in both directions. Hop-by-hop pings along the path are low, while r01 to 10.200.4.2 is a steady 250 ms. The TCP socket shows minrtt of 260 ms. r14:eth1 holds a backlog of small packets (about 66 bytes each, ACK-sized) with no drops, while r01:eth2 shows no backlog; this separates the two directions of that link. Endpoint CPU probes rule out overload at the hosts. There are two small inaccuracies. The answer leaves out the one-off 72 ms first probe at r27 (obs-0070), and it cites obs-0035 (r13's forward route) as reverse-path evidence. Neither changes the conclusion.",
+        "evidence": [
+          "obs-0056",
+          "obs-0062",
+          "obs-0064",
+          "obs-0063",
+          "obs-0075",
+          "obs-0076",
+          "obs-0057",
+          "obs-0010",
+          "obs-0041",
+          "obs-0058",
+          "obs-0059"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

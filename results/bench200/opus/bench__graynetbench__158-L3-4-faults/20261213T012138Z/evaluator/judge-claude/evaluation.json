@@ -1,0 +1,91 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes (0, 6.5, 6.5, 1.8 Mbps) are far below the ~38 Mbps healthy reference, correctly identifying degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0034",
+          "obs-0055"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names r01:eth3 (congestion) plus r18:eth1, r11:eth6 and r11:eth1 (loss), matching all four reference locations. Route lookups confirm each is on the forward or return path. No healthy component is blamed.",
+        "evidence": [
+          "obs-0005",
+          "obs-0007",
+          "obs-0008",
+          "obs-0009",
+          "obs-0010",
+          "obs-0011",
+          "obs-0006",
+          "obs-0015",
+          "obs-0014",
+          "obs-0016",
+          "obs-0019"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies cross-traffic congestion that fills the r01:eth3 queue intermittently; the observed pause in drops and backlog supports the time claim. Identifies backlog-free random loss on the other three interfaces and correctly says the r11:eth1 loss affects ACKs on the return path.",
+        "evidence": [
+          "obs-0028",
+          "obs-0033",
+          "obs-0035",
+          "obs-0053",
+          "obs-0059",
+          "obs-0040",
+          "obs-0041",
+          "obs-0042"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Repeated qdisc snapshots show r01:eth3 at about 560 KB backlog with drops rising from 31k to 59k (versus 63 in the reference). Rising r01:eth6 receive bytes and large r11:eth7 transmit counters show unmanaged traffic crossing the r01-r11 link. Drop counters on r18:eth1, r11:eth6 and r11:eth1 rise by about 1-2% with zero backlog and zero overlimits. Off-path queues show no drops, and resource probes rule out endpoint overload.",
+        "evidence": [
+          "obs-0023",
+          "obs-0024",
+          "obs-0032",
+          "obs-0036",
+          "obs-0060",
+          "obs-0030",
+          "obs-0031",
+          "obs-0050",
+          "obs-0051",
+          "obs-0052",
+          "obs-0056",
+          "obs-0057",
+          "obs-0058",
+          "obs-0045",
+          "obs-0046",
+          "obs-0047",
+          "obs-0038",
+          "obs-0039"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

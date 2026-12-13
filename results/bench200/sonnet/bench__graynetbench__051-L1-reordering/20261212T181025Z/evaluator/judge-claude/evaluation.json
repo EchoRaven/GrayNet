@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two repeated probes give about 2.3 and 1.8 Mbps against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance, so service is degraded even though it is reachable.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0046"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth3 (the r11\u2013r30 link), which matches the reference and its alias. The route on r11 shows that traffic to the server leaves through eth3. Pings over the r11\u2013r30 link itself show the 30 ms delay, which places the fault on that link. Other components are not blamed.",
+        "evidence": [
+          "obs-0019",
+          "obs-0057",
+          "obs-0061",
+          "obs-0062"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies delay that hits only some packets on r11:eth3. That delay reorders TCP segments and triggers spurious retransmissions, which explains very low throughput with a low loaded RTT. This matches the reference. The claimed time pattern (only some pings delayed) agrees with the ping data, and the answer correctly labels the reordering step as an inference.",
+        "evidence": [
+          "obs-0057",
+          "obs-0061",
+          "obs-0002",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations back the main claims. Pings over the r11\u2013r30 link show the 30 ms delay directly. Loaded RTT is about 24\u201326 ms against a healthy loaded RTT of about 100 ms, and the r16:eth2 drop count is unchanged, so congestion is ruled out. Client and server CPU are idle, so the endpoints are ruled out. The r11:eth3 counters show no drops and no overlimits, which fits delay rather than queue loss. Some IDs cited in the explanation (for example obs-0055 and obs-0016) are not in the dossier, so those claims were not counted. The link-local ping evidence is still enough to support the conclusion.",
+        "evidence": [
+          "obs-0057",
+          "obs-0061",
+          "obs-0062",
+          "obs-0026",
+          "obs-0001",
+          "obs-0008",
+          "obs-0009",
+          "obs-0021",
+          "obs-0044",
+          "obs-0047",
+          "obs-0049"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

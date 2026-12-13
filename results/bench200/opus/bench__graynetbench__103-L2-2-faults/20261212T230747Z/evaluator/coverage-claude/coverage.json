@@ -1,0 +1,88 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r24:eth1 toward r23, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "A large added delay on r23:eth1 toward r22, which carries only the return path, so acknowledgments come back late."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r24:eth1",
+      "mechanism": "delay",
+      "explanation": "Throughput is clearly degraded. Four probes measured 13.8, 18.7, 14.8 and 14.2 Mbps (obs-0002, obs-0005, obs-0020, obs-0046). The healthy reference under the same workload is about 38 Mbps with a loaded TCP RTT of about 99 ms (obs-0001). Loaded TCP RTT is now 337\u2013400 ms.\n\nPaths: traffic to the server goes r07\u2192r08\u2192r09\u2192r02\u2192r03\u2192r25\u2192r24 (obs-0003, 0006, 0007, 0008). Replies and ACKs come back r24\u2192r23\u2192r22\u2192r02\u2192r09\u2192r08\u2192r07 (obs-0004, 0009, 0008). Even with no load, the client's TCP socket shows a minimum RTT of 310 ms (obs-0049) and idle ping to the server is 310\u2013415 ms (obs-0024). Normal idle RTT is about 10 ms.\n\nHop-by-hop pings place the delay on the return path:\n- On the outbound path, r08, r02, r03, r25 and r22 all answer in about 10 ms (obs-0023, 0027, 0028, 0029, 0037), and r02\u2192r22 is under 0.1 ms (obs-0042).\n- r22\u2194r23 has a constant 150 ms RTT (obs-0041). Client\u2192r23 is 160 ms (obs-0031, obs-0032).\n- r23\u2194r24 has a constant 150 ms RTT (obs-0040).\n- Client\u2192r24 (10.200.128.1) is a constant 310 ms (obs-0030). Its request travels the clean r03/r25 path, and the reply returns r24\u2192r23\u2192r22. So both 150 ms delays lie in the return direction.\n- Putting these together: one 150 ms delay is on r24\u2192r23 (r24:eth1 egress), and a second, separate 150 ms delay is on r23\u2192r22 (r23:eth1 egress). A delay inside r23 itself would add only 150 ms to the r24 reply, not the 300 ms observed.\n- These are fixed delays (jitter below 0.5 ms), not queueing: r24:eth1 and r23:eth1 show no backlog or drops (obs-0033, obs-0039).\n\nBecause the return path carries the ACKs, the round trip grows from about 10 ms to about 310 ms idle. The single TCP flow therefore cannot fill the pipe and settles near 14 Mbps.\n\nThings I ruled out as the root cause:\n- The endpoints are not overloaded (obs-0025, obs-0026).\n- There is no cross-traffic: r02:eth7 and r07:eth4 are idle (obs-0017, obs-0043).\n- The r02:eth2 bottleneck is the normal one from the reference. It drops packets because TCP overshoots more with the much larger round trip, not because its capacity changed. It carries less than half its reference rate (obs-0044, obs-0047).\n- r07:eth2 drops only a few packets per probe (obs-0021, obs-0048).\n\nSummary: two delay faults, one at r24:eth1 (r24\u2192r23) and one at r23:eth1 (r23\u2192r22), together add about 300 ms to the return path.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0020",
+        "obs-0046",
+        "obs-0004",
+        "obs-0009",
+        "obs-0008",
+        "obs-0024",
+        "obs-0049",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0037",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0033",
+        "obs-0039",
+        "obs-0025",
+        "obs-0026",
+        "obs-0043",
+        "obs-0044",
+        "obs-0047"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer says a fixed 150 ms delay sits on r24:eth1 egress (r24\u2192r23) in the return direction, and that it delays the ACKs."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names a second, separate 150 ms delay on r23:eth1 egress (r23\u2192r22), also on the return path."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer brings up r02:eth2 drops, r07:eth2 drops, the endpoints and cross-traffic only to rule them out. It does not blame them as causes.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2161,
+      "cached_input_tokens": 1786,
+      "output_tokens": 349,
+      "total_input_tokens": 3949,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.018150200000000002
+    }
+  }
+}

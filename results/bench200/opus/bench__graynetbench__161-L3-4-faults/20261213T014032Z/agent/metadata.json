@@ -1,0 +1,312 @@
+{
+  "driver": "claude-code",
+  "model": "opus",
+  "reasoning_effort": "high",
+  "timeout_seconds": 900,
+  "max_tool_calls": 150,
+  "estimated_cost_usd": 0.5853628000000001,
+  "tool_definitions": [
+    {
+      "type": "function",
+      "function": {
+        "name": "network_inventory",
+        "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "run_command",
+        "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "string",
+              "enum": [
+                "r01",
+                "r02",
+                "r03",
+                "r04",
+                "r05",
+                "r06",
+                "r07",
+                "r08",
+                "r09",
+                "r10",
+                "r11",
+                "r12",
+                "r13",
+                "r14",
+                "r15",
+                "r16",
+                "r17",
+                "r18",
+                "r19",
+                "r20",
+                "r21",
+                "r22",
+                "r23",
+                "r24",
+                "r25",
+                "r26",
+                "r27",
+                "r28",
+                "r29",
+                "r30",
+                "r31",
+                "r32",
+                "r33",
+                "r34",
+                "r35",
+                "r36",
+                "r37",
+                "r38",
+                "r39",
+                "r40",
+                "r41",
+                "r42",
+                "r43",
+                "r44",
+                "r45",
+                "r46",
+                "r47",
+                "r48",
+                "r49",
+                "r50",
+                "r51",
+                "r52",
+                "r53",
+                "r54",
+                "r55",
+                "r56",
+                "r57",
+                "r58",
+                "r59",
+                "r60",
+                "r61",
+                "r62",
+                "r63",
+                "user-client",
+                "user-server"
+              ]
+            },
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "node",
+            "argv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "throughput_probe",
+        "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "healthy_reference",
+        "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "resource_probe",
+        "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "string",
+              "enum": [
+                "user-client",
+                "user-server"
+              ]
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "answer_schema_sha256": "abf387782598bd670acb4fac488da1211f19f7f556e0334816720c5518b64892",
+  "tool_definitions_sha256": "dcf1d976ee10cef5354f0059d8c1e9d200fc2630d8acb497ddc2f180439bb8e4",
+  "runtime_sha256": "916d191361f3e747714f840c2ca7e09e47782e6f0945b417ba73e97f6370a415",
+  "environment_sha256": "8c1d2edc5f02dc0778a06b5fc7c741b08e09612d6274e2c7029b7115daf6c3ab",
+  "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+  "claude_code_version": "2.1.326 (Claude Code)",
+  "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+  "status": "completed",
+  "container_name": "graynet-agent-b6e57b5476dd",
+  "provider_hosts": [
+    "api.anthropic.com"
+  ],
+  "isolation": {
+    "user": "1000:1000",
+    "read_only_root": true,
+    "privileged": false,
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_options": [
+      "no-new-privileges"
+    ],
+    "networks": [
+      "graynet-agent-net-b6e57b5476dd"
+    ],
+    "mounts": [
+      {
+        "destination": "/run/graynet",
+        "writable": false
+      },
+      {
+        "destination": "/workspace",
+        "writable": false
+      }
+    ]
+  },
+  "exit_code": 0,
+  "duration_seconds": 169.05006360821426,
+  "cleanup_errors": [],
+  "event_count": 224,
+  "resolved_model": "claude-opus-5-5",
+  "agent_tools": [
+    "StructuredOutput",
+    "mcp__network__healthy_reference",
+    "mcp__network__network_inventory",
+    "mcp__network__resource_probe",
+    "mcp__network__run_command",
+    "mcp__network__throughput_probe"
+  ],
+  "evidence_audit": {
+    "passed": true,
+    "references": [
+      "obs-0001",
+      "obs-0002",
+      "obs-0003",
+      "obs-0004",
+      "obs-0046",
+      "obs-0005",
+      "obs-0007",
+      "obs-0011",
+      "obs-0015",
+      "obs-0019",
+      "obs-0006",
+      "obs-0008",
+      "obs-0012",
+      "obs-0016",
+      "obs-0010",
+      "obs-0013",
+      "obs-0035",
+      "obs-0041",
+      "obs-0042",
+      "obs-0044",
+      "obs-0047",
+      "obs-0054",
+      "obs-0020",
+      "obs-0032",
+      "obs-0036",
+      "obs-0048",
+      "obs-0053",
+      "obs-0055",
+      "obs-0025",
+      "obs-0034",
+      "obs-0031",
+      "obs-0026",
+      "obs-0023",
+      "obs-0039",
+      "obs-0052"
+    ],
+    "invalid_references": [],
+    "duplicate_references": false,
+    "observed_tools": [
+      "healthy_reference",
+      "throughput_probe",
+      "run_command",
+      "throughput_probe",
+      "throughput_probe",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command",
+      "run_command"
+    ],
+    "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+  },
+  "visibility_audit": {
+    "passed": true,
+    "findings": [],
+    "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+  },
+  "tool_calls": 55,
+  "successful_tool_calls": 55,
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 46156,
+    "cached_input_tokens": 418474,
+    "output_tokens": 13538,
+    "total_input_tokens": 464662,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "num_turns": 57,
+    "list_cost_usd": 0.5853628000000001
+  }
+}

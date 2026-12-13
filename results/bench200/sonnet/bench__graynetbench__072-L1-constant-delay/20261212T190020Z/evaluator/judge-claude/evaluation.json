@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Measured throughput was 26.2 Mbps, about 31% below the healthy reference of about 38 Mbps, which is outside the 20% tolerance. Loaded RTT and idle RTT were also both far above their references.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0040"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r04:eth1, on the r04\u2013r18 link, which matches the reference component and its alias. It does not blame r06:eth2 or r29:eth1, which it explicitly calls unsupported as independent faults.",
+        "evidence": [
+          "obs-0007",
+          "obs-0048",
+          "obs-0049",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies a constant added delay of about 200 ms. It is visible in idle pings, so it is not queueing from the workload. The answer explains that this delay inflates TCP RTT and so limits single-flow throughput, which matches the reference delay mechanism.",
+        "evidence": [
+          "obs-0040",
+          "obs-0049",
+          "obs-0051",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the core claims:\n- Idle RTT is about 10 ms to r29 and to r04 (10.200.36.1), then jumps to about 210 ms at r18 (10.200.28.2).\n- Later hops stay at about 210 ms with no loss.\n- A direct ping from r04 to r18 measures about 200 ms.\n- The route lookup confirms that r04 forwards to the server via eth1.\nTaken together, this rules out loss and congestion elsewhere as the main cause.\n\nSome side claims are weak or unsupported:\n- obs-0004, obs-0012, obs-0041 and obs-0042 are referenced but not in the dossier.\n- The claim of zero interface errors is not shown in any observation.\n- The 'standing backlog' on r04:eth1 is only 2 packets.\nThese are peripheral and do not undermine the main diagnosis.",
+        "evidence": [
+          "obs-0048",
+          "obs-0049",
+          "obs-0050",
+          "obs-0045",
+          "obs-0046",
+          "obs-0047",
+          "obs-0051",
+          "obs-0007",
+          "obs-0052",
+          "obs-0053"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput probes measured about 0\u20133.8 Mbps against a healthy reference of about 38 Mbps, and idle RTT was about 160 ms against about 10 ms normally.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0006",
+          "obs-0058",
+          "obs-0071",
+          "obs-0003"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "It correctly names r16:eth3 (the r16\u2013r56 return path) and r44:eth1 toward r25. It misses the duplication fault on r12:eth3 toward r36. It also explicitly clears r36:eth4, which is one of the real faults (bursts of unmanaged cross traffic congesting that link).",
+        "evidence": [
+          "obs-0044",
+          "obs-0048",
+          "obs-0063",
+          "obs-0073"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "It gives the right mechanism for the return-path delay that slows ACKs, and for the random loss on r44:eth1. It says nothing about packet duplication. It claims the intermittent cross-traffic congestion on r36:eth4 is not a cause because the unmanaged traffic stopped during one probe, but the reference says those periodic bursts do degrade the service. That is a false causal claim.",
+        "evidence": [
+          "obs-0075",
+          "obs-0076",
+          "obs-0067",
+          "obs-0074",
+          "obs-0069",
+          "obs-0072"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The delay claim is well supported: per-hop pings rise from about 10 ms to 160 ms at r16:eth3, pings across the r16\u2013r56 link take about 150 ms, and route lookups show the return path goes through it. The loss claim is supported by r44:eth1 drop counts that rise under load with no backlog. The claim clearing r36:eth4 is not supported. It rests on one quiet window (obs-0069/0072). Meanwhile, the cumulative counters on r36:eth4 show 78,747 drops, compared with 63 drops during the healthy reference run, which points to more congestion, not less. The answer offers no evidence on duplication.",
+        "evidence": [
+          "obs-0044",
+          "obs-0043",
+          "obs-0048",
+          "obs-0038",
+          "obs-0075",
+          "obs-0076",
+          "obs-0063",
+          "obs-0074",
+          "obs-0069",
+          "obs-0072",
+          "obs-0073",
+          "obs-0001"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

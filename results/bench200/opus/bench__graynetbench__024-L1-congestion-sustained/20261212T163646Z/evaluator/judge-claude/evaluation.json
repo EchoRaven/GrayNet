@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~15 Mbps versus a ~38 Mbps healthy reference under the same workload clearly show degraded throughput, well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0045"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r17:eth2 (r17->r19 link), matching the reference; obs-0018 shows r17 forwards toward 10.2.0.2 via eth2, and r02:eth1 is shown clean rather than blamed.",
+        "evidence": [
+          "obs-0018",
+          "obs-0032",
+          "obs-0044",
+          "obs-0048"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Explains congestion: steady ~25 Mbps of cross traffic from the unmanaged network on r17:eth4 shares the shaped r17:eth2 link (~33 Mbps egress, rising drops), leaving ~15 Mbps for the service flow. The 'steady' claim matches the reference and the counter deltas.",
+        "evidence": [
+          "obs-0041",
+          "obs-0043",
+          "obs-0047",
+          "obs-0042",
+          "obs-0046",
+          "obs-0059"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Counter deltas show ~24.8 Mbps entering r17:eth4 both without the probe (obs-0041 to obs-0043) and with it (obs-0043 to obs-0047). r17:eth2 tx (~488 MB) roughly equals eth1 rx + eth4 rx, so the cross traffic exits via eth2. r19:eth5 counters match r17:eth4 and confirm the exit point. Drops on r17:eth2 rise at ~33 Mbps egress. Idle ping, endpoint CPU and r02:eth1 rule out alternatives. Some path and clean-hop claims cite observations that were not supplied, but these are not essential to the core diagnosis.",
+        "evidence": [
+          "obs-0041",
+          "obs-0043",
+          "obs-0047",
+          "obs-0059",
+          "obs-0032",
+          "obs-0042",
+          "obs-0046",
+          "obs-0049",
+          "obs-0006",
+          "obs-0007",
+          "obs-0044",
+          "obs-0048"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

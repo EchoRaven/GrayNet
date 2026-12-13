@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports serious degradation. Repeated probes measured about 0.63, 0 and 0 Mbps, compared with a healthy reference of about 38 Mbps. It also notes that basic reachability still works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0009",
+          "obs-0022"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty interfaces from the reference: r04:eth1 toward r03 and r02:eth1 toward r01. It uses the route lookups to place both on the forward path. It clears the endpoints and r03:eth1 instead of blaming them.",
+        "evidence": [
+          "obs-0004",
+          "obs-0005",
+          "obs-0011",
+          "obs-0013",
+          "obs-0012",
+          "obs-0025",
+          "obs-0007",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer reports two separate faults: (1) packet loss at r04:eth1, not caused by a full queue, and (2) packet reordering at r02:eth1 that causes unnecessary retransmissions and cuts TCP throughput. This matches the reference's 'multiple' diagnosis. The answer calls the loss 'random' instead of bursty, but that is a minor characterization and does not contradict the cause. The intermittent-delay pattern it describes for r02 matches the cited pings.",
+        "evidence": [
+          "obs-0011",
+          "obs-0023",
+          "obs-0026",
+          "obs-0037",
+          "obs-0038"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "For r04:eth1, the queue counters show drops rising while overlimits stay at 0 and the backlog stays empty. That supports packet loss rather than a full queue. For r02:eth1, the ping tests isolate the delay to the r02\u2192r01 hop: pings to r03 and r02 stay steady at about 10 ms, while pings that cross r02\u2192r01 sometimes take 20\u201330 ms, and the r03\u2192r02 hop is clean. The client's TCP counters show reordering, reord_seen and dsack_dups, which supports reordering as the cause of the extra retransmissions. r03:eth1's drop count stays at the reference value of 43, which helps rule out congestion there.",
+        "evidence": [
+          "obs-0011",
+          "obs-0023",
+          "obs-0012",
+          "obs-0025",
+          "obs-0029",
+          "obs-0033",
+          "obs-0034",
+          "obs-0035",
+          "obs-0037",
+          "obs-0038",
+          "obs-0026",
+          "obs-0013",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

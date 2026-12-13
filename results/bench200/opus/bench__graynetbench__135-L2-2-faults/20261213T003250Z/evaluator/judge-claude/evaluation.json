@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes show ~16-19 Mbps vs ~38 Mbps healthy reference and idle RTT ~260 ms vs ~10 ms, clearly degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0041",
+          "obs-0045"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The r01-r03 link is an accepted location for the delay, but the answer gives no location for the duplication fault on the r05:eth1/r01:eth4 link. It also puts the delay on the r01:eth2 forward exit queue, based only on drop counts that are normal for that queue.",
+        "evidence": [
+          "obs-0046",
+          "obs-0049",
+          "obs-0032",
+          "obs-0043",
+          "obs-0001"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer reports only added delay and omits the packet duplication that uses up capacity, even though duplicates appear in its own cited pings. It also claims the delay is on the forward path without support.",
+        "evidence": [
+          "obs-0045",
+          "obs-0049",
+          "obs-0046"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The single-link pings support a ~250 ms delay on r01-r03. However, the cited obs-0045 and obs-0049 show DUP! replies that the explanation ignores, and the choice of r01:eth2 rests on drop counts that the healthy reference shows are normal. The answer admits ping cannot tell which direction adds the delay.",
+        "evidence": [
+          "obs-0045",
+          "obs-0049",
+          "obs-0046",
+          "obs-0001",
+          "obs-0032",
+          "obs-0043"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,87 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bit corruption on r22:eth1: damaged packets are discarded at the receiving side without counting as queue drops. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r16:eth2",
+      "mechanism": "packet_loss",
+      "explanation": "The client-to-server service is degraded, and the cause is packet loss on the ingress of r16:eth2 (the r22:eth1 to r16:eth2 link, 10.200.144.0/30).\n\nDegradation is real and repeatable. Four throughput probes gave 6.27, 6.79, 5.95 and 7.06 Mbps (obs-0003, obs-0073, obs-0074, obs-0084). The healthy reference is 37.7 to 38.1 Mbps (obs-0001), so every sample is far below the 20% band (about 30 Mbps). Loaded TCP RTT is 11.0 to 12.2 ms, against 43 to 100 ms in the healthy reference. Low RTT with low throughput means the flow is not filling any queue; it is being cut back by loss, not limited by queueing.\n\nEndpoints are not the cause. Both hosts use 0 CPU cores with no throttling (obs-0007, obs-0008), and their qdiscs are empty with no drops (obs-0048, obs-0051).\n\nThe loss signature is on r16:eth2. Ingress drops on that interface grew across the session and are the only drops on the forward path: 24 (obs-0028), 35 (obs-0057), 58 (obs-0080), 63 (obs-0087). The growth coincides with the throughput probes. Other forward-path interfaces show zero drops (r14 at obs-0063, r32 and r26 at obs-0064 and obs-0065, r22 and r35 at obs-0026 through obs-0029). The one exception is a static 41 drops on the r09:eth2 shaper, which matches the healthy reference and has no backlog now (obs-0039, obs-0091), so it is not the current fault. Some counts are approximate because the counters are sampled sequentially. The loss rate is small in absolute terms, roughly 0.1 to 0.5% of packets during probes, so the exact mechanism (an ingress filter or policer dropping excess) cannot be confirmed with the allowed tools.\n\nThe link itself is not dropping packets. On quiet samples, r22:eth1 TX equals r16:eth2 RX exactly (obs-0079, obs-0080), and r16:eth3 TX equals r35:eth4 RX exactly (obs-0081, obs-0082). The reverse ACK path is loss-free: user-client RX equals user-server TX exactly (obs-0049, obs-0050).\n\nCongestion and routing are ruled out. No backbone queue is building: backlogs are 0 on r09:eth2 and r13:eth2 (obs-0039, obs-0040). The forward route is the shortest-hop path and is the only exit from the r13 cluster through r22 to r16 (route tables obs-0013, obs-0020 to obs-0025, obs-0033, obs-0037, obs-0047). The healthy reference uses the same r09:eth2 segment, so no routing change explains the drop.\n\nCaveat: loss at this rate alone does not fully reproduce a 6 to 7 Mbps ceiling under standard TCP, so I expect bursty losses and timeouts to contribute. Ingress policing that drops excess traffic on r16:eth2 would produce the same observations and points to the same component.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0073",
+        "obs-0074",
+        "obs-0084",
+        "obs-0007",
+        "obs-0008",
+        "obs-0028",
+        "obs-0057",
+        "obs-0080",
+        "obs-0087",
+        "obs-0079",
+        "obs-0081",
+        "obs-0082",
+        "obs-0049",
+        "obs-0050",
+        "obs-0063",
+        "obs-0064",
+        "obs-0065",
+        "obs-0026",
+        "obs-0027",
+        "obs-0029",
+        "obs-0039",
+        "obs-0040",
+        "obs-0091",
+        "obs-0013",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0033",
+        "obs-0037",
+        "obs-0047"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer blames r16:eth2 ingress, which is the receiving end of the r22:eth1\u2013r16:eth2 link (10.200.144.0/30). It names packet loss there as the mechanism: drops at the receiving interface that are not queue overflow, and it explicitly rules out queue overflow and congestion. That matches the signature of corruption discarded on receipt. It also floats an ingress policer as a possibility, but it says the exact mechanism cannot be confirmed, and its main claim is ingress loss on that hop."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r16:eth2, the far end of the faulty link. It mentions r09:eth2, the endpoints and the backbone queues only to rule them out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2188,
+      "cached_input_tokens": 1786,
+      "output_tokens": 850,
+      "total_input_tokens": 3976,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.028305199999999996
+    }
+  }
+}

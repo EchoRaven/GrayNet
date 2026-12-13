@@ -1,0 +1,71 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated probes gave 1.04, 2.15 and 6.80 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0038"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Two components are correct: r23:eth3 and r22:eth4. The answer misses the duplication on r08:eth4 toward r17 and the corruption on r04:eth2 toward r07 on the return path. It also explicitly calls r08:eth4 clean, which clears a faulty component. Its claim that the return path is clean rests on qdisc drop counters, and those counters cannot show corruption.",
+        "evidence": [
+          "obs-0026",
+          "obs-0039",
+          "obs-0032",
+          "obs-0040",
+          "obs-0023",
+          "obs-0041"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer explains loss without a queue backlog on two links, which is right for those two faults. It labels the case 'multiple' but explains only two of the four mechanisms. It says nothing about duplication using capacity on the downstream shaped link, or about ACK corruption on the return path. It also credits all of the throughput collapse to the two loss points, so the causal account is incomplete and partly wrong.",
+        "evidence": [
+          "obs-0010",
+          "obs-0026",
+          "obs-0039",
+          "obs-0032",
+          "obs-0040"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Before-and-after drop counters with zero backlog support the loss claims at r23:eth3 and r22:eth4. Other material claims are not supported. The answer cites several observations for its route and 'exact reverse' return-path claims that are not in the dossier: obs-0007, 0008, 0009, 0011, 0012, 0013, 0014, 0016, 0017, 0019, 0020, 0021, 0022, 0037, 0043, 0044, 0045, 0046, 0049, 0050 and 0051. It uses zero qdisc drops to declare r08:eth4 and the return path clean, but qdisc drops cannot rule out duplication or corruption. It also ignores contrary evidence: obs-0010 shows very high dsack_dups (253 and 237), which points to duplication rather than pure loss. In addition, r08:eth4 sent more packets during the probe than r23:eth3 did (5064 vs 4704).",
+        "evidence": [
+          "obs-0010",
+          "obs-0023",
+          "obs-0041",
+          "obs-0026",
+          "obs-0039",
+          "obs-0047",
+          "obs-0048"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

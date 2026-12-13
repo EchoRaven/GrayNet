@@ -1,0 +1,95 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Intermittent bursts of competing traffic congest the shaped link r35:eth2; the service recovers between bursts. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r35:eth2",
+      "mechanism": "congestion",
+      "explanation": "Service degradation is real and intermittent. Six loaded throughput probes gave 0.76, 37.96, 23.68, 18.22, 0.0 and 30.61 Mbps, against a healthy reference of 37.9 to 38.1 Mbps (obs-0001, obs-0003, obs-0033, obs-0038, obs-0039, obs-0043, obs-0044). The 30.4 Mbps floor (80% of reference) was missed in 4 of 6 samples, and loaded RTT swung between 22 and 125 ms. The forward path from r21 to r28 is r21, r12, r40, r34, r19, r16, r35, r05, r39, r24, r32, r13, r17, r28. Every hop carries the same service byte count, and there are no interface errors or drops on any path interface (obs-0007 to obs-0019). The one queue with activity is r35:eth2, the egress toward r05. Its backlog sits at the 561,694-byte cap (obs-0020, obs-0037, obs-0046), and its drop counter rose from 51,902 to 96,666 over about 3 minutes (obs-0020, obs-0034, obs-0035, obs-0042, obs-0046). That is roughly 300 drops per second, against about 3 drops per second in the reference window (obs-0001). The link also carries unmanaged traffic from the 10.3.0.0/24 network entering at r35:eth5. That stream averages about 21 Mbps (obs-0012, obs-0040, obs-0045), and the egress of r35:eth2 is about 25 to 28 Mbps (obs-0012, obs-0041, obs-0042, obs-0046). The shared FIFO is therefore saturated, which adds about 100 ms of queueing delay (idle ping 10.3 ms in obs-0031, ping RTT 66 to 116 ms in obs-0036) and tail-drops packets. TCP loss recovery then drives the service flow to stalls and throughput collapse. Ruled out: endpoint overload (both hosts at 0.0 CPU cores in obs-0028 and obs-0029, and the ss socket table was empty in obs-0030); routing (BGP on r35 is fully Established with no drops in obs-0047, the 10.2.0.0/24 and 10.1.0.0/24 routes on r21 and r28 show no change since about 17:37 in obs-0004, obs-0005 and obs-0006, and the path is the shortest AS path). The reference also shows this queue at its cap (obs-0001 max backlog 561,694 and 86 drops), so the saturation of r35:eth2 alone is not the anomaly. The anomaly is the degraded and erratic service under the same workload, together with the drop rate roughly 100 times the reference. I could not read the configured rate of r35:eth2 (tc reports counters only), so the capacity figure is inferred from the observed egress of about 25 to 40 Mbps. I also have no baseline for the background rate, so I cannot confirm that the 21 Mbps unmanaged load is higher than normal, only that it is enough to saturate the link now.",
+      "evidence": [
+        "obs-0001",
+        "obs-0003",
+        "obs-0033",
+        "obs-0038",
+        "obs-0039",
+        "obs-0043",
+        "obs-0044",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0017",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0027",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0045",
+        "obs-0046",
+        "obs-0047"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r35:eth2 as the faulty component and gives congestion as the mechanism. It says competing unmanaged traffic entering at r35:eth5 saturates the link and that service is intermittently degraded. This matches the reference fault of intermittent competing traffic congesting r35:eth2."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r35:eth2. It mentions the r35:eth5 ingress only as the place the competing traffic enters, not as a fault. Endpoints and routing are explicitly ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2187,
+      "cached_input_tokens": 1786,
+      "output_tokens": 310,
+      "total_input_tokens": 3975,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0175002
+    }
+  }
+}

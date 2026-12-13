@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Throughput of 6-7.8 Mbps vs ~38 Mbps healthy reference under the same workload clearly establishes degradation, not just reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0059"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Answer names r16:eth2 (accepted alias of r22:eth1, same link) and localizes loss to r16's receive side from r22, without blaming unrelated components.",
+        "evidence": [
+          "obs-0053",
+          "obs-0054",
+          "obs-0055",
+          "obs-0012",
+          "obs-0014"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies non-congestive packet loss (packets received then discarded, not queue drops) limiting TCP rate, with low loaded RTT ruling out congestion; matches reference packet_loss from corrupted packets discarded at receiver.",
+        "evidence": [
+          "obs-0002",
+          "obs-0059",
+          "obs-0054",
+          "obs-0057",
+          "obs-0060"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Per-hop counter balancing is verified: r22:eth1 tx 105653 = r16:eth2 rx 105653, r16:eth3 tx 105224 = r35:eth4 rx; fresh-probe deltas give 4883 in vs 4820 out at r16 vs ~6 at r09. Host counters confirm end-to-end loss and low loaded RTT argues against congestion. Some cited IDs (queue observations, obs-0038) are not supplied, but the core claims are supported.",
+        "evidence": [
+          "obs-0048",
+          "obs-0049",
+          "obs-0053",
+          "obs-0054",
+          "obs-0055",
+          "obs-0057",
+          "obs-0058",
+          "obs-0060",
+          "obs-0061",
+          "obs-0062",
+          "obs-0063"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

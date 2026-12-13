@@ -1,0 +1,63 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes (24.0, 22.7, 20.6, 22.0 Mbps) are consistently more than 20% below the ~38 Mbps healthy reference, so the answer correctly identifies degraded service rather than relying on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0049",
+          "obs-0066",
+          "obs-0070"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r33:eth3 on the client-side forward path. The affected component is r03:eth1/r16:eth1 on the return path. The answer never examined the return path.",
+        "evidence": [
+          "obs-0050",
+          "obs-0068",
+          "obs-0073"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The 'congestion' label matches, but the explanation attributes it to forward-path shaping at r33:eth3. It does not identify the real mechanism: slow forwarding on the return path that queues ACKs and throttles the sender. A correct label with the wrong causal account is not correct.",
+        "evidence": [
+          "obs-0050",
+          "obs-0068"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r33:eth3 claim rests on overlimit counters with zero drops and zero backlog. Overlimits also grow heavily on the normal bottleneck r04:eth3 (about 10k vs about 4k at r33:eth3 over the same interval), and no healthy baseline for r33:eth3 was taken. Zero backlog in snapshots taken while idle does not show that r04:eth3 was unfilled. No return-path evidence was gathered, so alternative causes were not ruled out.",
+        "evidence": [
+          "obs-0028",
+          "obs-0050",
+          "obs-0068",
+          "obs-0069"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

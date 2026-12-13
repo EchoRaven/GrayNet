@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three repeated runs gave about 2\u20133.4 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% band, and pings still succeed, so this is more than a reachability check.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0026"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r42:eth3, toward r45, which matches the reference. Hop-by-hop pings support it. The client's first hop, the r01\u2013r42 link and the r45\u2013server link are all steady. Only pings that cross the r42:eth3/r45:eth1 link show an extra ~30 ms. The answer does not blame any unrelated component.",
+        "evidence": [
+          "obs-0024",
+          "obs-0035",
+          "obs-0037",
+          "obs-0025",
+          "obs-0028",
+          "obs-0034"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer diagnoses variable extra delay on the link that makes packets arrive out of order, so TCP keeps cutting its sending rate. This matches the reference: delay, with reordering causing spurious retransmissions. It also explains why loaded RTT is low while throughput collapses. It says the delay is intermittent, and the mixed per-packet pings support that.",
+        "evidence": [
+          "obs-0006",
+          "obs-0025",
+          "obs-0034",
+          "obs-0002",
+          "obs-0026"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims:\n- Repeated throughput samples show the degradation.\n- Hop-by-hop pings isolate the variable ~30 ms delay to the r42\u2013r45 link.\n- Matching tx/rx counts on r42:eth3 and r45:eth1 argue against loss on that link.\n- r01:eth8 shows no new drops or overlimits, which argues against congestion there.\n- An idle server CPU rules out a host bottleneck.\n\nReordering is inferred rather than measured directly, but the inference follows from the observed variable delay. Two problems are minor: the explanation mentions obs-0007 and obs-0010, which are not in the dossier, and it hedges the claim that a queue was recently installed. Neither undermines the diagnosis.",
+        "evidence": [
+          "obs-0030",
+          "obs-0031",
+          "obs-0013",
+          "obs-0036",
+          "obs-0029",
+          "obs-0028",
+          "obs-0034",
+          "obs-0035",
+          "obs-0037"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

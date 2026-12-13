@@ -1,0 +1,97 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r13:eth1 toward r01; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on user-client:eth1 toward r17; copies consume capacity on the downstream shaped link."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r13:eth1",
+      "mechanism": "multiple",
+      "explanation": "Throughput is well below the healthy reference: 12.2, 2.9 and 2.1 Mbps across three samples (obs-0002, obs-0003, obs-0032), against about 38 Mbps in the reference (obs-0001). That is far outside the 20% allowance. Loaded TCP RTT is lower than the reference (22\u201335 ms vs ~100 ms), so the network is not overloaded: the flow is being throttled by TCP's own reactions.\n\nThe forward path is user-client \u2192 r17 \u2192 r13 \u2192 r01 \u2192 r03 \u2192 r07 \u2192 user-server (obs-0004, obs-0012, obs-0013, obs-0014). The return path goes the opposite way (obs-0005). All path interfaces have zero errors and zero drops (obs-0016\u20130019).\n\nCause 1 \u2013 variable delay and reordering on the r13\u2013r01 link, sending side r13:eth1. Pings from the client reach r13 (10.200.96.1) at a steady 10 ms (obs-0036). From r01 onward they jump between 10 and 30 ms (obs-0037, obs-0038, obs-0039, obs-0006). Pinging across that link directly confirms it: r13\u2192r01 is either 0.1 ms or 20 ms (obs-0041), and r01\u2192r13 replies come back from r13:eth1 at 20 ms (obs-0043). r07\u2192client traffic returns through r13:eth1 and is a steady 30 ms (obs-0056). r13:eth1's queue counters were reset recently (44 MB vs about 152 MB on the interface; obs-0008, obs-0026, obs-0017), which suggests its queue setup was changed. Some packets are held for about 20 ms while others pass straight through, so data segments arrive out of order. The live service flow shows this: reordering 12, reord_seen 32, dsack_dups 23, retrans 12, and cwnd cut to 7 (obs-0049). TCP treats the reordering as loss, keeps shrinking its sending window, and retransmits data needlessly.\n\nCause 2 \u2013 duplicate packets on the user-client \u2194 r17 link, probably at user-client:eth1. Duplicate ping replies appear only when the path includes that link: client\u2192r17 (obs-0035) and r17\u2192client (obs-0054, 2 duplicates in 3 pings). Pings from r13 and r07 to the client showed none (obs-0055, obs-0056). The user-client:eth1 queue counters were also reset (about 97\u2013115 MB vs about 206\u2013219 MB on the interface; obs-0045, obs-0051, obs-0048), while r17:eth3's counters match its interface (obs-0046, obs-0047). Duplicated segments and ACKs add to the DSACKs and false loss signals, which further cut TCP's sending rate.\n\nRuled out or not the main cause: r01:eth1 queuing is normal (the reference also shows queuing and 87 drops there; obs-0009, obs-0028). There is no routing problem. The client CPU is idle (obs-0030, obs-0034). user-server has a 0.1-core CPU cap but showed no use or throttling in the samples (obs-0031, obs-0033). Because the probes can't run at the same time as the throughput test, I couldn't check the server during a transfer, so that remains unconfirmed.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0032",
+        "obs-0004",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0005",
+        "obs-0006",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038",
+        "obs-0039",
+        "obs-0041",
+        "obs-0043",
+        "obs-0056",
+        "obs-0008",
+        "obs-0026",
+        "obs-0017",
+        "obs-0049",
+        "obs-0054",
+        "obs-0055",
+        "obs-0045",
+        "obs-0048",
+        "obs-0051",
+        "obs-0046",
+        "obs-0047",
+        "obs-0009",
+        "obs-0028",
+        "obs-0030",
+        "obs-0031",
+        "obs-0033"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Cause 1 names r13:eth1 on the r13\u2013r01 link with variable delay and reordering that leads to spurious retransmissions and DSACKs. This matches the reference fault."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Cause 2 names duplicate packets on the user-client \u2194 r17 link, probably at user-client:eth1. Same link and same mechanism as the reference."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "No other component is blamed. r01:eth1, routing and the client CPU are ruled out. The user-server CPU cap is mentioned only as unconfirmed and is not given as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2242,
+      "cached_input_tokens": 1786,
+      "output_tokens": 394,
+      "total_input_tokens": 4030,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0194552
+    }
+  }
+}

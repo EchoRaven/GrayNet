@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r28:eth1",
+  "mechanism": "routing",
+  "explanation": "Throughput is far below the normal level. Three repeated probes measured 9.41, 9.41 and 9.48 Mbps (obs-0002, obs-0007, obs-0029). The healthy reference under the same workload is about 37\u201338 Mbps (obs-0001), so throughput has dropped by about 75%. The service allows a drop of no more than 20%. Loaded TCP RTT is 77\u2013107 ms, which is close to the reference range of 48\u2013102 ms, so added delay is not the main cause.\n\nCause: r28:eth1, the r28 end of the r28\u2013r03 link, is administratively down. Its flags have no UP and its operstate is DOWN (obs-0012, obs-0023). The other end, r03:eth6, shows NO-CARRIER / LOWERLAYERDOWN (obs-0013). As a result, r28's BGP session to r03 (10.200.88.1) is in the Active state with 0 prefixes received and 1 connection dropped (obs-0011).\n\nNormally the forward path is r39 \u2192 r28 \u2192 r03 \u2192 r01 \u2192 r08 \u2192 r31. The healthy reference queue is on r03:eth1, which supports this: r03:eth1 holds the 87 historical drops (obs-0022, obs-0001). The r28 to r03 traffic counters on r28:eth1 have stopped growing.\n\nr28 now has no path through AS 65003. For 10.2.0.0/24 it picks the r05 path (65005 65001 65008 65031), which wins the tie on router ID (obs-0010). Traffic now runs r39 \u2192 r28:eth2 \u2192 r05 \u2192 r01:eth4 \u2192 r08:eth8 \u2192 r31 (obs-0003, obs-0005, obs-0008, obs-0020, obs-0021). The return path also goes through r05 \u2192 r28 (obs-0006, obs-0009, obs-0014).\n\nThe detour link r28\u2013r05 has lower capacity. During one probe, the overlimits counter on r28:eth2 rose from 72,240 to 93,518 (obs-0016, obs-0030). Over the same probe, the counter on r39:eth1 stayed at 10,323 (obs-0019, obs-0032), and r05:eth1 rose only slightly (obs-0015, obs-0031). So the rate limit on r28:eth2 is what caps the flow, at about 9.5 Mbps.\n\nThe longer path also raises idle ping to 12.5\u201319.5 ms (average 16 ms), against the usual ~10 ms (obs-0026).\n\nWhat I ruled out:\n- Endpoint CPU: neither endpoint shows CPU load or throttling (obs-0024, obs-0025). These samples were taken while idle, because the probes cannot run at the same time.\n- Packet loss on the detour: no drops were seen on its queues (obs-0016, obs-0027, obs-0030).\n\nBottom line: the client-to-server flow has been forced off the r28\u2013r03 link onto a slower path through r05, and that path limits the flow to about 9.5 Mbps.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0007",
+    "obs-0029",
+    "obs-0003",
+    "obs-0005",
+    "obs-0008",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0023",
+    "obs-0014",
+    "obs-0016",
+    "obs-0030",
+    "obs-0019",
+    "obs-0032",
+    "obs-0015",
+    "obs-0031",
+    "obs-0022",
+    "obs-0026",
+    "obs-0024",
+    "obs-0025"
+  ]
+}

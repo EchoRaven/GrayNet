@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r05:eth2",
+  "mechanism": "routing",
+  "explanation": "The backbone link between r05:eth2 and r06:eth1 keeps going down and coming back up. That link carries the preferred forward path for this traffic: r05 -> r06 -> r07 -> r08 -> r09 (obs-0004, obs-0019). Throughput is well below normal. The healthy reference shows about 38 Mbps with a loaded RTT of about 100 ms (obs-0001). Three current samples gave 23.3, 9.3 and 9.6 Mbps, with loaded RTTs of 119 to 147 ms (obs-0002, obs-0003, obs-0025). That is far outside the 20% tolerance. Idle ping is normal at 10.1 ms with no loss (obs-0018), which is why basic connectivity still looks fine. The ping TTL was 58 rather than the 59 expected on the 5-router path, so at that moment traffic was taking the longer route through r04. In one sample r05:eth2 was operationally DOWN and r06:eth1 showed NO-CARRIER/LOWERLAYERDOWN (obs-0015, obs-0016). Seconds later both were UP again (obs-0023, obs-0029). Each time the link drops, the r05\u2013r06 BGP session resets. That session had 6 dropped connections and an uptime of only 3\u20136 s (obs-0020, obs-0022). About 20 s later it had 7 drops and an uptime of 3 s again (obs-0027). The r05\u2013r04 and r06\u2013r07 sessions had 0 drops and about 3.5 minutes of uptime. Every reset makes BGP converge again and moves the forward route between r06 and the 5-hop path r04 -> r03 -> r02 -> r01 -> r09. Interface counters show tens of MB going out r05:eth1 and through r04:eth1 and r09:eth1 (obs-0015, obs-0017, obs-0024). The TCP flow loses packets and has to recover during every route change, so throughput collapses. Other possible causes were ruled out. Endpoint CPU is low with no throttling (obs-0006, obs-0007, obs-0026). The r07:eth2 bottleneck queue shows only normal queueing, and its drop count stayed at 317 during a degraded probe (obs-0009, obs-0028). No unmanaged cross-traffic is arriving on r07:eth3 or r08:eth3 (obs-0013, obs-0014). The return path through r09:eth2 is stable (obs-0005, obs-0021).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0025",
+    "obs-0004",
+    "obs-0015",
+    "obs-0016",
+    "obs-0018",
+    "obs-0020",
+    "obs-0022",
+    "obs-0023",
+    "obs-0027",
+    "obs-0029",
+    "obs-0024",
+    "obs-0017",
+    "obs-0007",
+    "obs-0026",
+    "obs-0009",
+    "obs-0028",
+    "obs-0013"
+  ]
+}

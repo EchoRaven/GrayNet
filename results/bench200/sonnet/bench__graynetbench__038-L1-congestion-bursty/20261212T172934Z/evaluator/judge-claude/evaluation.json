@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes show severe degradation (0.51, 0.25, 0.0, 22.0 Mbps) against a ~38 Mbps healthy reference, alternating with healthy ~38 Mbps samples. The answer correctly reports intermittent degradation.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0043",
+          "obs-0044",
+          "obs-0059",
+          "obs-0041",
+          "obs-0045",
+          "obs-0057"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r35:eth2, the r35-r05 link, which matches the reference component and its alias r05:eth2. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0023",
+          "obs-0025",
+          "obs-0026"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer says bursty unmanaged cross-traffic overflows the r35:eth2 egress queue, causing tail drops and TCP throughput collapse, with recovery between bursts. This matches the reference's intermittent congestion. The claimed intermittent pattern is consistent with the alternating good and bad probes.",
+        "evidence": [
+          "obs-0042",
+          "obs-0056",
+          "obs-0058",
+          "obs-0060",
+          "obs-0062"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Core claims are supported. The r35:eth2 drop counter rises across windows containing degraded probes, stays flat (61,294) across the clean probe, and is far above the 43 drops in the healthy reference. The backlog is full after the 22 Mbps probe. Interface counters show cross-traffic entering at r35:eth5 and leaving at r05:eth5, so it shares the r35-r05 link. Caveats: the elimination evidence (obs-0011/0012, obs-0031-0039, obs-0046-0055) and the hop-by-hop path and route claims are not among the supplied observations, so they are unsupported. The obs-0023 backlog is not tied to a probe window, and a similar backlog occurs in the healthy reference. These gaps do not undermine the main causal evidence.",
+        "evidence": [
+          "obs-0001",
+          "obs-0023",
+          "obs-0025",
+          "obs-0026",
+          "obs-0029",
+          "obs-0042",
+          "obs-0056",
+          "obs-0057",
+          "obs-0058",
+          "obs-0059",
+          "obs-0060",
+          "obs-0062"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

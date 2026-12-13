@@ -1,0 +1,96 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Highly variable delay (jitter) on r08:eth1 toward r01, which reorders segments."
+      },
+      {
+        "index": 2,
+        "fault": "A large added delay on r01:eth2 toward r08, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 3,
+        "fault": "Packet reordering on r17:eth5 toward r22; out-of-order delivery triggers spurious retransmissions."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r08:eth1",
+      "mechanism": "delay",
+      "explanation": "Throughput is degraded: 17.8 and 25.2 Mbps (obs-0002, obs-0004) against a healthy reference of about 38 Mbps (obs-0001), well beyond the 20% allowance. Loaded TCP RTT is 267-282 ms, against 42-110 ms in the reference. Idle client-to-server ping is about 228 ms instead of about 10 ms (obs-0007). Forward and return routing follow the expected shortest path r11-r08-r01-r17-r22 (obs-0005, 0006, 0008-0012), so routing is not the problem. Hop-by-hop pings from user-client show about 10 ms to r11 and r08 (the normal client-link baseline, obs-0023, obs-0024), then a jump to about 213-228 ms with jitter from r01 onward (obs-0025, 0026, 0027). A direct ping from r08 to r01 across the r08:eth1-r01:eth2 link is about 211 ms (obs-0028). By contrast, r01 to r17 is 0.06 ms (obs-0031) and r22 to the server is 0.05 ms (obs-0036). The link shows no errors or drops at either end (obs-0029, obs-0030), and its queues have no backlog, drops or overlimits on r08:eth1 (obs-0014, obs-0020). This rules out loss and congestion. The extra latency is a fixed delay of about 200 ms added on this link. The r01:eth4 drops (obs-0015) match the normal reference bottleneck. The endpoints are not overloaded (obs-0032, obs-0033). The extra round-trip time limits how fast a single TCP flow can send, which roughly halves throughput. The tools cannot tell whether the delay is added leaving r08:eth1, leaving r01:eth2, or both, so the affected component is the r08:eth1-r01:eth2 link. r08:eth1 is named because it is the outgoing side in the data direction.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0004",
+        "obs-0007",
+        "obs-0005",
+        "obs-0008",
+        "obs-0009",
+        "obs-0011",
+        "obs-0012",
+        "obs-0023",
+        "obs-0024",
+        "obs-0025",
+        "obs-0026",
+        "obs-0027",
+        "obs-0028",
+        "obs-0031",
+        "obs-0029",
+        "obs-0030",
+        "obs-0014",
+        "obs-0020",
+        "obs-0015",
+        "obs-0032",
+        "obs-0033",
+        "obs-0036"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer points to the right link (r08:eth1\u2013r01:eth2) but says the problem is a fixed delay of about 200 ms. The reference fault is highly variable delay (jitter) that reorders segments. The answer mentions jitter only in passing in the ping results and never names jitter or reordering as the cause, so the mechanism does not match."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names the r08:eth1\u2013r01:eth2 link as the location and a large added delay as the cause. It also says the delay may be added leaving r01:eth2. That is the same hop and a matching mechanism."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "The answer never names r17:eth5 or the r17\u2013r22 hop as a fault, and it does not mention reordering there. It only notes a low r01\u2013r17 RTT and a low r22\u2013server RTT."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component the answer blames is the r08:eth1\u2013r01:eth2 link, which is a reference fault location. It describes the r01:eth4 drops as normal and the endpoints as not overloaded.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1766,
+      "cached_input_tokens": 1786,
+      "output_tokens": 797,
+      "total_input_tokens": 3554,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.025135199999999996
+    }
+  }
+}

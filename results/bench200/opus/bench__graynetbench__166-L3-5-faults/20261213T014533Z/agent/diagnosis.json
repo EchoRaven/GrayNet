@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r01:eth2",
+  "mechanism": "packet_loss",
+  "explanation": "Throughput client->server is 4.7-7.1 Mbps in four standard-workload probes (obs-0002, obs-0004, obs-0037, obs-0045) vs ~38 Mbps healthy reference (obs-0001), far outside the 20% tolerance. Loaded TCP RTT stays ~10-11.6 ms (equal to idle ping RTT, obs-0003), whereas the healthy loaded RTT is 48-105 ms: the flow never builds a queue, which shows TCP is being throttled by random loss, not by congestion or added delay. Forward and return routing follows the expected BGP path r58-r33-r20-r04-r01-r52-r84-r37-r48-r42-r59-r38-r64-r09-r29-r61-r41-r62-r26 (obs-0008..0010, obs-0021..0026, obs-0052), so routing is not the cause. Queue counters along the path (obs-0011..0020, obs-0027..0036) show r01:eth2 (r01->r52 link) dropping packets with zero backlog and zero overlimits. Counter deltas across the probes: about 5.6k packets sent, 129 dropped (~2.3%) (obs-0015 -> obs-0038), and about 6.3k sent, 124 dropped (~2.0%) (obs-0038 -> obs-0046). That level of loss matches the TCP throughput collapse at a 10 ms RTT. Interface stats show no errors, and r01:eth2's tx count equals r52:eth1's rx count (obs-0043, obs-0048, obs-0051), so packets are discarded in r01's egress queue, not lost on the wire. The r42:eth2 drops (89) match the healthy reference and did not grow (obs-0020, obs-0040). r84:eth1 showed 545 old drops (obs-0018), but its counters then read zero and stopped growing while traffic flowed (obs-0039, obs-0047, obs-0050), so it is not a current cause. Endpoint CPU is idle and not throttled (obs-0005, obs-0006), which rules out endpoint overload.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0037",
+    "obs-0045",
+    "obs-0010",
+    "obs-0024",
+    "obs-0015",
+    "obs-0038",
+    "obs-0046",
+    "obs-0043",
+    "obs-0048",
+    "obs-0051",
+    "obs-0020",
+    "obs-0040",
+    "obs-0018",
+    "obs-0039",
+    "obs-0047",
+    "obs-0005",
+    "obs-0006"
+  ]
+}

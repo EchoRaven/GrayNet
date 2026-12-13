@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A traffic policer on r08:eth1 toward r03 drops packets above a fixed rate with almost no queue, so drops rise while backlog stays near zero. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r08:eth1",
+      "mechanism": "congestion",
+      "explanation": "The service is degraded. Four throughput probes measured about 18.1\u201318.3 Mbps (obs-0002, obs-0003, obs-0021, obs-0029). The healthy reference under the same workload is about 37.6\u201338.0 Mbps (obs-0001), so throughput has fallen by more than half, well outside the 20% tolerance. The samples are very consistent, so this is not normal variation.\n\nPaths: the forward path is r105 \u2192 r33 \u2192 r08 \u2192 r03 (r08:eth1) \u2192 r84 (r03:eth21) \u2192 r53 \u2192 r54 (obs-0004, obs-0007, obs-0010, obs-0012). The return path is r54 \u2192 r32 \u2192 r04 \u2192 r06 \u2192 r19 \u2192 r73 \u2192 r105 (obs-0005, obs-0008, obs-0011, obs-0013). Because route ties go to the lowest router ID, r54 choosing r32 over r53 is expected, so this does not look like a routing fault. Both of r54's BGP sessions are Established (obs-0006).\n\nWhere the bottleneck is: in the healthy reference, the queue that fills is r03:eth21, with 65 drops. Today its drop count is still exactly 65, and its overlimit count did not change while the probes ran (obs-0014, obs-0023), so it is no longer the limiting point. The egress queue on r08:eth1 (r08 toward r03) is now the limit. Across probe intervals its drops rose from 614 to 761 to 886, and its overlimits rose by about 18\u201319k per 4-second probe (obs-0017, obs-0022, obs-0030). That is roughly 1% of forwarded packets dropped, with the backlog staying near zero. Rising overlimits together with drops is the pattern of a rate limiter.\n\nThere is no competing traffic: the unmanaged edge networks are almost idle (r33:eth5 and r84:eth3 show only a few hundred bytes; obs-0026, obs-0028), and r08's only busy interface pair is eth6 in and eth1 out, which is the service flow (obs-0024, obs-0025). So the r08\u2192r03 link is limiting the service flow to about 18 Mbps on its own: its capacity is effectively lower or it is shaped/policed, and it drops the excess.\n\nThis also explains the latency. Loaded TCP RTT is only about 12\u201315 ms, against 47\u2013103 ms in the healthy reference, because the limiter drops packets instead of building the deeper queue seen normally. Idle ping is normal at 10.2 ms with no loss (obs-0031), which is why basic connectivity looks fine.\n\nRuled out: the return-path egress queues on r32:eth1, r04:eth3, r06:eth4, r19:eth7 and r73:eth4 show no drops or overlimits (obs-0034 to obs-0038), and neither endpoint is short of CPU or throttled (obs-0032, obs-0033). I found no other supported cause.\n\nI can't see the queue configuration, so the exact rate of the limit on r08:eth1 is inferred from the counters and the ~18 Mbps throughput, not read directly.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0021",
+        "obs-0029",
+        "obs-0004",
+        "obs-0007",
+        "obs-0010",
+        "obs-0012",
+        "obs-0005",
+        "obs-0006",
+        "obs-0014",
+        "obs-0017",
+        "obs-0022",
+        "obs-0023",
+        "obs-0030",
+        "obs-0024",
+        "obs-0025",
+        "obs-0026",
+        "obs-0028",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0038"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r08:eth1 (r08 toward r03) as the cause. Its mechanism field says 'congestion', but the explanation describes a rate limiter: drops and overlimits keep rising while the backlog stays near zero, and it says the link is 'shaped/policed' and drops the excess. That matches a policer."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "r08:eth1 is the only component blamed. The answer explicitly rules out r03:eth21, the return-path queues and the endpoints.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2120,
+      "cached_input_tokens": 1786,
+      "output_tokens": 369,
+      "total_input_tokens": 3908,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0183452
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r05:eth1",
+  "mechanism": "routing",
+  "explanation": "The r01:eth4 <-> r05:eth1 backbone link keeps going down and coming back up. Each time it drops, BGP reroutes the service traffic in both directions, and throughput falls from about 38 Mbps to about 9.5 Mbps. Throughput samples alternate between healthy and degraded. Healthy runs measured 37.95 and 37.97 Mbps with about 101 ms loaded RTT (obs-0002, obs-0021), matching the reference of about 37.9 Mbps and 100 ms (obs-0001). Degraded runs measured 9.44 and 9.58 Mbps, the second with 136 ms RTT (obs-0003, obs-0029). That is about 75% below the reference, beyond the 20% limit. Idle ping varied between 10 and 144 ms (obs-0004). The normal forward path is r19-r11-r05-r01-r03-r07-r15 (obs-0005, obs-0007, obs-0012, obs-0011). The return path is r15-r07-r03-r01-r05 (obs-0006, obs-0008, obs-0010, obs-0013). At one point r05:eth1 had no UP flag and was DOWN, and its peer r01:eth4 showed NO-CARRIER and LOWERLAYERDOWN (obs-0018, obs-0019). Fourteen seconds later r05:eth1 was UP again (obs-0022). The r05-r01 BGP session has been established 8 times and dropped 7 times, with uptimes of only 3-7 seconds. r05's other five sessions have been stable for over 3 minutes with no drops (obs-0020, obs-0023, obs-0031). r05's BGP best path to 10.2.0.0/24 goes through r01, the expected router-ID tie-break (obs-0015). During the outages, the kernel routing table instead sent all r01-learned prefixes, including 10.2.0.0/24, to r02 (10.200.28.1), and the connected route for 10.200.12.0/30 was missing (obs-0009, obs-0016, obs-0017). During the 9.58 Mbps test, r05:eth1 sent only about 0.9 MB (obs-0022 vs obs-0030), while r02:eth2 sent about 7.8 MB over a similar window (obs-0025 vs obs-0032), showing that traffic moved to the r02 path. The session reset again during that test (obs-0031). The repeated withdrawal and restoration of routes disrupts the TCP flow and causes the throughput drop. No second fault was found: when the link is up, throughput and loaded RTT match the reference, the r01:eth2 bottleneck queue had no backlog when checked (obs-0024), and the other path queues checked were empty (obs-0026 to obs-0028).",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0009",
+    "obs-0015",
+    "obs-0016",
+    "obs-0017",
+    "obs-0018",
+    "obs-0019",
+    "obs-0020",
+    "obs-0021",
+    "obs-0022",
+    "obs-0023",
+    "obs-0025",
+    "obs-0029",
+    "obs-0030",
+    "obs-0031",
+    "obs-0032"
+  ]
+}

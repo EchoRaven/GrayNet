@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~15.1 Mbps vs ~38 Mbps healthy reference clearly show degradation beyond the 20% tolerance; the answer correctly treats normal ping as insufficient.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0039",
+          "obs-0038"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r01:eth3 (r01->r04 link), matching the reference; r01 routes to the server via eth3, and other candidates (r177:eth1 shaper, return queues) are reasonably excluded.",
+        "evidence": [
+          "obs-0016",
+          "obs-0028",
+          "obs-0041",
+          "obs-0042",
+          "obs-0022",
+          "obs-0040",
+          "obs-0048"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Explains congestion from ~25 Mbps unmanaged cross traffic (r01:eth6 -> r04:eth7) competing for the shaped r01:eth3 link, leaving ~15 Mbps for the service; consistent with the reference's steady competing traffic.",
+        "evidence": [
+          "obs-0042",
+          "obs-0045",
+          "obs-0043",
+          "obs-0046",
+          "obs-0044",
+          "obs-0047"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Counter deltas verify: r01:eth3 tx ~5.99 MB/1.93 s, r01:eth6 rx ~5.76 MB/1.86 s, and r04:eth7 tx ~5.34 MB/1.72 s, each ~24.8 Mbps with no probe running; r01:eth3 drops/overlimits rise while the r177 shaper barely changes. Some cited IDs (most route hops, obs-0049/0051/0053) are not in the dossier, but the core causal claims are directly supported.",
+        "evidence": [
+          "obs-0042",
+          "obs-0045",
+          "obs-0043",
+          "obs-0046",
+          "obs-0044",
+          "obs-0047",
+          "obs-0028",
+          "obs-0041",
+          "obs-0022",
+          "obs-0040"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

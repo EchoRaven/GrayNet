@@ -1,0 +1,72 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r19:eth1 repeatedly goes down and comes back. Each time, routing reconverges and the service spends most of its time on a lower-capacity backup path. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r19:eth1",
+      "mechanism": "routing",
+      "explanation": "Throughput is degraded and erratic. Four standard-workload probes gave 23.2, 30.8, 9.6 and 9.4 Mbps (obs-0002, obs-0055, obs-0057, obs-0086). The healthy reference is about 38 Mbps in all five runs (obs-0001), and the service allows at most a 20% drop. Endpoints are not the cause: client and server CPU are near idle and unthrottled (obs-0005, obs-0006).\n\nThe most likely cause is a flapping link between r07:eth1 and r19:eth1 (10.200.72.0/30). The evidence:\n- r07's eBGP session to r19 has connectionsEstablished 15 and connectionsDropped 14, with an uptime of 1 s, while its other session, to r37, has been up 6 min with no drops (obs-0087).\n- r19:eth1 reports operstate DOWN with no LOWER_UP flag, while its other interfaces are UP (obs-0092). Rx drops are 61 on r19:eth1 and tx drops are 61 on r07:eth1 (obs-0088, obs-0092).\n- A ping from r07 to r19 across the link lost 33% of packets (obs-0091).\n- r04's BGP table version kept climbing (2290 to 2460 in about 11 s) with sessions \"Established\", which means continuous route churn (obs-0084, obs-0085). The newest changes were the prefixes around r07/r19/r37.\n\nEach flap changes the forward path. When the short path through r19\u2013r07 is withdrawn, traffic falls back to a roughly 19-AS-hop detour through r30, r08, r14, r05, r16, r01, r36, r29, r22, r10, r26, r12, r13, r06, r31, r02, r09 and r33 (obs-0084). The return path also changes: client ping TTL varied between 44 and 47 (obs-0075). Packets in flight are lost during each flap and reconvergence, and TCP repeatedly backs off.\n\nThe detour puts the flow on r04:eth2 towards r30. There the egress queue is persistently loaded and has been dropping: drops rose 864 to 1139 (obs-0040, obs-0051, obs-0067, obs-0078). A ping from r04 to its neighbour r30 took 100\u2013144 ms, against 0.06 ms to r20 (obs-0073, obs-0074). This looks like a secondary congestion effect of the reroute onto r04:eth2. I did not isolate it as an independent fault.\n\nOther points:\n- Everything else I checked had no drops or errors: the shaped egress queues on r30, r08, r14, r05, r16 and r01 (obs-0041 to obs-0047).\n- The unshaped egress interfaces on the rest of the path (r36, r29, r22, r10, r12, r13, r06, r31, r02, r09, r33) report zero counters, so I could not assess them.\n- r26:eth2 drops and backlog are in line with the reference bottleneck (obs-0027, obs-0058).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0055",
+        "obs-0057",
+        "obs-0086",
+        "obs-0005",
+        "obs-0006",
+        "obs-0087",
+        "obs-0088",
+        "obs-0091",
+        "obs-0092",
+        "obs-0084",
+        "obs-0085",
+        "obs-0075",
+        "obs-0067",
+        "obs-0078",
+        "obs-0073",
+        "obs-0074"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r19:eth1, the r07\u2013r19 link, as a flapping link. It cites operstate DOWN, repeated BGP session drops and route churn, and says that during each flap traffic reroutes to a long detour path. This matches a repeatedly flapping interface that keeps the service on a lower-capacity backup path."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer does mention congestion on r04:eth2 towards r30. However, it calls this a secondary effect of the reroute onto the backup path and says it did not isolate it as an independent fault. That makes it a consequence of the reference fault, not an additional cause. Every other location is described as healthy or as not assessable.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2031,
+      "cached_input_tokens": 1786,
+      "output_tokens": 481,
+      "total_input_tokens": 3819,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.020140199999999997
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two repeated probes measured about 3.38 Mbps, against a healthy reference of about 38 Mbps under the same workload. That is far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0028"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "r03:eth5 is correctly identified for the jitter fault. However, the answer misses the second, independent fault at r06:eth1 (the r06 to r01 link). It also says no other cause exists and that the path interfaces are clean. No counters for r06:eth1 or r01:eth5 appear in the dossier, so the answer is incomplete, and its claim that the rest of the path is healthy is unsupported.",
+        "evidence": [
+          "obs-0018",
+          "obs-0025",
+          "obs-0016"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Highly variable delay causing reordering and spurious retransmissions is a valid mechanism for the r03:eth5 fault. But the answer says the jitter alone explains the whole collapse and that 'no link drops appear'. It does not mention the bit corruption on r06:eth1 or the downstream discard of damaged packets, so it gives an incomplete account with a false exclusivity claim.",
+        "evidence": [
+          "obs-0018",
+          "obs-0025",
+          "obs-0038",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The jitter claim is well supported. Pings across the r03\u2013r07 link vary widely, while neighbouring links answer in under 0.1 ms. However, the claim that path interfaces show no errors or drops cites obs-0011, obs-0031 and obs-0033 to obs-0037, none of which exist in the dossier. The supplied counters cover only r03:eth5 and r07:eth1. Nothing checks r06:eth1 or r01:eth5, so ruling out loss or corruption there has no support. Reordering and retransmission are inferred, not observed.",
+        "evidence": [
+          "obs-0018",
+          "obs-0025",
+          "obs-0021",
+          "obs-0022",
+          "obs-0029"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

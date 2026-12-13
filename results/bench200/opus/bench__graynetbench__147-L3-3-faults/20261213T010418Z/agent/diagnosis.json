@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "r09:eth1",
+  "mechanism": "multiple",
+  "explanation": "Service is badly degraded. Two probes gave 1.5 and 6.0 Mbps with loaded RTT of 160-168 ms (obs-0002, obs-0040), against a healthy reference of about 38 Mbps (obs-0001). Idle ping from the client to the server is 160 ms instead of the normal ~10 ms (obs-0003). The endpoints are not the cause: both use almost no CPU and are not throttled (obs-0006, obs-0007). Routing is normal: forward and return paths are the same shortest path, r22-r13-r03-r01-r04-r09-r18 (obs-0004, obs-0005, obs-0008 to obs-0015), and the r09 BGP sessions are all Established (obs-0039).\n\nFault 1 \u2013 added delay on the r04\u2013r09 link (r04:eth5 <-> r09:eth1). Pinging across this link takes about 150 ms in both directions (obs-0020, obs-0034). Every other hop on the path takes under 1 ms (obs-0016, 0018, 0019, 0021, 0022, 0035), and the only other delay is the normal ~10 ms at the client edge (obs-0023). The r09:eth1 egress queue is active: it is carrying the return ACK traffic and its packet count grew across the probe (obs-0025 -> obs-0042). It never builds a backlog, drops nothing and hits no limits, so the extra delay is a fixed added latency, not queueing. By contrast, the r04:eth5 queue counters stay at zero (obs-0024) even though the interface sends the data (obs-0028). So the delay most likely sits at r09:eth1. This 150 ms accounts for almost all of the RTT increase from 10 ms to 160 ms.\n\nFault 2 \u2013 packet loss at r13:eth1 (the r13\u2192r03 link, forward data direction). Its queue had dropped 635 of 12,930 packets (obs-0026). Across the second probe it dropped 306 more out of about 5,070 sent, roughly 5.7% (obs-0041). It shows no backlog and no limit hits, so this is random loss, not congestion. One ping from r13 to r03 was also lost (obs-0017). Other queues are normal: the r01:eth3 drop count stays at 84, the same as the healthy reference (obs-0032, obs-0043), and r22:eth1 has no drops (obs-0030).\n\nTogether, a 150 ms added delay and about 5\u20136% random loss explain the 85\u201395% throughput drop.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0040",
+    "obs-0003",
+    "obs-0006",
+    "obs-0007",
+    "obs-0004",
+    "obs-0005",
+    "obs-0020",
+    "obs-0034",
+    "obs-0021",
+    "obs-0019",
+    "obs-0023",
+    "obs-0024",
+    "obs-0025",
+    "obs-0042",
+    "obs-0026",
+    "obs-0041",
+    "obs-0017",
+    "obs-0032",
+    "obs-0043",
+    "obs-0039"
+  ]
+}

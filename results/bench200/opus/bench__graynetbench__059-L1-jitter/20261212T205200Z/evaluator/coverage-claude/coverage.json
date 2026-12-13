@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Highly variable delay (jitter) on r03:eth7 toward r66, which reorders segments and inflates RTT variance. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r03:eth7",
+      "mechanism": "delay",
+      "explanation": "Throughput is degraded. Three standard-workload probes gave 4.65, 4.67 and 4.15 Mbps (obs-0002, obs-0003, obs-0058). The healthy reference under the same workload is about 38 Mbps (obs-0001), so throughput is roughly 88% low, far outside the 20% tolerance. Idle ping from client to server is 37\u201365 ms, against a 10.2 ms reference (obs-0006, obs-0052, obs-0001).\n\nPath tracing: traffic to the server goes r25\u2192r24\u2192r23\u2192r05\u2192r04\u2192r03(eth7)\u2192r66\u2192r65\u2192r64 (obs-0004, obs-0007 to obs-0013). Return traffic goes r64\u2192r63\u2192r62\u2192r02\u2192r01\u2192r06\u2192r27\u2192r26\u2192r25. That choice is a correct BGP router-ID tie-break between two equal 8-AS paths (obs-0014 to obs-0017), so routing is not at fault.\n\nDelay on each link: ping between neighbors on every forward hop is about 0.06\u20130.13 ms (obs-0036 to obs-0040, obs-0042 to obs-0044, obs-0049). The one exception is the r03:eth7 \u2194 r66:eth1 link, at 18.7\u201352.5 ms and 8.4\u201322.9 ms with large swings (obs-0041, obs-0051). The return path is clean: r64 to the client is a steady 10.2 ms (obs-0048, obs-0050), which matches the normal baseline.\n\nr03:eth7's queue counters restarted recently (71 MB sent, versus 153\u2013179 MB in the interface counters), which fits a queue discipline (traffic-control setting) added there after the others (obs-0023, obs-0057, obs-0061, obs-0045, obs-0063). The bytes r03:eth7 sends match what r66:eth1 receives, with no errors or drops, so the link is not losing packets (obs-0062, obs-0063).\n\nRuled out:\n- Shapers: I checked r25:eth1 and r04:eth1 before and after a probe (obs-0055/0059, obs-0056/0060). Their overlimit counts stayed flat (7238 and 140692), they recorded no new drops, and they had no backlog. The 84 drops on r04:eth1 match the healthy reference exactly. Neither shaper was limiting traffic.\n- Endpoints: CPU on both hosts is idle with no throttling (obs-0053, obs-0054).\n\nConclusion: the r03\u2192r66 link (r03:eth7) adds large, highly variable delay. That much variation likely makes packets arrive out of order, which can trigger needless TCP retransmissions and keep the sending window small. This would explain why throughput stays near 4\u20135 Mbps even though loaded RTT (about 40 ms) is lower than the healthy loaded RTT (about 100 ms). I found no other independent fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0058",
+        "obs-0006",
+        "obs-0052",
+        "obs-0004",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0017",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0049",
+        "obs-0051",
+        "obs-0048",
+        "obs-0023",
+        "obs-0057",
+        "obs-0061",
+        "obs-0063",
+        "obs-0062",
+        "obs-0055",
+        "obs-0059",
+        "obs-0056",
+        "obs-0060",
+        "obs-0053",
+        "obs-0054"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r03:eth7 (the r03\u2192r66 link) and describes large, highly variable delay that reorders packets. That matches the jitter/reordering fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "No other component is blamed. The shapers, endpoints and routing are explicitly ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2041,
+      "cached_input_tokens": 1786,
+      "output_tokens": 231,
+      "total_input_tokens": 3829,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0151902
+    }
+  }
+}

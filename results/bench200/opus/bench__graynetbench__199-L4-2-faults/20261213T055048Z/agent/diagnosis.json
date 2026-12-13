@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r99:eth2",
+  "mechanism": "routing",
+  "explanation": "Service throughput is well below the healthy reference. Two probes measured 7.9 and 9.1 Mbps (obs-0002, obs-0033), against about 38 Mbps in the reference (obs-0001). That is far outside the 20% tolerance. Loaded TCP RTT stayed around 11 ms, so heavy queueing is not the cause.\n\nThe healthy forward path is r50 -> r01 -> r97 -> r99 -> r98; the reference queue is on r97:eth2, toward r99. The cause is the r98\u2013r99 link (r99:eth2 <-> r98:eth2), which keeps going up and down:\n- At 05:57:33 r99:eth2 was UP (obs-0016).\n- At 05:57:47 it was administratively down: the UP flag was gone and operstate was DOWN (obs-0025). At the same time the far end, r98:eth2, showed NO-CARRIER / LOWERLAYERDOWN (obs-0026).\n- By 05:58:11 r99:eth2 was UP again (obs-0037).\n\nBecause of this, the BGP session between r99 and r98 keeps resetting. It sits in Active with 0 prefixes, and the reset count grew from 6 (obs-0013) to 7 (obs-0021). While the session is down, r99 sends its own traffic for r98's link address the long way, through r97 (obs-0024). r97 no longer gets a path to 10.2.0.0/24 through r99. Its BGP table only has 2-hop paths through r100, r101 and r102, and r100 wins on lowest router ID (obs-0014).\n\nAs a result, r97 now forwards service traffic out eth3 to r100 (obs-0010, obs-0034), then r100 -> r98 (obs-0015, obs-0032). The r97:eth3 and r100:eth2 queues keep showing overlimits, which suggests a rate-limited link (obs-0022, obs-0023). During one probe, r97:eth3 sent about 5.4 MB in roughly 5 s, which is about 9 Mbps and matches the measured throughput (obs-0022 vs obs-0035; obs-0023 vs obs-0036). So the flapping link pushes the flow onto a lower-capacity detour.\n\nI found nothing else wrong:\n- The return path, r98 -> r02 -> r51 -> r52 -> r50, is a normal shortest path (obs-0004, obs-0008, obs-0011, obs-0031).\n- Both endpoints show no CPU throttling (obs-0005, obs-0006), and their CPU was idle when sampled, so a load-time endpoint limit isn't fully ruled out.\n- Interfaces on the path show no errors.\n\nThe root cause is the flapping, intermittently admin-down r99:eth2 on the r98\u2013r99 link. It causes BGP to withdraw the route and send traffic onto the slower r97 -> r100 -> r98 path.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0033",
+    "obs-0010",
+    "obs-0012",
+    "obs-0013",
+    "obs-0014",
+    "obs-0015",
+    "obs-0016",
+    "obs-0021",
+    "obs-0022",
+    "obs-0023",
+    "obs-0024",
+    "obs-0025",
+    "obs-0026",
+    "obs-0034",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0005",
+    "obs-0006"
+  ]
+}

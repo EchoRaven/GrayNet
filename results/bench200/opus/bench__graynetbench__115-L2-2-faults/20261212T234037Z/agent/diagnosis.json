@@ -1,0 +1,33 @@
+{
+  "detected": true,
+  "component": "r30:eth4",
+  "mechanism": "multiple",
+  "explanation": "Service is degraded well below the healthy reference: 29.5, 0.0, 7.3 and 0.0 Mbps (obs-0002/0005/0045/0071) vs ~37.9 Mbps reference (obs-0001), far outside the 20% tolerance. Path (both directions symmetric, consistent with shortest-AS-path/lowest-router-ID; routing is correct): r23-r02-r26-r17-r15-r24-r30-r48-r40-r07-r18-r22-r41 (obs-0003..0026). Two concurrent problems on this path:\n(1) Congestion at r30:eth4 (r30->r48 link), the primary cause. Heavy cross-traffic enters r30 from the unmanaged network on r30:eth5 (rx ~346 MB then ~408 MB, about 30 Mbps on average, bursty; obs-0041, obs-0049) and leaves on eth4. With no service probe running, the r30:eth4 queue was full (~560 KB backlog) and dropping hundreds of packets per second: drops rose 31958 -> 38979 -> 48667 -> 69590 (obs-0027/0040/0046/0069). The healthy reference saw only 107 drops during the whole run (obs-0001). Idle ping RTT client->server is now ~122 ms vs the 10 ms reference (obs-0051/0052; one earlier sample was mixed 10/75 ms, obs-0050). Per-hop pings place the extra delay between r24 and r48: r24->server 112 ms, r48->server 0.1 ms, r24->client 10 ms (obs-0053/0054/0055). This is standing-queue delay plus loss from cross-traffic saturating that link, which starves the service flow.\n(2) Packet duplication at r17:eth1 (r17->r15). r17 has only two interfaces, yet eth1 sends far more than eth2 receives: 186104 vs 160047 packets (+39 MB) (obs-0066). In a later idle interval it sent +14773 vs +11418 received, ~29% extra (obs-0070). r15:eth1 rx matches r17's tx (obs-0067), and r26->r17 counters are consistent (obs-0068), so the extra packets are created at r17:eth1. Duplicate ICMP replies (DUP!) were seen on paths through this hop (obs-0050, obs-0055). Duplicated data segments trigger duplicate ACKs and spurious fast retransmits, and they add extra load to the congested r30:eth4 bottleneck.\nRuled out: endpoint overload (client/server CPU idle, no throttling; obs-0042/0043), interface errors (none in obs-0041/0044/0066), and routing anomalies.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0005",
+    "obs-0045",
+    "obs-0071",
+    "obs-0017",
+    "obs-0022",
+    "obs-0027",
+    "obs-0040",
+    "obs-0046",
+    "obs-0069",
+    "obs-0041",
+    "obs-0049",
+    "obs-0051",
+    "obs-0052",
+    "obs-0053",
+    "obs-0054",
+    "obs-0055",
+    "obs-0050",
+    "obs-0066",
+    "obs-0067",
+    "obs-0068",
+    "obs-0070",
+    "obs-0042",
+    "obs-0043"
+  ]
+}

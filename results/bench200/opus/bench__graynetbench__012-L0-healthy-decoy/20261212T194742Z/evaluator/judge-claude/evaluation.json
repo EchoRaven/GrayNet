@@ -1,0 +1,69 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The reference case is healthy, and the answer correctly reports no fault. Repeated throughput samples (37.94, 37.97 and 38.06 Mbps) match the reference range of about 37.9\u201338.1 Mbps, well within the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "For a healthy case, the answer correctly names no faulty component. It does not blame the decoys: the down r10:eth3 backup link or the background traffic on r52:eth1. It also treats r01:eth4 queueing as normal rather than as a fault.",
+        "evidence": [
+          "obs-0008",
+          "obs-0009",
+          "obs-0011"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why measured behavior is normal. Throughput and loaded TCP RTT (47\u201398 ms) fall within the reference ranges under the same workload. A repeated idle ping (about 10.1 ms) matches the 10.168 ms reference. The answer treats the brief idle-ping spike as a hedged, plausible transient, not as a fault.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0004",
+          "obs-0010"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The answer's main claims rest on comparisons with the healthy reference under the same workload: three repeated throughput and loaded-RTT samples, plus a repeated idle ping. Resource probes rule out endpoint CPU throttling. The r01:eth4 counter is cumulative, so it is weak support, but the healthy verdict does not depend on it.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0007",
+          "obs-0010",
+          "obs-0005",
+          "obs-0006"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

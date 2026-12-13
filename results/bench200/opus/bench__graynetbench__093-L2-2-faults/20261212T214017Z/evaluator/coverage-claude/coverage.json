@@ -1,0 +1,92 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet loss in bursts on r03:eth1 toward r07."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r07:eth3 toward r04, which reorders segments."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r03:eth1",
+      "mechanism": "multiple",
+      "explanation": "Service is badly degraded: three standard-workload probes gave 4.9, 2.1 and 0.74 Mbps (obs-0002, obs-0003, obs-0024) vs a healthy reference of ~38 Mbps (obs-0001), far outside the 20% tolerance. Routing is normal: forward path r03 -> r07 -> r04 -> r06 -> r01 is the expected shortest AS path with lowest-router-ID tie-break (obs-0004, obs-0007, obs-0009), and return goes r01 -> r06 -> r04 (obs-0005, obs-0008). Endpoints are idle and not throttled (obs-0022, obs-0023). Two path faults were found. (1) Packet loss on r03:eth1 (r03 -> r07 egress, forward data direction): the qdisc shows drops with zero backlog and zero overlimits, so the drops come from loss, not a full queue. During one probe, drops rose from 712 to 913 while sent rose from 14229 to 16935 (~7% of the flow's packets) (obs-0010, obs-0025). Client-to-server ping lost 2 of 3 packets (obs-0006). Over the same probe, the reference bottleneck queue r04:eth2 had no new drops (87, same as the healthy reference) (obs-0012, obs-0026), and r07:eth3 had no drops (obs-0011, obs-0027), so congestion does not explain it. Interface error counters are clean (obs-0020, obs-0021). (2) Added delay and jitter on the r07:eth3 <-> r04:eth3 link: a ping across this link takes 9-24 ms (obs-0029, obs-0034), while every other hop is under 0.1 ms (obs-0028, obs-0030, obs-0031, obs-0032). The client's own 10 ms baseline is on the access link (obs-0033). As a result, end-to-end idle RTT is 17-34 ms with high variation (obs-0035, obs-0036) instead of the normal ~10 ms. r07:eth3 is the side with an active, flow-carrying qdisc (obs-0027), but ping cannot tell which direction adds the delay. The main cause of the throughput collapse is the steady ~5-7% loss on r03:eth1, which keeps cutting TCP's congestion window. The jitter on r07-r04 adds latency and can reorder packets, making things worse. The low loaded TCP RTT (~26-30 ms vs ~100 ms healthy) fits a flow that, because of the loss, never builds enough traffic to fill the bottleneck queue.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0024",
+        "obs-0004",
+        "obs-0005",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0006",
+        "obs-0010",
+        "obs-0025",
+        "obs-0011",
+        "obs-0027",
+        "obs-0012",
+        "obs-0026",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names packet loss on r03:eth1 (r03 -> r07 egress) as the main cause. It notes qdisc drops with no backlog and no overlimits, and says congestion does not explain them. The location and mechanism (loss) match the reference."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names added delay and jitter on the r07:eth3 <-> r04:eth3 link and says it can reorder packets. The link and mechanism match the reference."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only causes the answer gives are r03:eth1 loss and r07-r04 jitter, and both are reference faults. It treats r04:eth2, the endpoints, the access link and the other hops as healthy or not at fault.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1949,
+      "cached_input_tokens": 1786,
+      "output_tokens": 437,
+      "total_input_tokens": 3737,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.018850199999999998
+    }
+  }
+}

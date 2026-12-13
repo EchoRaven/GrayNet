@@ -1,0 +1,70 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports severe degradation. Two probes measured 0.49 and 3.1 Mbps against a healthy reference of about 38 Mbps, far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0041"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer identifies all three faulty interfaces: r01:eth1, r16:eth2 and r05:eth1. It does not blame the end hosts or the shaped links r02:eth2 and r07:eth1.",
+        "evidence": [
+          "obs-0021",
+          "obs-0043",
+          "obs-0024",
+          "obs-0044",
+          "obs-0047",
+          "obs-0045",
+          "obs-0046"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Packet loss on r01:eth1 and r16:eth2 is correctly diagnosed. The r05:eth1 fault is misdiagnosed as added delay that slows TCP recovery. The real mechanism there is packet reordering, which causes spurious retransmissions, so one of the three causes has the wrong mechanism.",
+        "evidence": [
+          "obs-0047",
+          "obs-0043",
+          "obs-0044"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The loss claims are supported: the r01:eth1 drop counter rose by 101 (about 3.5% of packets sent) and the r16:eth2 counter by 138 (about 5%), with no overlimits or backlog, and other single-hop pings were clean. However, the 20 ms ping on r05 only shows that delay exists and does not separate delay from reordering. The routing and return-path claims also rely on IDs that are not in the dossier (obs-0004, obs-0008 to obs-0012, obs-0014 to obs-0017, obs-0029 to obs-0040).",
+        "evidence": [
+          "obs-0021",
+          "obs-0043",
+          "obs-0024",
+          "obs-0044",
+          "obs-0047",
+          "obs-0048",
+          "obs-0049",
+          "obs-0050"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

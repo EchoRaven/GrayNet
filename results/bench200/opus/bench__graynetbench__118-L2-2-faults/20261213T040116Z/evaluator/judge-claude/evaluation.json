@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes give about 1.6\u20132.1 Mbps. The healthy reference is about 38 Mbps, so service is clearly degraded beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0046"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names r03:eth5, which is an accepted alias in the reference, as the main component and correctly names r21:eth1 as a second, separate fault. Routing lookups confirm both are on the service path. The other hops are cleared with clean pings, and no unrelated component is blamed.",
+        "evidence": [
+          "obs-0007",
+          "obs-0011",
+          "obs-0034",
+          "obs-0035",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038",
+          "obs-0040"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Finds both causes: packet duplication on r21->r02, and variable delay on r03->r09 that delivers packets out of order and causes spurious retransmissions and a collapsed congestion window. This matches the reference's two mechanisms. The answer stresses false loss signals rather than duplicate copies using capacity on the shaped link. That is a partial account of how duplication causes harm, but it is not contradicted by the evidence.",
+        "evidence": [
+          "obs-0034",
+          "obs-0041",
+          "obs-0035",
+          "obs-0040",
+          "obs-0051"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Duplication is supported by DUP replies on the r21->r02 single-hop ping and the end-to-end ping. Counters also show r21 sending about 4,126 more packets out eth1 than it receives on eth7, which closely matches the claimed duplication. Reordering is supported by intermittent 20 ms single-hop RTTs on the r03\u2013r09 link only, by reord_seen/reordering/dsack_dups and heavy retransmissions in the TCP socket stats, and by low loaded RTT with no unusual qdisc drops, which argues against congestion.",
+        "evidence": [
+          "obs-0006",
+          "obs-0021",
+          "obs-0022",
+          "obs-0034",
+          "obs-0041",
+          "obs-0035",
+          "obs-0040",
+          "obs-0051",
+          "obs-0015",
+          "obs-0017"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

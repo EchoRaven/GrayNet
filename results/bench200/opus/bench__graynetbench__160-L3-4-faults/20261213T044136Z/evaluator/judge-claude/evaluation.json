@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly identifies severe degradation: repeated probes of 0.21 and 1.18 Mbps against a healthy reference of about 38 Mbps, far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0029"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "It correctly locates two faults (r16:eth1 toward r04 and r01:eth5 toward r15). It misses the faults on r01:eth3 and r15:eth1, which are return-path interfaces, and explicitly treats the return path as clean. That makes it an incomplete localization of a multi-fault incident.",
+        "evidence": [
+          "obs-0026",
+          "obs-0030",
+          "obs-0016",
+          "obs-0031",
+          "obs-0023",
+          "obs-0035",
+          "obs-0022",
+          "obs-0034"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "It correctly attributes forward-path degradation to packet loss on the two links rather than congestion. It omits the bit corruption that affects ACKs on the return path and concludes there are only two loss faults, so the causal account is incomplete.",
+        "evidence": [
+          "obs-0026",
+          "obs-0030",
+          "obs-0016",
+          "obs-0031",
+          "obs-0015",
+          "obs-0032"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The rising drop counts on r16:eth1 and r01:eth5, and the flat drop count at r04:eth1, support the two loss findings. However, the claim that the return path is healthy rests only on zero drops in the egress queues of r01:eth3 and r15:eth1. Corrupted packets are discarded by the downstream receiver, so those counters cannot rule out corruption. No receive-side error counters on r04 or r01 were checked, so a material claim is unsupported and false.",
+        "evidence": [
+          "obs-0026",
+          "obs-0030",
+          "obs-0016",
+          "obs-0031",
+          "obs-0022",
+          "obs-0023",
+          "obs-0034",
+          "obs-0035"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

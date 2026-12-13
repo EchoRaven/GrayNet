@@ -1,0 +1,26 @@
+{
+  "detected": true,
+  "component": "r13:eth3",
+  "mechanism": "packet_loss",
+  "explanation": "The client-to-server service is degraded by random packet loss on the egress of r13:eth3 (toward r28:eth3, link 10.200.116.0/30). Throughput is 2.87 Mbps (obs-0003) and 4.97 Mbps (obs-0058) against a healthy reference of about 38 Mbps (obs-0001, five samples 37.9 to 38.1). Both samples are far below the 20% tolerance (about 30 Mbps). The forward route from r17 runs r17 -> r26 -> r13 -> r28 -> r07 -> r14 -> r05 -> r16 -> r22 -> r27 (obs-0013, obs-0014, obs-0017, obs-0021, obs-0024, obs-0028, obs-0060, obs-0061, obs-0062). Loss is on the r13:eth3 egress queue: its drop counter rises during the investigation, 807 (obs-0023), 1101 (obs-0036), 1363 (obs-0056), about 4.5 to 5% of packets, while its backlog stays at 0 and overlimits at 0 (no congestion or rate-limit queueing). Interface counters agree: r13:eth3 transmitted 88554 packets (obs-0018) and the far end r28:eth3 received 88557 (obs-0022), so the wire itself is clean and the packets are discarded before transmission. Loaded TCP RTT is 10.4 and 12.3 ms (obs-0003, obs-0058), versus about 100 ms in the healthy reference (obs-0001). That is the signature of loss-limited TCP with no standing queue, not a saturated bottleneck. Ping RTT is 10.2 ms with 0% loss (obs-0007), matching the healthy idle ping of 10.22 ms (obs-0001), so the path is not lengthened. Congestion is ruled out: r07:eth1, the healthy bottleneck, has backlog 0 and its drop count stays at the baseline 107 (obs-0027, obs-0059). Endpoint overload is ruled out: CPU is near zero on both hosts (obs-0004, obs-0005). At about 5% loss, a TCP Mathis-style estimate gives roughly 5 to 6 Mbps, which is consistent with the measured 3 to 5 Mbps. Other forward-path and reverse-path egress queues I checked show no drops (for example obs-0020, obs-0027, obs-0033, obs-0035, obs-0038, obs-0041, obs-0044, obs-0047, obs-0049, obs-0050 to obs-0055, obs-0063, obs-0064). I did not find a second independent fault. I did not check BGP tables in full, so a routing change that preserves the path length cannot be fully excluded, but the loss counters on r13:eth3 explain the symptom directly.",
+  "evidence": [
+    "obs-0001",
+    "obs-0003",
+    "obs-0058",
+    "obs-0007",
+    "obs-0004",
+    "obs-0005",
+    "obs-0017",
+    "obs-0021",
+    "obs-0023",
+    "obs-0036",
+    "obs-0056",
+    "obs-0018",
+    "obs-0022",
+    "obs-0027",
+    "obs-0059",
+    "obs-0014",
+    "obs-0020",
+    "obs-0063"
+  ]
+}

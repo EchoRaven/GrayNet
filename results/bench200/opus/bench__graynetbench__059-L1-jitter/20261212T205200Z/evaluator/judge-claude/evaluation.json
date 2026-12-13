@@ -1,0 +1,81 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes (~4.1\u20134.7 Mbps) are ~88% below the ~38 Mbps healthy reference, well outside the 20% tolerance; idle client-server RTT is also elevated and variable versus 10.2 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0058",
+          "obs-0006",
+          "obs-0052"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Route lookups place r03:eth7\u2192r66 on the forward path, and per-hop neighbor pings isolate the r03:eth7\u2194r66:eth1 link as the only one with abnormal delay. This matches the reference component.",
+        "evidence": [
+          "obs-0004",
+          "obs-0010",
+          "obs-0011",
+          "obs-0012",
+          "obs-0040",
+          "obs-0041",
+          "obs-0042",
+          "obs-0049",
+          "obs-0051"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Identifies large, highly variable delay (jitter) on r03:eth7 that likely reorders segments, causing needless retransmissions and a small sending window. This matches the reference jitter/reordering mechanism and explains low throughput despite loaded RTT that is not elevated.",
+        "evidence": [
+          "obs-0041",
+          "obs-0051",
+          "obs-0002",
+          "obs-0058"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Neighbor pings on the r03\u2013r66 link show 8\u201352 ms with large swings, while adjacent hops show under 0.15 ms. Matching tx/rx byte counters with no errors rule out loss. Flat shaper overlimit/drop counters before and after a probe rule out shaping. Idle host CPU rules out endpoints. Reordering is inferred rather than measured, but it is hedged appropriately.",
+        "evidence": [
+          "obs-0041",
+          "obs-0051",
+          "obs-0040",
+          "obs-0042",
+          "obs-0049",
+          "obs-0062",
+          "obs-0063",
+          "obs-0055",
+          "obs-0059",
+          "obs-0056",
+          "obs-0060",
+          "obs-0053",
+          "obs-0054"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three throughput samples (26.2, 21.4 and 20.8 Mbps) are well below the healthy reference of about 38 Mbps, which is more than the 20% tolerance. Loaded TCP RTT is also far above the reference. It does not rely on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0032"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r157:eth4 on the r157 to r161 link, which matches the reference component and its alias r161:eth1. It clears the other hops, the unmanaged cross-traffic interfaces and the endpoint CPUs. It treats the r01:eth29 shaper as the normal bottleneck, not as the fault.",
+        "evidence": [
+          "obs-0015",
+          "obs-0023",
+          "obs-0012",
+          "obs-0013",
+          "obs-0024",
+          "obs-0016"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies about 200 ms of constant added delay as the cause and explains that it limits single-flow TCP throughput by raising RTT. It rules out congestion because the RTT is jitter-free and r157:eth4 shows no backlog. This matches the reference mechanism (delay). Its claim that the delay is constant agrees with the reference.",
+        "evidence": [
+          "obs-0015",
+          "obs-0023",
+          "obs-0006",
+          "obs-0018"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the core claims. Pings in both directions across the r157 to r161 link show a steady ~200.1 ms RTT. Every other hop on the path shows sub-millisecond RTT. The client-edge ~10 ms explains the rest of the 210 ms end-to-end RTT. Route lookups confirm the path. The r157:eth4 qdisc shows zero backlog, which argues against queueing, and the counters at r01:eth32 and r157:eth7 rule out cross-traffic. There are minor flaws, but none affects the main conclusion. Some cited IDs are not in the dossier: obs-0007, obs-0010, obs-0011, obs-0014, obs-0020 and obs-0025. As a result, the side claims about transient jitter (obs-0014) and per-probe drop counts (obs-0020/obs-0025) are unsupported, though they are hedged. The statement that only r157:eth4 has a qdisc with live counters overlooks r01:eth29 (obs-0034).",
+        "evidence": [
+          "obs-0015",
+          "obs-0023",
+          "obs-0006",
+          "obs-0017",
+          "obs-0012",
+          "obs-0013",
+          "obs-0024",
+          "obs-0016",
+          "obs-0004",
+          "obs-0005",
+          "obs-0008",
+          "obs-0009",
+          "obs-0018",
+          "obs-0026",
+          "obs-0027"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,83 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Four repeated probes measured 0.5\u20132.6 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance, even though ping succeeds.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0020",
+          "obs-0033",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty points: r63:eth2 toward r18 and r23:eth3 toward r49. Both are on the forward path. It does not blame r20:eth3, which is the normal congestion point, or either endpoint host.",
+        "evidence": [
+          "obs-0008",
+          "obs-0031",
+          "obs-0011",
+          "obs-0034",
+          "obs-0022",
+          "obs-0035",
+          "obs-0015",
+          "obs-0036"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer describes two independent packet-loss faults. In each case drops rise with zero backlog and zero overlimits, so they are not caused by congestion, and together they collapse single-flow TCP throughput. It calls both losses 'random' without describing the burst pattern on r23. That is a missing schedule detail rather than a contradiction, because the core loss mechanism at each location is right.",
+        "evidence": [
+          "obs-0011",
+          "obs-0028",
+          "obs-0034",
+          "obs-0022",
+          "obs-0035",
+          "obs-0002",
+          "obs-0033"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. On r23:eth3 the drop counter rose 608\u2192705 with no backlog, and r23 received 587 more packets on eth2 than it sent on eth3. On r63:eth2 drops rose 242\u2192267\u2192326 with no backlog, and r63 received 256 more packets on eth1 than it sent on eth2. The r20:eth3 drop count stayed at 86, which rules out the normal bottleneck. Loaded RTT stayed close to idle RTT, which argues against queueing, and both hosts showed no CPU load or throttling. The answer also cites several observation IDs that are not in the dossier (obs-0005/0006/0007/0032) and claims other hops show no drops without supplied observations. Those claims are peripheral and unsupported, but they do not weaken the core diagnosis.",
+        "evidence": [
+          "obs-0022",
+          "obs-0035",
+          "obs-0029",
+          "obs-0030",
+          "obs-0011",
+          "obs-0028",
+          "obs-0034",
+          "obs-0016",
+          "obs-0019",
+          "obs-0015",
+          "obs-0036",
+          "obs-0037",
+          "obs-0038"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

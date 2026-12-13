@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated throughput samples (~22.4-22.9 Mbps) are far below the healthy reference (~36-38 Mbps), beyond the 20% tolerance; the answer correctly reports degradation and notes idle RTT is normal.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0057",
+          "obs-0072",
+          "obs-0053"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies both faulty interfaces, r52:eth1 (toward r100) and r172:eth2 (toward r111), matching the reference. r30:eth4 is described as the congested bottleneck that suffers the effect, not as a cause. Other hops are shown to forward one-for-one.",
+        "evidence": [
+          "obs-0067",
+          "obs-0064",
+          "obs-0062",
+          "obs-0063",
+          "obs-0066",
+          "obs-0068",
+          "obs-0069"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Gives two independent packet-duplication faults whose extra copies use up capacity on the downstream shaped link, producing queueing and drops that reduce goodput. This matches the reference's multiple-duplication mechanism.",
+        "evidence": [
+          "obs-0070",
+          "obs-0073",
+          "obs-0071",
+          "obs-0074",
+          "obs-0075"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Cumulative counters and load-test deltas both show more packets sent than received at r52:eth1 (11,063 in vs 14,426 out) and r172:eth2 (16,318 in vs 21,251 out). A ping to r172:eth2's address returned a duplicate reply. Idle unmanaged networks rule out cross-traffic. The r30:eth4 drop counter rose across samples, against zero drops in the healthy reference. The path citations to obs-0004 through obs-0030 are mostly absent from the dossier, but the counters establish the path anyway.",
+        "evidence": [
+          "obs-0067",
+          "obs-0064",
+          "obs-0070",
+          "obs-0073",
+          "obs-0071",
+          "obs-0074",
+          "obs-0055",
+          "obs-0065",
+          "obs-0069",
+          "obs-0027",
+          "obs-0061",
+          "obs-0075",
+          "obs-0001"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

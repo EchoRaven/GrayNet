@@ -1,0 +1,72 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three probes gave 2.7\u201321 Mbps against a healthy reference of about 38 Mbps, far outside the 20% allowance. Loaded TCP RTT was about 300 ms against a reference of 56\u2013108 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0054"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The reference has four faults. The answer names r05:eth1 as the cause and treats the r07\u2013r03 and r03\u2013r01 hops only as possible, minor issues, without assigning a fault to a specific interface. It never identifies r03:eth3 as faulty. By dismissing loss and calling the other hops secondary, it leaves most of the faulty components unidentified.",
+        "evidence": [
+          "obs-0035",
+          "obs-0040",
+          "obs-0033",
+          "obs-0065",
+          "obs-0068",
+          "obs-0087"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The answer correctly finds added delay on the r05:eth1 return path that holds back ACKs. However, it frames this as the single main cause. It explicitly says loss is not an independent fault, which conflicts with the reference's bit corruption on the return path. It does not identify the reordering that triggers spurious retransmissions. It calls the jitter minor and does not explain how it affects TCP.",
+        "evidence": [
+          "obs-0077",
+          "obs-0085",
+          "obs-0052",
+          "obs-0055"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r05:eth1 delay is well supported by pings from both ends, cumulative hop RTTs, and the ACK backlog on r05:eth1. Two other claims are not. The claim that loss is not a fault rests only on r01:eth4 qdisc counters and a few pings, and neither can show corruption that is discarded downstream on the return path. The claim of variable delay on r03\u2013r01 conflicts with obs-0065, which shows a steady ~20 ms.",
+        "evidence": [
+          "obs-0035",
+          "obs-0040",
+          "obs-0063",
+          "obs-0064",
+          "obs-0077",
+          "obs-0085",
+          "obs-0052",
+          "obs-0055",
+          "obs-0065"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

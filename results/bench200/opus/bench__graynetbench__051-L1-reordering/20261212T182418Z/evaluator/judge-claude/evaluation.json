@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Three probes measured about 2.1\u20132.3 Mbps, against about 38 Mbps in the healthy reference under the same workload. That is far outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0051",
+          "obs-0063"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth3, the egress toward r30, which matches the reference component. Hop-by-hop pings support this: pings to r11 were steady, while every target past r11:eth3 showed bimodal delay. The answer does not blame other components.",
+        "evidence": [
+          "obs-0024",
+          "obs-0071",
+          "obs-0072",
+          "obs-0073",
+          "obs-0074"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer says an extra ~30 ms delay hits some packets but not others. That reorders TCP segments, which causes duplicate ACKs, spurious fast retransmits and window cuts. This matches the reference (delay causing reordering and spurious retransmissions) and explains why throughput collapsed while loaded RTT stayed low and no packets were lost.",
+        "evidence": [
+          "obs-0003",
+          "obs-0072",
+          "obs-0074",
+          "obs-0002"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the main claims. Pings to r11 were steady at 10.1 ms, while pings to r30, r23 and user-server mixed ~10 ms and ~40 ms replies. The r11:eth3 qdisc counter was much lower than the interface's own transmit count, and the qdisc showed backlog. Byte counts along the path agree with zero drops, which rules out loss. The r16:eth2 shaper had no new drops or overlimits, which rules out congestion, and endpoint CPU probes rule out host overload. Some IDs in the explanation (e.g., obs-0004, obs-0007, the return-path qdisc observations) are not in the dossier, so the return-path claims are unsupported. Those claims are not needed for the diagnosis. The answer also openly says reordering is inferred rather than observed directly.",
+        "evidence": [
+          "obs-0011",
+          "obs-0028",
+          "obs-0047",
+          "obs-0014",
+          "obs-0056",
+          "obs-0066",
+          "obs-0057",
+          "obs-0058",
+          "obs-0059",
+          "obs-0029",
+          "obs-0048",
+          "obs-0049",
+          "obs-0052",
+          "obs-0071",
+          "obs-0072"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

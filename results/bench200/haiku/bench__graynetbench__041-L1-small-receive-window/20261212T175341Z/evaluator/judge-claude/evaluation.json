@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at ~7.8\u20138.1 Mbps vs a ~38 Mbps healthy reference clearly establish degradation beyond the 20% band, despite working connectivity.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0056",
+          "obs-0059",
+          "obs-0076"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Names user-server as the affected component, matching the reference, and explicitly exonerates the backbone path rather than blaming a router or link.",
+        "evidence": [
+          "obs-0007",
+          "obs-0042",
+          "obs-0043",
+          "obs-0062",
+          "obs-0075",
+          "obs-0081"
+        ]
+      },
+      "mechanism": {
+        "status": "insufficient_evidence",
+        "reason": "The endpoint_overload label is an accepted alias, but the explanation only says the limit is 'at an endpoint' and points toward the CPU allocation, which its own data does not support (~0.01 cores, no throttling). It does not identify the small receive buffer / advertised window that caps throughput, and defers socket-buffer inspection to a next step.",
+        "evidence": [
+          "obs-0005",
+          "obs-0060",
+          "obs-0077",
+          "obs-0086",
+          "obs-0078"
+        ]
+      },
+      "grounding": {
+        "status": "insufficient_evidence",
+        "reason": "Observations support a healthy network: per-hop counters match, queue counters do not change during probes, and loaded RTT is low. Nothing cited shows that user-server rather than user-client is the bottleneck, or what mechanism causes it. CPU probes show no saturation and the ss captures are empty, so there is no window or buffer evidence.",
+        "evidence": [
+          "obs-0031",
+          "obs-0055",
+          "obs-0058",
+          "obs-0054",
+          "obs-0057",
+          "obs-0068",
+          "obs-0069",
+          "obs-0084",
+          "obs-0085",
+          "obs-0086",
+          "obs-0006",
+          "obs-0078"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

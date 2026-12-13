@@ -1,0 +1,82 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Four repeated probes measured 9.4\u201325.8 Mbps against a healthy reference of about 38 Mbps, all outside the 20% band. Idle RTT rose from about 10 ms to 19\u201328 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0030",
+          "obs-0061",
+          "obs-0039"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both faulty components: the r01:eth1\u2013r02:eth1 link, with r02:eth1 as primary, and r09:eth1 toward r08. Both match the reference and its aliases. It does not blame the r11:eth1 decoy, and it explicitly clears the other links on the path.",
+        "evidence": [
+          "obs-0018",
+          "obs-0019",
+          "obs-0064",
+          "obs-0051",
+          "obs-0060",
+          "obs-0066"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer gives two causes that match the reference. (1) The r01\u2013r02 link repeatedly goes down and comes back, so BGP keeps reconverging and r02 shifts its path to the r25/eth5 backup. (2) Highly variable delay with no rate limiting on r09:eth1 causes jitter and reordered TCP segments. Both are real causal mechanisms, not restated symptoms. The answer does not explicitly say the backup path has lower capacity, but describing reconvergence onto the backup path is semantically close enough.",
+        "evidence": [
+          "obs-0020",
+          "obs-0068",
+          "obs-0016",
+          "obs-0059",
+          "obs-0069"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the main claims. For the flap: r02:eth1 was DOWN and r01:eth1 showed NO-CARRIER (obs-0018, obs-0019, obs-0032), then r02:eth1 was UP again (obs-0064). TX bytes rose between the two DOWN samples. BGP connection drops went from 6 to 11 while the other r02 peers stayed stable (obs-0020, obs-0068). The 10.2.0.0/24 route had an uptime of 00:00:00 via eth5 (obs-0016, obs-0008). For the jitter: the r09\u2194r08 ping varied from 3 to 18 ms (obs-0051, obs-0060, obs-0066), while neighboring hops answered in about 0.06 ms (obs-0052, obs-0053, obs-0067). r09:eth1 showed zero drops and zero overlimits (obs-0059, obs-0069). There are minor flaws. The text says obs-0015 shows the route via eth5, but it actually shows eth1. The text also mentions IDs not in the dossier: obs-0005\u20130007, obs-0026, obs-0027, obs-0029, obs-0037, obs-0038, obs-0054\u20130056 and obs-0062. Neither flaw affects the core findings.",
+        "evidence": [
+          "obs-0018",
+          "obs-0032",
+          "obs-0064",
+          "obs-0020",
+          "obs-0068",
+          "obs-0016",
+          "obs-0051",
+          "obs-0060",
+          "obs-0066",
+          "obs-0067",
+          "obs-0052",
+          "obs-0053",
+          "obs-0059",
+          "obs-0069",
+          "obs-0040",
+          "obs-0041"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

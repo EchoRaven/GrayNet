@@ -1,0 +1,77 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r42:eth3 toward r45: out-of-order delivery triggers spurious retransmissions. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r42:eth3",
+      "mechanism": "delay",
+      "explanation": "Throughput is badly degraded. The healthy reference is about 38 Mbps (obs-0001). Three current runs of the same workload gave 2.3, 3.4 and 2.1 Mbps (obs-0002, obs-0003, obs-0026), far outside the allowed 20% band. Loaded TCP RTT is only about 22\u201325 ms, compared with about 45\u2013110 ms in healthy runs. So the sender is not filling the pipe, and the bottleneck is not a full queue.\n\nBoth directions use the same path: user-client \u2192 r34 \u2192 r32 \u2192 r01 (eth8) \u2192 r42 (eth3) \u2192 r45 \u2192 user-server (obs-0004, 0005, 0007\u20130010).\n\nIdle ping from the client to the server is erratic: 40, 10 and 40 ms against a normal 10 ms (obs-0006). Testing hop by hop narrows this down:\n- The client's first hop (r34) is a steady 10 ms (obs-0024), which is normal.\n- r01 to r42 is a steady 0.06 ms (obs-0035).\n- r45 to the server is a steady 0.05 ms (obs-0037).\n- Only pings across the r42:eth3 \u2194 r45:eth1 link show an extra 30 ms, sometimes on every packet and sometimes on only some packets (obs-0025, obs-0028, obs-0034).\n\nr42:eth3 is also the only path interface whose queue counters look recently reset. Its queue has counted only about 9.7k\u201313k packets, while the interface itself has sent about 82k\u201385k (obs-0014, obs-0017, obs-0027, obs-0030). This suggests a queue was recently installed on that interface, which would fit added delay, though I can't see the queue configuration to confirm it.\n\nThere is no sign of loss or congestion:\n- Packet counts match across the link: r42:eth3 sent about 85,387 packets and r45:eth1 received about 85,388 (obs-0030, obs-0031).\n- r01:eth8 still shows the same 85 drops as in the reference, and its overlimits did not increase during a test run (obs-0013, obs-0036).\n- The server CPU is idle (obs-0029).\n\nThe most likely cause is intermittent extra delay of about 30 ms (jitter) on the r42:eth3 \u2192 r45 link. Variable delay makes packets arrive out of order and makes RTT unpredictable, so TCP repeatedly cuts its sending rate. That would explain both low throughput and low loaded RTT. No other faults were found on the path.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0026",
+        "obs-0006",
+        "obs-0024",
+        "obs-0025",
+        "obs-0028",
+        "obs-0034",
+        "obs-0035",
+        "obs-0037",
+        "obs-0014",
+        "obs-0027",
+        "obs-0017",
+        "obs-0030",
+        "obs-0031",
+        "obs-0013",
+        "obs-0036",
+        "obs-0029",
+        "obs-0004",
+        "obs-0005",
+        "obs-0008",
+        "obs-0009"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r42:eth3 toward r45 as the faulty link. It describes the cause as intermittent extra delay (jitter) that makes packets arrive out of order and makes TCP cut its sending rate. The rubric groups jitter and reordering as compatible mechanisms, so this matches the injected reordering fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames no other component. It mentions r34, r01, r45 to the server, r01:eth8 and the server CPU only to say they are healthy, and it states that no other faults were found.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1888,
+      "cached_input_tokens": 1786,
+      "output_tokens": 407,
+      "total_input_tokens": 3676,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0179452
+    }
+  }
+}

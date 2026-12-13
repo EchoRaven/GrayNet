@@ -1,0 +1,68 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes show ~25 Mbps vs a ~38 Mbps healthy reference, a consistent degradation beyond the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r01:eth3. That is the normal shaped bottleneck named in the healthy reference, not the faulty component. The answer says the extra traffic comes from the client side but never identifies user-client:eth1 or r37:eth3, where the duplicated traffic starts.",
+        "evidence": [
+          "obs-0001",
+          "obs-0016",
+          "obs-0047",
+          "obs-0048"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "It describes congestion from an unidentified separate competing flow of ~13 Mbps. It leaves the observed duplicate replies unexplained and does not recognise that duplicates of the client's own packets are using up downstream capacity. The proposed causal story (an independent competing flow) is not the actual mechanism.",
+        "evidence": [
+          "obs-0023",
+          "obs-0043",
+          "obs-0050",
+          "obs-0052"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The 'no probe running' traffic claim cannot be verified from the supplied observations. Over the obs-0051 probe window the r01:eth3 delta (obs-0050 to obs-0052) is ~31 Mbps, not the stated 38 Mbps. The client-edge counters the answer cites show the extra load starting at user-client, which contradicts an independent competing flow. The DUP evidence was noted but not used to tell duplication apart from cross-traffic.",
+        "evidence": [
+          "obs-0050",
+          "obs-0051",
+          "obs-0052",
+          "obs-0055",
+          "obs-0047",
+          "obs-0048",
+          "obs-0023"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

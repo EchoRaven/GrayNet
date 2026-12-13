@@ -1,0 +1,106 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on user-client:eth1 toward r14; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Packet duplication on r09:eth3 toward r28; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 3,
+        "fault": "A large added delay on r13:eth1 toward r11, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss in bursts on r11:eth2 toward r13."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r11:eth2",
+      "mechanism": "multiple",
+      "explanation": "Service is badly degraded. Four standard-workload probes measured 2.0, 1.5, 0.76 and 3.3 Mbps with a loaded TCP RTT of about 160 ms (obs-0002, obs-0005, obs-0064, obs-0081). Under the same workload, the healthy reference is about 38 Mbps with a loaded RTT of 50-100 ms (obs-0001). Idle ping from client to server is 160 ms, compared with a reference idle ping of about 10 ms (obs-0028, obs-0001).\n\nRouting is normal and symmetric. Both directions follow the expected shortest AS path r14-r09-r28-r06-r02-r23-r25-r18-r30-r17-r12-r11-r13 (obs-0003 to obs-0027).\n\nPer-hop pings locate the extra latency on the r11-r13 link (r11:eth2 to r13:eth1). A ping from r11 to r13 takes about 150 ms (obs-0055). The other links measured under 0.1 ms: r11 to r12, r11 to r22, r13 to r22, r12 to r17, r25 to r18, r14 to r09, and r13 to the server (obs-0056, obs-0083, obs-0084, obs-0060, obs-0061, obs-0059, obs-0057). The r14 to client hop takes about 10 ms (obs-0058), which matches the normal baseline. So 10 ms of baseline plus 150 ms on the r11-r13 link accounts for the full 160 ms.\n\nThere is also packet loss on the same link. The r11:eth2 egress queue, which carries server-bound data, shows drops that keep rising while overlimits stay at 0 and the backlog is empty (obs-0040: 1108, obs-0065: 1604, obs-0082: 1981). That is roughly 4-6% of packets sent during the probes. Because nothing is queued or shaped, this is random loss, not congestion. The client's TCP socket shows a 160 ms RTT, a small cwnd and DSACK events (obs-0070).\n\nOther possible causes were ruled out. The r25:eth1 queue has 65 drops, the same as the reference (obs-0035). Both endpoints have negligible CPU use and no throttling (obs-0071, obs-0072). Edge-link counters between the client and r14 match exactly (obs-0079, obs-0080). Duplicate ping replies were seen on the client side (obs-0028, obs-0058), but I could not tie them to a counter anomaly, so they are a minor and unconfirmed observation.\n\nConclusion: the r11-r13 link has two faults at once, about 150 ms of added delay and about 4-5% random packet loss on r11:eth2 toward r13. Together they reduce TCP throughput to well below 20% of the healthy reference. The loss is clearly on r11:eth2. The delay is on the link but could not be pinned to one direction, because the r11-r13 round-trip ping cannot separate the two.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0064",
+        "obs-0081",
+        "obs-0028",
+        "obs-0055",
+        "obs-0056",
+        "obs-0083",
+        "obs-0084",
+        "obs-0057",
+        "obs-0058",
+        "obs-0059",
+        "obs-0060",
+        "obs-0061",
+        "obs-0040",
+        "obs-0065",
+        "obs-0082",
+        "obs-0035",
+        "obs-0070",
+        "obs-0071",
+        "obs-0072",
+        "obs-0003",
+        "obs-0004",
+        "obs-0017"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer mentions duplicate ping replies on the client side but calls them minor and unconfirmed. It does not attribute them to user-client:eth1, and it says the client-r14 edge counters match exactly."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer never names duplication on r09:eth3 or the r09-r28 link as a cause. The r09 hop appears only in the routing path."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "The answer blames about 150 ms of added delay on the r11-r13 link (r11:eth2 to r13:eth1). That is the same link and a compatible delay mechanism, even though the answer could not tell which direction carries the delay."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "The answer identifies random packet loss on r11:eth2 toward r13, with drops rising while there is no backlog or overlimits. That matches the reference location and the loss mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only the r11-r13 link, for both delay and loss, and that link is in the reference. It does not blame any other component as a cause.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2166,
+      "cached_input_tokens": 1786,
+      "output_tokens": 681,
+      "total_input_tokens": 3954,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0248152
+    }
+  }
+}

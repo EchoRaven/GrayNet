@@ -1,0 +1,29 @@
+{
+  "detected": true,
+  "component": "r11:eth1",
+  "mechanism": "routing",
+  "explanation": "Primary cause: the r11:eth1 interface (backbone link r11:eth1 to r05:eth2, 10.200.44.0/30) is administratively down. That removed the direct r06-r11-r05 path. user-client's only uplink is r06, and r06 reaches 10.2.0.0/24 through r11 (10.200.56.2). r11 then routes 10.2.0.2 via r28 (10.200.92.2), and r28 sends it to r05 (10.200.52.1), which hands it to r03. The forward path therefore takes a detour of one extra AS hop, and the return path mirrors it. The r11-r05 BGP session is stuck in Connect, and r05:eth2 shows NO-CARRIER. The link went down at 21:50:19, after it had been up at 21:49:26, so this is a change from the healthy state. Under the healthy path the 38 Mbps reference bottlenecked at r21:eth1, which is still on the current path but no longer limiting. The detour instead runs through r11:eth3 (r11-r28), a narrower link that carries about 7-10 Mbps. Its drop counter rose from 69 to 122 during two probes and its overlimit counter rose sharply, so TCP is congested and losing packets there. That is a consequence of the reroute, not a separate injected fault, though I cannot tell from the data whether r11:eth3's capacity is by design or degraded. Measured impact: throughput is 9.58 Mbps against a healthy reference of about 38 Mbps (about 75% below, outside the 20% tolerance), and loaded TCP RTT is 137 ms against 47-102 ms in the reference. Idle ping RTT is 10.1-10.3 ms, which matches the healthy 10.2 ms, so the propagation delay and the routing sessions are fine. The slowdown comes from the reroute onto a narrower path, not from endpoint overload (both hosts show about 0 CPU).",
+  "evidence": [
+    "obs-0002",
+    "obs-0003",
+    "obs-0048",
+    "obs-0007",
+    "obs-0004",
+    "obs-0008",
+    "obs-0011",
+    "obs-0014",
+    "obs-0024",
+    "obs-0058",
+    "obs-0059",
+    "obs-0012",
+    "obs-0054",
+    "obs-0015",
+    "obs-0055",
+    "obs-0047",
+    "obs-0049",
+    "obs-0033",
+    "obs-0056",
+    "obs-0051",
+    "obs-0052"
+  ]
+}

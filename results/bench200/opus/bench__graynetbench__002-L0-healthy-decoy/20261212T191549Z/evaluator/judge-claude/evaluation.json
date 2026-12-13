@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service healthy. Three repeated probes (38.13, 37.98 and 37.91 Mbps) sit within the healthy reference range of about 37.89\u201338.02 Mbps. Loaded TCP RTT is also within the reference range.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0019"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "For a healthy case, the answer names no faulty component. It traces the path r05\u2192r03\u2192r01\u2192r07\u2192r09, with the return path through r07, and correctly matches the route lookups. It treats queueing at r01:eth2 as normal behavior and does not blame the decoy backup link.",
+        "evidence": [
+          "obs-0003",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008",
+          "obs-0004",
+          "obs-0010",
+          "obs-0020"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput and loaded RTT match the reference under the same workload. The r01:eth2 queue drains to zero, and the drop count during probing (41) is below the reference's 85. Elevated idle pings are explained as normal queueing from unmanaged shared traffic, about 24 Mbps, which matches the sent_bytes change between obs-0020 and obs-0024. Interfaces show no errors, and the endpoints show no CPU throttling.",
+        "evidence": [
+          "obs-0001",
+          "obs-0010",
+          "obs-0020",
+          "obs-0024",
+          "obs-0018",
+          "obs-0022",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the material claims: the throughput samples, the reference comparison, the route lookups, the queue backlog and drop deltas, the interface error counters, and the resource probes. Together these rule out link errors, host limits and routing problems. One claim goes further than the evidence: the answer says the extra delay is 'only' on r01\u2192r07, but other hops were not pinged. This is minor and does not affect the healthy verdict.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0019",
+          "obs-0014",
+          "obs-0017",
+          "obs-0018",
+          "obs-0020",
+          "obs-0024"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

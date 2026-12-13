@@ -1,0 +1,101 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r14:eth1, which carries only the return path. Data reaches the server promptly but TCP acknowledgments come back late, so round-trip time rises and throughput falls while the forward path looks clean. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r14:eth1",
+      "mechanism": "delay",
+      "explanation": "Symptom is confirmed. Throughput is about half of the healthy reference (21.1 and 19.2 Mbps against 37.7-38.1 Mbps, obs-0003, obs-0053, obs-0002), and loaded TCP RTT is about 3x (284 and 333 ms against 97-99 ms). The fault is an added one-way delay of about 250 ms on the r14:eth1 egress toward r01 (10.200.4.0/30), which is the return/ACK direction for the client-to-server flow.\n\nEvidence:\n- Idle ping is 260 ms from user-client to 10.2.0.2 (obs-0056, obs-0062) and 260 ms from user-server to 10.1.0.2 (obs-0064). Healthy idle ping is 10.3 ms (obs-0002). The 260 ms value is stable (0.03 ms spread on repeated pings), which points to fixed delay rather than queueing.\n- The Linux TCP socket reports minrtt 260 ms and rtt 321 ms (obs-0057). The minimum RTT never falls below the fixed delay, which again points to a fixed delay rather than a queue.\n- Hop-by-hop idle pings along the forward path (r11 to r21, r21 to r17, r17 to r23, r23 to r34, r34 to r09, r09 to r27, r27 to r10, r10 to r28, r28 to r15, r15 to r13, r13 to r16) all return in under 0.1 ms, with one 6 ms outlier at r16 (obs-0063 to obs-0075). The r01 to 10.200.4.2 (r14:eth1) ping returns 250.1 ms on all three probes (obs-0076). That is the only hop with a large RTT, so the delay sits on the r01 to r14 link.\n- The delay is on r14:eth1 egress, not on r01:eth2. r14:eth1 has a queueing discipline with a 155-packet, 10 KB backlog while traffic is running (obs-0010), consistent with packets held in a delay queue. The r01:eth2 egress has no such queue (obs-0041).\n- The forward path was traced hop by hop with ip route get and is shortest-path. It runs r11, r21, r17, r23, r34, r09, r27, r10, r28, r15, r13, r16, r01, r14 (obs-0006 to obs-0036). The reverse path runs r14, r01, r16, r13 (obs-0007, obs-0033, obs-0035). Routing is not the cause, because there is no alternative shorter path, and the path is not a detour (the only entry into the eastern cluster is through r28).\n- Endpoint CPU is not saturated. user-client and user-server are at 0.001 and 0.0007 cores (obs-0058, obs-0059), so endpoint_overload is ruled out.\n\nWhy the delay costs throughput: the sender's window and ACK clock are stretched by roughly 250 ms of return-path delay, so each window's worth of data is delivered far more slowly. The TCP socket shows about 9% of bytes retransmitted (bytes_retrans 902104 of bytes_sent 10107445, obs-0057). The return path has no drops (obs-0046, obs-0052).\n\nCaveat: the forward path also shows elevated queue drops at r11:eth1 (about 8% of packets offered in probe windows, obs-0047, obs-0050, obs-0054) and at the normal bottleneck r27:eth2 (about 7%, obs-0048, obs-0051, obs-0055). The healthy reference shows only 105 drops at r27:eth2 for the whole window (obs-0002), so these are elevated. I could not separate these drops from the TCP response to the 250 ms RTT, so I am not attributing a second independent fault to them. Their root cause remains unconfirmed. Counters were also noisy because background traffic was present between probes.",
+      "evidence": [
+        "obs-0002",
+        "obs-0003",
+        "obs-0053",
+        "obs-0056",
+        "obs-0057",
+        "obs-0058",
+        "obs-0059",
+        "obs-0062",
+        "obs-0063",
+        "obs-0064",
+        "obs-0065",
+        "obs-0066",
+        "obs-0067",
+        "obs-0068",
+        "obs-0069",
+        "obs-0070",
+        "obs-0071",
+        "obs-0072",
+        "obs-0073",
+        "obs-0074",
+        "obs-0075",
+        "obs-0076",
+        "obs-0010",
+        "obs-0041",
+        "obs-0046",
+        "obs-0052",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0011",
+        "obs-0016",
+        "obs-0018",
+        "obs-0020",
+        "obs-0022",
+        "obs-0026",
+        "obs-0029",
+        "obs-0030",
+        "obs-0032",
+        "obs-0033",
+        "obs-0035",
+        "obs-0036",
+        "obs-0047",
+        "obs-0048",
+        "obs-0050",
+        "obs-0051",
+        "obs-0054",
+        "obs-0055"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r14:eth1 with the mechanism 'delay'. It describes about 250 ms of added one-way delay on the egress toward r01, which is the return/ACK path. It also explains that the late ACKs raise RTT and lower throughput while the forward path stays clean. This matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The caveat notes elevated queue drops at r11:eth1 and r27:eth2, but the answer explicitly declines to attribute a second independent fault to them. It treats them as a possible TCP response to the high RTT, with the root cause unconfirmed. No extra component is blamed as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2529,
+      "cached_input_tokens": 1786,
+      "output_tokens": 414,
+      "total_input_tokens": 4317,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0212902
+    }
+  }
+}

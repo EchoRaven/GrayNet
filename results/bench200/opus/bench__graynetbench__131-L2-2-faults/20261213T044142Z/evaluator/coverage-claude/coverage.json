@@ -1,0 +1,87 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r147:eth1 toward r145, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "Bit corruption on r01:eth19 toward r97 on the return path, so it affects ACKs rather than data; damaged packets are discarded downstream."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r147:eth1",
+      "mechanism": "delay",
+      "explanation": "Throughput is clearly degraded. Three probes measured 20.7, 22.0 and 22.4 Mbps with a loaded TCP RTT of about 310\u2013325 ms (obs-0002, obs-0003, obs-0029). The healthy reference under the same workload is about 38 Mbps with about 100 ms loaded RTT (obs-0001). That is roughly 42\u201346% below the reference, well outside the 20% tolerance. Idle ping from the client to the server is about 210 ms, compared with the normal 10 ms (obs-0006).\n\nThe path is the same in both directions: user-client \u2192 r101 \u2192 r97 \u2192 r01 (eth28) \u2192 r145 (eth2) \u2192 r147 \u2192 user-server (obs-0004, 0005, 0007\u20130010). Pinging each hop on its own shows the following:\n- r101\u2192r97 and r97\u2192r01: under 0.1 ms (obs-0011, 0012).\n- r01\u2192r145: near 0 ms except for brief queueing spikes (obs-0013).\n- r147\u2192server: 0.07 ms (obs-0015).\n- r101\u2192client: 10 ms, which is the normal baseline delay (obs-0016).\n- r145\u2192r147 and r147\u2192r145: a constant 200 ms in both directions (obs-0014, obs-0023).\n\nThe steady, jitter-free 200 ms points to a fixed added delay on the r145\u2013r147 link, not congestion. That link shows no errors or drops (obs-0021, obs-0022). On the r145 side, eth2 shows no qdisc activity even though it forwarded about 165k packets (obs-0017), which suggests it is on the default queue with nothing added. On the r147 side, eth1 has an active qdisc carrying the return/ACK traffic with no drops (obs-0018, obs-0031). So the delay is most likely applied on egress at r147:eth1, which slows the ACKs for the flow. Ping alone cannot tell which direction gets the delay, so the safe statement is that the fault is on the r145\u2013r147 link, most likely at r147:eth1.\n\nWith about 200 ms more RTT, a single TCP flow cannot fill the path, which explains the lower throughput. The r01:eth28 bottleneck shaper dropped about 1,300 packets per probe (obs-0028 \u2192 obs-0030), more than the 107 drops in the reference window. However, no unmanaged cross traffic is entering at r01:eth33 or r145:eth5 (obs-0034, 0035), and the counters stayed flat while idle (obs-0037). These drops are most likely a side effect of the larger TCP window that the longer RTT causes, not a separate congestion fault. CPU on both endpoints is idle with no throttling (obs-0032, 0033), which rules out endpoint overload.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0029",
+        "obs-0006",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0023",
+        "obs-0017",
+        "obs-0018",
+        "obs-0031",
+        "obs-0021",
+        "obs-0022",
+        "obs-0028",
+        "obs-0030",
+        "obs-0034",
+        "obs-0035",
+        "obs-0037",
+        "obs-0032",
+        "obs-0033"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r147:eth1 as the component and the mechanism as a fixed added delay of about 200 ms. It also says this delay applies on egress to the return/ACK traffic, which matches the reference fault."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer never mentions r01:eth19 or the r01\u2013r97 return hop as having corruption or unexplained loss. It notes drops at r01:eth28, but that is a different interface, and the answer calls those drops a side effect of the bottleneck shaper caused by the larger TCP window."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r147:eth1 and the r145\u2013r147 link, which is the same hop as fault 1. It says the r01:eth28 shaper drops are not a separate congestion fault, and it mentions the other components only as healthy.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2007,
+      "cached_input_tokens": 1786,
+      "output_tokens": 509,
+      "total_input_tokens": 3795,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0205802
+    }
+  }
+}

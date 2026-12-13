@@ -1,0 +1,26 @@
+{
+  "detected": true,
+  "component": "r01:eth10",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is degraded on and off. In the healthy reference (obs-0001), five runs under the standard workload all gave about 38 Mbps, with loaded RTT of 47\u2013101 ms and only 44 drops at r01:eth10. Current probes vary widely: 0.0 Mbps (obs-0002, obs-0037), 23.4 Mbps (obs-0003) and 37.8 Mbps (obs-0031). Three of four samples fall well outside the 20% tolerance. Idle ping now takes 44\u201392 ms (obs-0006), against about 10 ms normally. This shows a queue is building up even without the test flow.\n\nRouting is not the cause. Both directions take the expected path r05\u2192r03\u2192r01\u2192r50\u2192r54 (obs-0004/0005/0007\u20130012, ping TTL 59). Queues on r05:eth1, r03, r01:eth1, r50:eth4/eth1 and r54 are empty, with no drops (obs-0013/0014/0016/0017/0024\u20130027).\n\nThe only congested point is the egress queue on r01:eth10, the r01\u2192r50 link. Its queue is full (about 555 KB, the same as the reference maximum) even when no probe is running (obs-0015, obs-0036). Its drop count has risen to over 54,000 (obs-0039), against 44 during the healthy reference. The extra traffic comes from the unmanaged network on r01:eth11 (10.3.0.0/24). It leaves through r01:eth10 and r50:eth8 towards the other unmanaged network, 10.4.0.0/24. This is shown by r01:eth11 receive bytes, r01:eth10 transmit bytes, and the r50:eth8 transmit bytes that make up the difference beyond what r50:eth4 sends (obs-0019, obs-0021). The r50:eth1 receive count matches what r01:eth10 sent, so the link itself is not losing packets.\n\nThis extra traffic comes in bursts. During the 0 Mbps probe (obs-0037), r01:eth11 received about 51.6 MB in about 9.9 s, roughly 42 Mbps (obs-0035 vs obs-0038). In the same period, r01:eth10 sent about 36 Mbps and dropped about 5,500 more packets (obs-0036 vs obs-0039). That traffic alone filled the roughly 40 Mbps r01\u2192r50 link and pushed out the service flow. When the burst was quieter, the probe reached about 37.8 Mbps, close to the reference (obs-0031). This shows there is no second bottleneck and no problem at either endpoint.\n\nRoot cause: heavy, bursty traffic from the unmanaged 10.3.0.0/24 network shares the r01:eth10 (r01\u2192r50) link and congests it. The result is a permanently full queue, drops, higher RTT, and service throughput that falls between 0 and 23 Mbps.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0006",
+    "obs-0008",
+    "obs-0015",
+    "obs-0019",
+    "obs-0021",
+    "obs-0022",
+    "obs-0031",
+    "obs-0035",
+    "obs-0036",
+    "obs-0037",
+    "obs-0038",
+    "obs-0039",
+    "obs-0013",
+    "obs-0016",
+    "obs-0017"
+  ]
+}

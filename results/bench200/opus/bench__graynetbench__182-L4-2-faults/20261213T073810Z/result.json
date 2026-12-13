@@ -1,0 +1,297 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-182",
+    "status": "error",
+    "baseline": [
+      37.96391239797542,
+      37.965729765483516,
+      38.039715827873245,
+      37.94732428048088,
+      37.96758421319688
+    ],
+    "incident": [
+      9.55275294696993,
+      9.3592240038539,
+      9.53372715924393,
+      9.56685103035713,
+      9.53588062216592
+    ],
+    "recovery": [],
+    "validation": null,
+    "error": "RuntimeError: composite fault cleanup failed: CommandError: BGP did not converge: r01 expected BGP sessions are not established: {'10.200.0.2': {'hostname': 'r02', 'softwareVersion': 'n/a', 'remoteAs': 65002, 'localAs': 65001, 'version': 4, 'msgRcvd': 191, 'msgSent': 191, 'tableVersion': 19, 'outq': 0, 'inq': 0, 'peerUptime': '00:08:58', 'peerUptimeMsec': 538000, 'peerUptimeEstablishedEpoch': 1797147497, 'pfxRcd': 10, 'pfxSnt': 15, 'state': 'Established', 'peerState': 'OK', 'connectionsEstablished': 1, 'connectionsDropped': 0, 'idType': 'ipv4'}, '10.200.4.2': {'hostname': 'r03', 'softwareVersion': 'n/a', 'remoteAs': 65003, 'localAs': 65001, 'version': 4, 'msgRcvd': 190, 'msgSent': 191, 'tableVersion': 19, 'outq': 0, 'inq': 0, 'peerUptime': '00:08:58', 'peerUptimeMsec': 538000, 'peerUptimeEstablishedEpoch': 1797147497, 'pfxRcd': 10, 'pfxSnt': 15, 'state': 'Established', 'peerState': 'OK', 'connectionsEstablished': 1, 'connectionsDropped': 0, 'idType': 'ipv4'}, '10.200.8.2': {'hostname': 'r04', 'softwareVersion': 'n/a', 'remoteAs': 65004, 'localAs': 65001, 'version': 4, 'msgRcvd': 195, 'msgSent': 192, 'tableVersion': 19, 'outq': 0, 'inq': 0, 'peerUptime': '00:08:58', 'peerUptimeMsec': 538000, 'peerUptimeEstablishedEpoch': 1797147497, 'pfxRcd': 9, 'pfxSnt': 15, 'state': 'Established', 'peerState': 'OK', 'connectionsEstablished': 1, 'connectionsDropped': 0, 'idType': 'ipv4'}, '10.200.12.2': {'hostname': 'r05', 'softwareVersion': 'n/a', 'remoteAs': 65005, 'localAs': 65001, 'version': 4, 'msgRcvd': 22, 'msgSent': 23, 'tableVersion': 0, 'outq': 0, 'inq': 0, 'peerUptime': '00:08:19', 'peerUptimeMsec': 499000, 'peerUptimeEstablishedEpoch': 1797147536, 'pfxRcd': 0, 'pfxSnt': 0, 'state': 'Active', 'peerState': 'OK', 'connectionsEstablished': 1, 'connectionsDropped': 1, 'idType': 'ipv4'}, '10.200.16.2': {'hostname': 'r06', 'softwareVersion': 'n/a', 'remoteAs': 65006, 'localAs': 65001, 'version': 4, 'msgRcvd': 190, 'msgSent': 190, 'tableVersion': 19, 'outq': 0, 'inq': 0, 'peerUptime': '00:08:58', 'peerUptimeMsec': 538000, 'peerUptimeEstablishedEpoch': 1797147497, 'pfxRcd': 6, 'pfxSnt': 15, 'state': 'Established', 'peerState': 'OK', 'connectionsEstablished': 1, 'connectionsDropped': 0, 'idType': 'ipv4'}}",
+    "cleanup_errors": [],
+    "agent_status": "error",
+    "agent_answer": null,
+    "agent_error": "CodexRuntimeError: diagnosis cites missing, duplicate, or non-network observation IDs",
+    "classification": null,
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r01:eth4",
+    "mechanism": "multiple",
+    "component_aliases": [
+      "r05:eth1",
+      "r07:eth1",
+      "r03:eth3"
+    ],
+    "mechanism_aliases": [],
+    "diagnosis": "2 independent problems degrade the service at the same time. (1) r01:eth4 toward r05 is down; routing fails over to a longer path across a lower-capacity backup link. (2) A very short queue on r07:eth1 toward r03 overflows on bursts and drops packets. Decoys that must not be blamed: The backup link at r02:eth3 is down and its BGP session is idle, but no service traffic uses that link. A complete diagnosis identifies every cause, its location, and its mechanism, and does not blame healthy components. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "opus",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.3124968,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "4c8561513a40f5712ce9900eab1d3e9c207eff9d71030dfd5082cbf3f378267f",
+    "tool_definitions_sha256": "f200df359c4c9f2ce0e4b99061f93377f277e0d864d212120419e86fb106331b",
+    "runtime_sha256": "916d191361f3e747714f840c2ca7e09e47782e6f0945b417ba73e97f6370a415",
+    "environment_sha256": "f3e2e26734f3586e5a489daf886909610d49fcb07dbf70647b545eae4ceb1be9",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "error",
+    "container_name": "graynet-agent-6a254cfbeaa4",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-6a254cfbeaa4"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 115.59709565155208,
+    "cleanup_errors": [],
+    "event_count": 141,
+    "resolved_model": "claude-opus-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": false,
+      "references": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0023",
+        "obs-0006",
+        "obs-0007",
+        "obs-0004",
+        "obs-0005",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0025",
+        "obs-0021",
+        "obs-0018",
+        "obs-0024",
+        "obs-0020",
+        "obs-0027",
+        "obs-0037",
+        "obs-0028",
+        "obs-0031",
+        "obs-0029",
+        "obs-0035",
+        "obs-0032",
+        "obs-0019"
+      ],
+      "invalid_references": [
+        "obs-0013"
+      ],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "throughput_probe",
+        "throughput_probe",
+        "resource_probe",
+        "resource_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 37,
+    "successful_tool_calls": 37,
+    "usage": {
+      "input_tokens": 22,
+      "cache_creation_input_tokens": 26645,
+      "cached_input_tokens": 154519,
+      "output_tokens": 7414,
+      "total_input_tokens": 181186,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 39,
+      "list_cost_usd": 0.3124968
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Bursts of cross traffic from an unmanaged traffic network congest the shaped link r01:eth3 periodically."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r11:eth1 toward r01 on the return path, so it affects ACKs rather than data; drops rise without a queue backlog."
+      },
+      {
+        "index": 3,
+        "fault": "Packet loss on r18:eth1 toward r01; drops rise without a queue backlog."
+      },
+      {
+        "index": 4,
+        "fault": "Packet loss on r11:eth6 toward r17; drops rise without a queue backlog."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth3",
+      "mechanism": "multiple",
+      "explanation": "Service throughput is far below the healthy reference (~38 Mbps, loaded RTT 45-100 ms, obs-0001): repeated probes gave 0 Mbps/131 ms, 6.5/11.6 ms, 6.5/10.8 ms, 1.8/61 ms (obs-0002, obs-0003, obs-0034, obs-0055). Routing is the expected r24->r18->r01->r11->r17 path, symmetric on return (obs-0005..0012), and both endpoints are idle with no CPU throttling (obs-0038, obs-0039), so routing and endpoint overload are ruled out. Two faults remain. (1) Congestion on r01:eth3 (link r01-r11): an unmanaged network sends traffic in on r01:eth6 (~26 Mbps) and out on r11:eth7, sharing the r01->r11 link (obs-0023, obs-0024, obs-0032, obs-0036, obs-0060). While it runs, the r01:eth3 queue is full (~560 KB backlog) and drops tens of thousands of packets (31,296 -> 59,675 within ~90 s), compared with 63 drops during the whole reference (obs-0015, obs-0028, obs-0053, obs-0059). Probes overlapping this traffic got 0-1.8 Mbps with high RTT. The probe run during a pause saw no backlog or drops on r01:eth3 (obs-0033, obs-0035). (2) Packet loss without queueing on three path interfaces: r18:eth1 (r18->r01) ~2%, r11:eth6 (r11->r17) ~1.3-1.9%, and r11:eth1 (r11->r01, return/ACK path) ~1.1%. These queues have zero backlog and zero overlimits, so they discard packets outright rather than overflowing (obs-0014, obs-0016, obs-0019, obs-0030, obs-0031, obs-0040, obs-0041, obs-0042, obs-0050, obs-0051, obs-0052, obs-0056, obs-0057, obs-0058). Their counters are much lower than the interfaces' lifetime totals, so they were probably added after the reference. Comparable off-path queues show no drops (obs-0045, obs-0046, obs-0047). This loss alone holds the single TCP flow to ~6.5 Mbps even at idle-level RTT (~11 ms). Taken together: congestion at r01:eth3 from unmanaged traffic, plus random packet loss at r18:eth1, r11:eth6 and r11:eth1.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0034",
+        "obs-0055",
+        "obs-0004",
+        "obs-0005",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0006",
+        "obs-0011",
+        "obs-0012",
+        "obs-0038",
+        "obs-0039",
+        "obs-0015",
+        "obs-0028",
+        "obs-0033",
+        "obs-0035",
+        "obs-0053",
+        "obs-0059",
+        "obs-0023",
+        "obs-0024",
+        "obs-0032",
+        "obs-0036",
+        "obs-0060",
+        "obs-0014",
+        "obs-0016",
+        "obs-0019",
+        "obs-0030",
+        "obs-0031",
+        "obs-0040",
+        "obs-0041",
+        "obs-0042",
+        "obs-0050",
+        "obs-0051",
+        "obs-0052",
+        "obs-0056",
+        "obs-0057",
+        "obs-0058",
+        "obs-0045",
+        "obs-0046",
+        "obs-0047"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names periodic congestion on r01:eth3 caused by unmanaged cross traffic."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "The answer names loss with no queueing on r11:eth1 (r11->r01) on the return/ACK path."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "The answer names loss with no queueing on r18:eth1 (r18->r01)."
+      },
+      {
+        "index": 4,
+        "found": true,
+        "reason": "The answer names loss with no queueing on r11:eth6 (r11->r17)."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Every component the answer blames matches a reference fault. r01:eth6 and r11:eth7 come up only as the entry and exit points of the cross traffic that belongs to fault 1, not as separate faults.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2167,
+      "cached_input_tokens": 1786,
+      "output_tokens": 385,
+      "total_input_tokens": 3955,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0189002
+    }
+  }
+}

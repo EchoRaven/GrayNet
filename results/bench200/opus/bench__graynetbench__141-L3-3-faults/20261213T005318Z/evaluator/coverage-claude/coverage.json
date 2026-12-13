@@ -1,0 +1,95 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r10:eth1 toward r03; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r04:eth7 toward r09, which reorders segments."
+      },
+      {
+        "index": 3,
+        "fault": "A large added delay on r04:eth2 toward r03, which carries only the return path, so acknowledgments come back late."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r04:eth2",
+      "mechanism": "delay",
+      "explanation": "Throughput is down. Two standard-workload samples gave 15.9 and 20.1 Mbps with loaded TCP RTT of 300 and 247 ms (obs-0002, obs-0005). The healthy reference under the same workload is about 38 Mbps with loaded RTT of about 46\u2013101 ms (obs-0001). That is well outside the 20% tolerance. Routing is normal and the same in both directions: client\u2192r10\u2192r03(eth3)\u2192r04(eth7)\u2192r09\u2192server, and back via r04 eth2\u2192r03 eth5\u2192r10 (obs-0003, 0004, 0006\u20130009). So routing is not the cause. Neither endpoint is overloaded: CPU is near zero with no throttling (obs-0014, obs-0015). Idle ping from client to server is about 229 ms, against a normal of about 10 ms (obs-0018). Pinging hop by hop puts all the extra delay on the r03\u2013r04 link: client\u2192r10 is about 10 ms (obs-0019), r10\u2192r03 is under 1 ms (obs-0020), r04\u2192r09 is about 10\u201320 ms (obs-0022), and r09\u2192server is under 0.1 ms (obs-0023). But r03\u2194r04 pings take 200\u2013306 ms in both directions (obs-0021, obs-0027). Interface counters show no cross traffic on that link: the unmanaged edge ports r03:eth6 and r04:eth8 are nearly idle (obs-0016, obs-0026), so this is not congestion. At r04:eth2 (r04 toward r03, the ACK/return direction), the queue held a backlog of 193 small packets (about 18 KB) with 0 drops and 0 overlimits (obs-0025, later 13 packets in obs-0028). Packets were being held without any rate limiting, which fits an added fixed delay on that interface. In contrast, r03:eth3 shows the normal pattern of shaping overlimits and some drops with a backlog that drains (obs-0010, obs-0024, obs-0029), matching the reference behaviour (obs-0001). The extra ~200+ ms of RTT on the r03\u2013r04 hop slows the TCP window's growth and cuts single-flow throughput by about half. I've placed the fault at r04:eth2 on the r03\u2013r04 link. The round-trip measurements alone can't rule out that some of the delay is applied at r03:eth3, but the queue evidence points to r04:eth2.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0003",
+        "obs-0004",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0014",
+        "obs-0015",
+        "obs-0018",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0027",
+        "obs-0025",
+        "obs-0028",
+        "obs-0024",
+        "obs-0026",
+        "obs-0016"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "Answer never identifies duplication on r10:eth1; it treats the r10->r03 hop as normal (<1 ms)."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "Answer does not blame r04:eth7 or jitter/reordering; it reports r04->r09 (~10-20 ms) without calling it a fault."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "Answer names r04:eth2 (r04->r03, ACK/return direction) and an added fixed delay, which matches the location and mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only fault reported is r04:eth2. r03:eth3 is mentioned only as a possible place for part of the same delay on that same link, and is otherwise described as normal. No decoy or healthy link is blamed.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1913,
+      "cached_input_tokens": 1786,
+      "output_tokens": 828,
+      "total_input_tokens": 3701,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0264902
+    }
+  }
+}

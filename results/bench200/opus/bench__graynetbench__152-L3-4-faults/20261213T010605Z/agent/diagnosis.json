@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r23:eth3",
+  "mechanism": "multiple",
+  "explanation": "Two separate packet-loss faults on the forward path, at r23:eth3 (r23\u2192r12) and r22:eth4 (r22\u2192r16). Both are packet_loss. I chose \"multiple\" because two independent faults are present.\n\nService impact: Under the standard workload, throughput was 1.04, 2.15 and 6.80 Mbps (obs-0002, obs-0003, obs-0038). The healthy reference is about 38 Mbps (obs-0001), so throughput is far below the 20% tolerance. Loaded TCP RTT was about 10.2 ms, similar to idle ping RTT. Healthy loaded RTT is about 48\u2013100 ms, so this is not congestion or added delay. The flow never builds a queue because it keeps backing off.\n\nClient TCP state: The client's sockets show heavy retransmission, cwnd 1, RTO backoff and lost segments (obs-0010). That pattern points to packet loss.\n\nEndpoints are not the cause: CPU on both hosts was near zero with no throttling (obs-0004, obs-0005).\n\nRouting looks normal: Forward path is r01\u2192r08\u2192r17\u2192r04\u2192r23\u2192r12\u2192r22\u2192r16\u2192r20\u2192r10\u2192r06 (obs-0006, 0008, 0011, 0013, 0015, 0017, 0018, 0019, 0020, 0021). The return path is the exact reverse (obs-0007, 0009, 0012, 0014, 0016). This includes r12:eth1, the bottleneck seen in the healthy reference.\n\nFault locations (counters before and after one probe):\n- r23:eth3: drops went from 915 to 1149 while sent packets went from 16311 to 21015. That is about 234 drops in 4,704 packets, roughly 4.7%. There was no backlog and no overlimits (obs-0026, obs-0039). Drops with an empty queue mean random loss on the link, not queue overflow.\n- r22:eth4: drops went from 258 to 335 while sent packets went from 16693 to 20771. That is about 77 drops in 4,078 packets, roughly 1.9%. Again there was no backlog and no overlimits (obs-0032, obs-0040).\n\nOther queues are clean:\n- On the forward path, r01:eth1 and r08:eth4 had no drops. r12:eth1 stayed at 88 drops, the same as the healthy reference, so it added nothing during the incident (obs-0022, 0023, 0027, 0041, 0042, 0043).\n- All return-path egress queues showed no drops (obs-0037, obs-0044\u20130051).\n\nTogether, the two loss points cut single-flow TCP throughput by about 80\u201397%. r23:eth3 has the higher loss rate.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0038",
+    "obs-0004",
+    "obs-0005",
+    "obs-0010",
+    "obs-0006",
+    "obs-0015",
+    "obs-0018",
+    "obs-0026",
+    "obs-0039",
+    "obs-0032",
+    "obs-0040",
+    "obs-0023",
+    "obs-0041",
+    "obs-0027",
+    "obs-0042",
+    "obs-0047",
+    "obs-0048"
+  ]
+}

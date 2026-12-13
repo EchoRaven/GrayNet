@@ -1,0 +1,33 @@
+{
+  "detected": true,
+  "component": "r06:eth1",
+  "mechanism": "packet_loss",
+  "explanation": "Current service throughput is about 3.7 Mbps against a healthy reference of about 38 Mbps (obs-0001), which is far outside the 20% band. Three samples agree: 3.71 Mbps (obs-0003), 3.65 Mbps (obs-0041), and about 3.7 Mbps implied by the same run. The loaded TCP RTT is 16.6 to 17.0 ms, which is lower than every healthy loaded RTT (47.6 to 109.2 ms, obs-0001). So the path is not building a standing queue. The slowdown comes from loss, not congestion.\n\nThe forward path from user-client to user-server is r22 to r08 to r17 to r06 to r14 to r01 to r28 to r20 to r07 to r18 to r13 to r16 (obs-0006, obs-0012, obs-0013, obs-0010, obs-0011). The return path is the reverse chain. Both directions are 11 AS hops and use the same routers.\n\nThe sending socket shows loss. The TCP connection has 27 retransmissions, 39 KB retransmitted of 452 KB sent, cwnd of 5, and ssthresh of 5 (obs-0007). The endpoints are not the bottleneck: user-client CPU is about 0.0002 cores and user-server is 5% of its allocation (obs-0004, obs-0005).\n\nThe loss is on r06:eth1, the egress toward r14 on the forward path. Its qdisc drop counter was 589 in the first sample (obs-0017) and 852 about 3 minutes later (obs-0037). Over that window it sent about 5,745 packets and dropped 263, a loss rate of about 4.4%. The queue backlog is 0 in both samples, so the drops happen without queueing. That fits random loss or a policer, not a full buffer. The interface itself reports zero errors and zero dropped packets at the link level (obs-0039 shows 10G speed and no fault flags), so the drops are in the qdisc layer.\n\nA Mathis-style check agrees with the measured rate. With MSS 1448 bytes, RTT about 16.6 ms, and loss about 4.4%, TCP throughput is about 4 Mbps, which matches the measured 3.7 Mbps.\n\nOther candidates were checked and ruled out or treated as non-current:\n- r01:eth3 had 65 drops and an overlimit count of 140844 (obs-0019). Those match the healthy reference, which shows 65 drops on the same queue during normal operation (obs-0001). Its drop count did not change between samples (obs-0038), and its backlog was 0. That is normal bottleneck behaviour, not the fault.\n- r22:eth1 shows 7365 overlimits in both samples (obs-0014, obs-0042) and zero drops and zero backlog. It is static, not growing.\n- Interface link counters show no router-side errors or drops on the forward path (obs-0025 through obs-0036). Transmitted and received counts match hop by hop, apart from background traffic on the unmanaged networks.\n- BGP is established and the best paths are consistent in both directions (obs-0010, obs-0011). Routing is working; the issue is quality on a link that routing uses. The topology also has an equal-length alternate via r26 (r06:eth3), which I did not test. That could be a mitigation option.\n- r06 linkDowns counters date from 18:21:36 to 18:21:49, before these measurements (obs-0039). They are not an ongoing fault, but they are an earlier event on that router.\n\nI found no evidence of a second independent cause that explains the measured rate.",
+  "evidence": [
+    "obs-0001",
+    "obs-0003",
+    "obs-0041",
+    "obs-0007",
+    "obs-0004",
+    "obs-0005",
+    "obs-0006",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0013",
+    "obs-0017",
+    "obs-0037",
+    "obs-0039",
+    "obs-0019",
+    "obs-0038",
+    "obs-0014",
+    "obs-0042",
+    "obs-0025",
+    "obs-0026",
+    "obs-0027",
+    "obs-0028",
+    "obs-0029",
+    "obs-0031",
+    "obs-0036"
+  ]
+}

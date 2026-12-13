@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four probes measured 7.8, 1.6, 1.8 and 2.3 Mbps, against a healthy reference of about 38 Mbps. That is far outside the 20% tolerance. The answer correctly calls the service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024",
+          "obs-0035"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly names r19:eth5, r19:eth1 and r61:eth1. It places the duplication on the r61\u2013r01 link instead of on user-client:eth1 toward r63, so user-client:eth1 is never identified. It also blames a 5 ms delay on the r19\u2013r24 link without identifying the corruption fault on r24:eth1 toward r19.",
+        "evidence": [
+          "obs-0015",
+          "obs-0020",
+          "obs-0040",
+          "obs-0038",
+          "obs-0042",
+          "obs-0047"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right: loss on r19:eth1 that hits ACKs, and reordering on r61:eth1 that causes spurious retransmissions. Three are wrong or missing. The answer says the r19:eth5 drops are random and not queue overflow, which contradicts the actual cause: a very short queue that overflows on bursts. It treats duplication as part of the r61 reordering fault instead of a separate source fault at the client. It describes the r19\u2013r24 link as added delay and never mentions the bit corruption on r24:eth1 that damages return-path packets.",
+        "evidence": [
+          "obs-0015",
+          "obs-0025",
+          "obs-0036",
+          "obs-0052",
+          "obs-0038"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r19:eth1 loss is supported by rising drop counts and by the packet-count gap between r24 and r01. The r61 reordering is supported by the 20 ms ping spikes and the socket's reordering counters. Two key claims are not supported. Zero overlimits does not show that the r19:eth5 drops are random rather than a short queue overflowing, and obs-0036 even shows a backlog of one packet. Nothing cited places the duplication at r61: a duplicate ping reply and DSACK counts at the sender do not show where the copies were made. No observation tests for corruption on r24:eth1.",
+        "evidence": [
+          "obs-0020",
+          "obs-0026",
+          "obs-0037",
+          "obs-0057",
+          "obs-0058",
+          "obs-0036",
+          "obs-0052",
+          "obs-0038",
+          "obs-0045",
+          "obs-0046"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,341 @@
+{
+  "schema_version": 2,
+  "run": {
+    "case_id": "gnb-050",
+    "status": "valid",
+    "baseline": [
+      37.96492715025806,
+      37.9725487508306,
+      38.030568904137674,
+      37.96268127569224,
+      38.0200814416489
+    ],
+    "incident": [
+      9.575930667433141,
+      9.575670624458235,
+      9.562000312926855,
+      9.575638407727821,
+      9.60972715687684
+    ],
+    "recovery": [
+      37.975391486918674,
+      37.96538841922887,
+      37.973831621238325,
+      37.99378725809143,
+      38.0282044987757
+    ],
+    "validation": {
+      "valid": true,
+      "reasons": [],
+      "baseline_median": 37.9725487508306,
+      "incident_median": 9.575670624458235,
+      "recovery_median": 37.975391486918674,
+      "baseline_cv": 0.0007656308888876111,
+      "relative_change": 0.7478264973127784,
+      "affected_fraction": 1.0,
+      "recovery_deviation": 7.486292549732433e-05,
+      "temporal": null
+    },
+    "error": null,
+    "cleanup_errors": [],
+    "agent_status": "completed",
+    "agent_answer": {
+      "detected": true,
+      "component": "r21:eth2",
+      "mechanism": "routing",
+      "explanation": "The service is degraded. Two standard-workload probes measured 9.57 and 9.44 Mbps (obs-0002, obs-0003). The healthy reference is about 38 Mbps (obs-0001), so throughput is roughly 75% below normal, far outside the 20% tolerance. Both endpoints are lightly loaded and not throttled (obs-0006, obs-0007), so endpoint overload is ruled out.\n\nCause: interface r21:eth2 is administratively down. It has no UP flag and an operstate of DOWN (obs-0012), and FRR reports administrativeStatus \"down\", with the last link-down at 20:29:34 (obs-0021). Its peer, r23:eth1, shows NO-CARRIER / LOWERLAYERDOWN (obs-0011). As a result, the r23\u2013r21 BGP session is stuck in Active with 0 prefixes received (obs-0010). r23 now learns every route only from r22 (obs-0009). In the healthy reference, the bottleneck queue was r01:eth4, so the service normally ran r19\u2192r14\u2192r01\u2192r21\u2192r23.\n\nWith that link gone, routing falls back to a different path in both directions. Forward traffic goes r19\u2192r15\u2192r02\u2192r22\u2192r23 over r19:eth2: the BGP AS path is 65015 65002 65022 65023, while the r14 path has grown to 6 ASes through r24 and r22 (obs-0004, obs-0008). Return traffic goes r23\u2192r22\u2192r02\u2192r15\u2192r19 (obs-0005, obs-0009).\n\nThe new path has a much lower-capacity bottleneck at r19:eth2. That queue showed a 180 KB standing backlog, about 82\u201397k overlimits, and growing drops (68\u219277\u219286) (obs-0013, obs-0019, obs-0028). The other hops on the path showed no drops or backlog (obs-0014, obs-0015, obs-0016). The roughly 9.5 Mbps throughput matches the capacity of this fallback path.\n\nBase latency is not the cause. Hop-by-hop pings between routers are under 1 ms (obs-0022 to obs-0025, obs-0027, obs-0033), client to r19 is about 10 ms (obs-0026), and the minimum client-to-server idle RTT is still 10.2 ms (obs-0034). The extra client-to-server RTT seen in some samples (obs-0020, obs-0034) comes from queueing at the r19:eth2 bottleneck, not from added delay.\n\nConclusion: the root cause is the r21\u2013r23 link being taken down at r21:eth2. This forces a reroute onto a lower-capacity backbone path, so this is a routing/path-failover problem. I found no independent second fault: the r19:eth2 congestion is a side effect of the reroute.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0019",
+        "obs-0021",
+        "obs-0026",
+        "obs-0028",
+        "obs-0033",
+        "obs-0034"
+      ]
+    },
+    "agent_error": null,
+    "classification": {
+      "detection_correct": true,
+      "localization_correct": true,
+      "mechanism_correct": true
+    },
+    "evaluation": {
+      "mode": "classification",
+      "status": "not_run",
+      "identity": {
+        "mode": "classification",
+        "version": "label-metrics-v1"
+      },
+      "identity_sha256": "6885ab0dcce00be5c1f7f5325504568d486576fd68c1416ba6824cbc123e7c8a",
+      "judgment": null,
+      "error": null
+    }
+  },
+  "ground_truth": {
+    "anomaly": true,
+    "component": "r21:eth2",
+    "mechanism": "routing",
+    "component_aliases": [
+      "r23:eth1"
+    ],
+    "mechanism_aliases": [
+      "congestion"
+    ],
+    "diagnosis": "r21:eth2 toward r23 is down. Routing fails over to a longer path that crosses a lower-capacity backup link, which limits throughput. Exact rates, values, and schedules are not required."
+  },
+  "agent": {
+    "driver": "claude-code",
+    "model": "opus",
+    "reasoning_effort": "high",
+    "timeout_seconds": 900,
+    "max_tool_calls": 150,
+    "estimated_cost_usd": 0.47358720000000004,
+    "tool_definitions": [
+      {
+        "type": "function",
+        "function": {
+          "name": "network_inventory",
+          "description": "Read the operational topology, service expectation, and available diagnostic commands.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "run_command",
+          "description": "Run an allowed network command on any managed device. argv is an argument array, not a shell. Supported: ip -j addr show; ip -j route show; ip -j -s link show [dev ethN]; ip route get ADDRESS; tc -s qdisc show dev ethN; ss -tin; ping -c 3 -W 1 ADDRESS; on either router, vtysh -c with show bgp ipv4 unicast summary json, show bgp ipv4 unicast json, show ip route json, or show interface json. Queue observations contain operational counters, not queue configuration. Interface observations cover managed data-plane interfaces only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "r01",
+                  "r02",
+                  "r03",
+                  "r04",
+                  "r05",
+                  "r06",
+                  "r07",
+                  "r08",
+                  "r09",
+                  "r10",
+                  "r11",
+                  "r12",
+                  "r13",
+                  "r14",
+                  "r15",
+                  "r16",
+                  "r17",
+                  "r18",
+                  "r19",
+                  "r20",
+                  "r21",
+                  "r22",
+                  "r23",
+                  "r24",
+                  "r25",
+                  "user-client",
+                  "user-server"
+                ]
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": [
+              "node",
+              "argv"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "throughput_probe",
+          "description": "Measure receiver-side TCP throughput and mean TCP RTT under the configured standard service workload. The probe uses the standard service workload and is serialized with monitoring so a second test flow does not create its own slowdown.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "healthy_reference",
+          "description": "Read five normal historical observations under the same standard workload: throughput, loaded TCP RTT, idle ping RTT, and queue counters for that reference window. Compare like measurement types and workloads. This is history, not current network health.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "resource_probe",
+          "description": "Sample endpoint CPU usage and allocation throttling for one second. No process lists or configuration changes.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "enum": [
+                  "user-client",
+                  "user-server"
+                ]
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "answer_schema_sha256": "aa79d26e92d19225e5594603e3665ac480f2ebba7d50e701adc281765628aada",
+    "tool_definitions_sha256": "c6134aa4a0150154482fc62d082273d9ae5f501e3f01925d353d9b6e93f5cdf6",
+    "runtime_sha256": "9abad96bb928d727faabff905d9696894bb20ad7546b298d9a38856e74726803",
+    "environment_sha256": "823c76b5138b0c0788519e999ec21ea50b2cc425405daf47452d4fce8205cce5",
+    "image_id": "sha256:0e68da211c284844d86db1d9660468575d1968c4aca980fde3e4a2cd6e5a8780",
+    "claude_code_version": "2.1.326 (Claude Code)",
+    "environment_runtime_sha256": "e55291c8e97ab068e3e54d3b9769320f63d216a0d157ae0b62675451a32431ad",
+    "status": "completed",
+    "container_name": "graynet-agent-07a5c104c5ed",
+    "provider_hosts": [
+      "api.anthropic.com"
+    ],
+    "isolation": {
+      "user": "1000:1000",
+      "read_only_root": true,
+      "privileged": false,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_options": [
+        "no-new-privileges"
+      ],
+      "networks": [
+        "graynet-agent-net-07a5c104c5ed"
+      ],
+      "mounts": [
+        {
+          "destination": "/workspace",
+          "writable": false
+        },
+        {
+          "destination": "/run/graynet",
+          "writable": false
+        }
+      ]
+    },
+    "exit_code": 0,
+    "duration_seconds": 97.88800752349198,
+    "cleanup_errors": [],
+    "event_count": 126,
+    "resolved_model": "claude-opus-5-5",
+    "agent_tools": [
+      "StructuredOutput",
+      "mcp__network__healthy_reference",
+      "mcp__network__network_inventory",
+      "mcp__network__resource_probe",
+      "mcp__network__run_command",
+      "mcp__network__throughput_probe"
+    ],
+    "evidence_audit": {
+      "passed": true,
+      "references": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0005",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0009",
+        "obs-0010",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0019",
+        "obs-0021",
+        "obs-0026",
+        "obs-0028",
+        "obs-0033",
+        "obs-0034"
+      ],
+      "invalid_references": [],
+      "duplicate_references": false,
+      "observed_tools": [
+        "healthy_reference",
+        "throughput_probe",
+        "throughput_probe",
+        "run_command",
+        "run_command",
+        "resource_probe",
+        "resource_probe",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "scope": "Confirms cited observations exist; does not grade whether the explanation follows from them."
+    },
+    "visibility_audit": {
+      "passed": true,
+      "findings": [],
+      "scope": "Known simulator/private markers in returned observations; not an exhaustive shortcut audit."
+    },
+    "tool_calls": 34,
+    "successful_tool_calls": 34,
+    "usage": {
+      "input_tokens": 24,
+      "cache_creation_input_tokens": 52775,
+      "cached_input_tokens": 389581,
+      "output_tokens": 6585,
+      "total_input_tokens": 442380,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 36,
+      "list_cost_usd": 0.47358720000000004
+    }
+  }
+}

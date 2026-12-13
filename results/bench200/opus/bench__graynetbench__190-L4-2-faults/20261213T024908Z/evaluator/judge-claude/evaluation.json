@@ -1,0 +1,80 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes of about 8.4\u20139.4 Mbps against a healthy reference of about 38 Mbps are well outside the 20% tolerance. The answer correctly treats the working ping as reachability only, not proof of good performance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0021",
+          "obs-0026"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names both reference components: r14:eth1 (r14 toward r10) for the loss, and r04:eth4, with its peer r08:eth1, for the link outage. Route lookups confirm that r14:eth1 carries the forward path. The answer does not blame the r18:eth1 decoy.",
+        "evidence": [
+          "obs-0003",
+          "obs-0006",
+          "obs-0012",
+          "obs-0013",
+          "obs-0014",
+          "obs-0018"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains (1) random packet loss at r14:eth1, with drops rising while there are no overlimits and no backlog, and (2) the r04\u2013r08 link being down, so BGP fails over to a longer path via r05 and r07 across shaped links. Its loss-limited TCP throughput argument (about 1% loss at about 13 ms RTT, roughly 10 Mbps) is consistent with the measurements. Both match the reference's two independent causes.",
+        "evidence": [
+          "obs-0018",
+          "obs-0022",
+          "obs-0024",
+          "obs-0008",
+          "obs-0010",
+          "obs-0014",
+          "obs-0023"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The main claims are supported by valid observations. The drop delta of 383 to 454 at r14:eth1, with zero overlimits and zero backlog and no interface errors, shows random loss rather than queue overflow. Link state on both ends plus the Active BGP session with zero prefixes shows the r04\u2013r08 outage. The r10 BGP table and the forward and return route lookups show the detour, and the r10:eth2 overlimits and backlog show shaping on it. Caveat: the explanation cites obs-0011, obs-0016 and obs-0017, which are not in the dossier. Its claims that all BGP sessions at r10 are up and that r05:eth3 and r07:eth3 show overlimits are therefore unsupported. These are secondary claims and do not change either diagnosis.",
+        "evidence": [
+          "obs-0018",
+          "obs-0022",
+          "obs-0024",
+          "obs-0012",
+          "obs-0013",
+          "obs-0014",
+          "obs-0010",
+          "obs-0008",
+          "obs-0004",
+          "obs-0007",
+          "obs-0009",
+          "obs-0015",
+          "obs-0023"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

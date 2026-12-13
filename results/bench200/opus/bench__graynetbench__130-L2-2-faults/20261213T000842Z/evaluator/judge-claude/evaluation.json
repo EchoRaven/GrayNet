@@ -1,0 +1,79 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated standard-workload probes (6.3, 12.5, 25.2, 7.6 Mbps) are all well below 80% of the ~38 Mbps healthy reference, so the service is correctly called degraded. The answer does not rely on reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0039",
+          "obs-0058"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names two faulty links: r49-r51 (r49:eth2/r51:eth1) for the variable delay, and the client edge link (r25:eth3 to user-client:eth1) for the duplication. Both match the reference and its aliases. It explicitly clears the r01:eth10 queue and the 10 ms edge delay as normal, so it does not blame a healthy component.",
+        "evidence": [
+          "obs-0031",
+          "obs-0052",
+          "obs-0033",
+          "obs-0034",
+          "obs-0050",
+          "obs-0056",
+          "obs-0055"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Both mechanisms are identified. Variable delay (jitter) on r49-r51 reorders segments and causes spurious fast retransmits. Packet duplication on the client edge link is the second cause. The answer says the duplication hurts TCP through duplicate ACKs, while the reference says the copies use up downstream capacity. Both are plausible effects of the same cause, so the answer does not contradict the reference. The answer makes no unsupported claim about timing.",
+        "evidence": [
+          "obs-0031",
+          "obs-0050",
+          "obs-0056",
+          "obs-0006"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Jitter is localized by comparison. Pings stay flat at ~10.1 ms to r49 and to r52, a neighbor r49 reaches through a different interface (obs-0030, obs-0051). Pings to r51:eth1 show 13-25 ms of variable delay (obs-0031, obs-0052). Direct pings between r49 and r51 are erratic (obs-0033, obs-0034, obs-0050), while other direct links answer in under 0.15 ms (obs-0053, obs-0047, obs-0036). Duplicate replies appear on every path that crosses the client edge link (obs-0056, obs-0055, obs-0057, obs-0028, obs-0049, obs-0051, obs-0006) and not on r25-r22 (obs-0036). Some side claims cite observations that are not in the dossier (obs-0046, obs-0048, obs-0023-0026) and are therefore unsupported. Neither diagnosed cause depends on them.",
+        "evidence": [
+          "obs-0030",
+          "obs-0051",
+          "obs-0031",
+          "obs-0052",
+          "obs-0033",
+          "obs-0034",
+          "obs-0050",
+          "obs-0053",
+          "obs-0047",
+          "obs-0036",
+          "obs-0056",
+          "obs-0055",
+          "obs-0057",
+          "obs-0028"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

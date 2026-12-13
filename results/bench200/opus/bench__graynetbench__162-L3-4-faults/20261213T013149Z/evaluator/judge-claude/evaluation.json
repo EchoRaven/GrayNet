@@ -1,0 +1,78 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Repeated throughput probes of 0.5, 2.3, 0.0 and 2.8 Mbps fall far below the healthy reference of about 38 Mbps. Idle ping is also well above the 10 ms baseline.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0050",
+          "obs-0068",
+          "obs-0006",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly places two faults: r01:eth2 and the r22-r07 link (r22:eth1). It misses r27:eth3 (toward r81) and r67:eth1 (toward r22). It also dismisses the r67->r22 link and says there are only two problems. For a case with several faults, that diagnosis is incomplete and partly false.",
+        "evidence": [
+          "obs-0042",
+          "obs-0055",
+          "obs-0060"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Two mechanisms are right: bursty unmanaged cross traffic congesting the shaped r01:eth2 link, and variable delay (jitter) on r22:eth1. The answer never identifies the jitter on r27:eth3 or the bit corruption with downstream discards on r67:eth1. Its summary says there are exactly two problems, which contradicts the actual set of causes.",
+        "evidence": [
+          "obs-0044",
+          "obs-0045",
+          "obs-0047",
+          "obs-0049",
+          "obs-0055"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The claims the answer does make are backed by supplied observations. For congestion: eth8 receive counters on r01 that rise, then pause, then resume; transmit volume on r03:eth9 that matches; and a full r01:eth2 queue whose drop count keeps rising. For jitter: r22->r07 pings of 15.8-25.9 ms, while the neighbouring r67->r22 and r07->r01 pings stay under 0.1 ms. However, some cited IDs are not in the dossier (e.g. obs-0019, obs-0056, obs-0064, obs-0067). That means the qdisc-replacement remark and the dismissal of the r67->r22 link have no supporting observations here.",
+        "evidence": [
+          "obs-0042",
+          "obs-0044",
+          "obs-0045",
+          "obs-0046",
+          "obs-0047",
+          "obs-0049",
+          "obs-0070",
+          "obs-0071",
+          "obs-0072",
+          "obs-0055",
+          "obs-0059",
+          "obs-0060",
+          "obs-0012",
+          "obs-0016"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

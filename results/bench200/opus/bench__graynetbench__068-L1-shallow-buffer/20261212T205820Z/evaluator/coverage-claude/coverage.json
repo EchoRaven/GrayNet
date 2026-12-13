@@ -1,0 +1,75 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A very short queue on r19:eth4 toward r37: bursts overflow it, so packets drop at that queue even below the link rate. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r19:eth4",
+      "mechanism": "packet_loss",
+      "explanation": "Throughput is far below normal. Four repeated standard-workload probes gave 3.65\u20133.92 Mbps (obs-0002, obs-0003, obs-0031, obs-0059), against a healthy reference of about 37.9\u201338.0 Mbps under the same workload (obs-0001). That is roughly a 90% drop, well beyond the allowed 20%. Loaded TCP RTT is only about 16\u201318 ms, compared with about 100 ms in the healthy loaded reference. So the sender never builds a queue, which fits TCP being held back by packet loss rather than by congestion. Both endpoints are idle and not throttled (obs-0006, obs-0007), so endpoint overload is ruled out. Routing is normal: both directions use the same shortest 8-AS-hop path, r50-r27-r13-r03-r01-r04-r09-r19-r37 (obs-0004, 0005, 0008-0021). That path goes through r01:eth3, the same interface seen in the healthy reference. On that path, the shaping queues at r50:eth1 and r01:eth3 have their normal shaping-limit counts and the same 86 drops as the reference (obs-0022, obs-0026, obs-0063, obs-0064). The fault is on r19:eth4, r19's outgoing interface toward r37 and the server. Its queue counters show 987 drops out of 22,809 packets, then 1,040 out of 24,278 (about 4.3%), with zero shaping-limit hits. Drops without any rate limiting are a sign of random loss, not a full queue (obs-0061, obs-0065). The interface counters agree. r19:eth1 received about 97,799 packets but r19:eth4 sent only about 96,766, a gap of about 1,033 that matches the queue drops. Meanwhile r37:eth1 received 96,768, essentially everything r19:eth4 sent, so the cable itself is clean and the loss happens inside r19's outgoing queue (obs-0067, 0068, 0069). The same interface also adds about 5 ms of delay. Hop-by-hop pings from the client stay at about 10.1 ms up to r19 (obs-0051 to obs-0057) and jump to 15.2 ms at r37 (obs-0058). End-to-end idle ping is 15.2 ms against a healthy 10.2 ms (obs-0050). A direct ping from r19 to r37 over that one link takes about 5 ms (obs-0071 shows the neighbouring r09-r19 link at about 0.06 ms; obs-0070). The extra delay makes the loss hurt TCP more, but the loss is the main reason throughput collapsed. One early reading of r09:eth5 showed drops (obs-0029). Every later reading of r09:eth5 is all zero (obs-0032, 0047, 0060, 0066, 0072), and the r09-r19 link is clean (obs-0071). The r09 reading therefore does not show a current fault, and the ongoing, consistent impairment is on r19:eth4.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0031",
+        "obs-0059",
+        "obs-0006",
+        "obs-0007",
+        "obs-0017",
+        "obs-0018",
+        "obs-0026",
+        "obs-0061",
+        "obs-0065",
+        "obs-0067",
+        "obs-0068",
+        "obs-0069",
+        "obs-0050",
+        "obs-0057",
+        "obs-0058",
+        "obs-0070",
+        "obs-0071",
+        "obs-0072"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r19:eth4 (toward r37) as the faulty interface and says packets are being dropped. It places those drops inside r19's outgoing queue, using the queue drop counters, which matches the reference fault of drops at the r19:eth4 queue. The answer calls the drops 'random loss, not a full queue' rather than burst overflow of a short queue. That detail is wrong, but the interface is right and loss at that egress queue is a compatible mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The only component blamed is r19:eth4. The extra ~5 ms of delay is put on that same interface. The answer explicitly says r09:eth5 and the r09-r19 link are not current faults, and it describes the other path elements as normal.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2022,
+      "cached_input_tokens": 1786,
+      "output_tokens": 618,
+      "total_input_tokens": 3810,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0228352
+    }
+  }
+}

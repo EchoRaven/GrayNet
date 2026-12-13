@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "r96:eth1",
+  "mechanism": "multiple",
+  "explanation": "Service throughput is far below the healthy reference: 4.9, 5.2 and 0.26 Mbps (obs-0002, obs-0003, obs-0051) against about 38 Mbps (obs-0001). Idle ping between the hosts is 20-28 ms, against a normal ~10 ms (obs-0006, obs-0047). The forward path is r99-r96-r64-r31-r39-r100-r75-r17-r35-r81-r45-r05-r36-r73-r76-r94-r43-r38 (obs-0004, obs-0007 to obs-0022). It includes r35:eth3, the reference queue, so routing looks normal. Two faults are on this path. (1) Packet loss on r96:eth1, the link to r64: its queue dropped 624 of about 12.4k packets (~5%) and then another 238 of about 3.35k (~7%) during a probe. Backlog and overlimits stayed at zero, so this is random loss, not a queue overflowing from too much traffic (obs-0024, obs-0052). Interface counters match the gap (obs-0029, obs-0031). A ping from r96 to r64 once lost 3 of 3 packets and then lost none, so the loss is intermittent (obs-0046, obs-0048). This loss is the main reason TCP throughput collapses. (2) Added delay on r05:eth1, the link to r36: this queue's counters started recently and it carries the service traffic with no drops or overlimits (obs-0037, obs-0053). Pinging r36 from r05 takes 6.8-13.7 ms with jitter, while r05's other link (to r45) answers in 0.06 ms (obs-0044, obs-0045). That adds about 10 ms of RTT, which raises the idle RTT to 20+ ms and makes TCP slower to recover from the loss. Ruled out: the normal shaper at r35:eth3 still shows 41 drops, the same as the reference, and its overlimits did not change during the probe (obs-0034, obs-0054). Other path queues are inactive (obs-0025 to obs-0028, obs-0032, obs-0033, obs-0035, obs-0036, obs-0038 to obs-0043). Endpoint CPU is nearly idle with no throttling (obs-0055, obs-0056). Only the forward path was traced hop by hop; the return path may differ and was not checked.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0051",
+    "obs-0006",
+    "obs-0047",
+    "obs-0024",
+    "obs-0052",
+    "obs-0029",
+    "obs-0031",
+    "obs-0046",
+    "obs-0048",
+    "obs-0037",
+    "obs-0053",
+    "obs-0044",
+    "obs-0045",
+    "obs-0034",
+    "obs-0054",
+    "obs-0055",
+    "obs-0056",
+    "obs-0017",
+    "obs-0007"
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Intermittent bursts of competing traffic congest the shaped link r01:eth4; the service recovers between bursts. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth4",
+      "mechanism": "congestion",
+      "explanation": "Throughput is degraded on and off, beyond the 20% tolerance. In the healthy reference (obs-0001), the standard workload gets about 38 Mbps with a loaded TCP RTT of about 100 ms and 85 queue drops on r01:eth4. Current samples swing between normal (37.9 Mbps in obs-0002, obs-0009 and obs-0026) and badly degraded (0 Mbps in obs-0003 and obs-0031, 10.7 Mbps in obs-0014, 30.0 Mbps in obs-0016). Idle ping is about 10 ms when the link is quiet but jumps to 83\u2013100 ms during bursts (obs-0004).\n\nPath: client to server goes r07 \u2192 r03 \u2192 r01 \u2192 r05 \u2192 r08 (obs-0005, obs-0007, obs-0010). Server to client goes r08 \u2192 r05 \u2192 r01 \u2192 r03 \u2192 r07 (obs-0006, obs-0008, obs-0011). This matches the expected shortest AS path, so routing looks normal. The forward direction leaves r01 through eth4 toward r05.\n\nCause: traffic from the unmanaged network on r01:eth6 goes out the same link, r01:eth4 \u2192 r05, and on to the unmanaged network on r05:eth4 (r05:eth4 transmit in obs-0019). r01:eth6 receive is close to r05:eth4 transmit, and r01:eth4 transmit roughly equals eth2 receive plus eth6 receive (obs-0013, obs-0019).\n\nThe bad samples line up with bursts of this traffic:\n- 0 Mbps sample (obs-0031): r01:eth6 received about 52 MB (obs-0024/obs-0032). The r01:eth4 queue dropped about 7,200 packets and was full at about 565 KB (obs-0025/obs-0033).\n- 10.7 and 30.0 Mbps samples (obs-0014, obs-0016): the r01:eth4 queue dropped about 4,400 and 2,900 packets per run (obs-0012/obs-0015/obs-0017).\n- 37.96 Mbps sample (obs-0026): r01:eth6 received no new bytes (obs-0024 vs obs-0027), and r01:eth4 dropped only 21 packets (obs-0025/obs-0028), in line with the reference.\n\nRuled out: the queues on the other path hops (r07:eth1, r03:eth1, r05:eth3, r08:eth3) are empty with no drops (obs-0020 to obs-0023). Neither endpoint is busy or being throttled (obs-0029, obs-0030).\n\nConclusion: bursts of unmanaged traffic overload the egress queue on r01:eth4 (the r01\u2013r05 link). The queue fills up and drops thousands of packets, which is what causes the intermittent throughput collapse.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0004",
+        "obs-0005",
+        "obs-0007",
+        "obs-0010",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0017",
+        "obs-0019",
+        "obs-0020",
+        "obs-0021",
+        "obs-0022",
+        "obs-0023",
+        "obs-0024",
+        "obs-0025",
+        "obs-0026",
+        "obs-0027",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0031",
+        "obs-0032",
+        "obs-0033"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies r01:eth4 (r01\u2013r05 link) with congestion from intermittent bursts of competing (unmanaged) traffic, with recovery between bursts \u2014 matches location and mechanism."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "r01:eth6 and r05:eth4 are mentioned only as the source and sink of the competing traffic, not as faulty components. Other path hops are explicitly ruled out.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2029,
+      "cached_input_tokens": 1786,
+      "output_tokens": 566,
+      "total_input_tokens": 3817,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0218302
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Two repeated throughput probes show 0.0 Mbps against a ~38 Mbps healthy reference, while ping is normal; the answer correctly distinguishes degradation from mere reachability.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0010",
+          "obs-0005"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "Identifies r01:eth2 (peer r34:eth1) on the r01\u2013r34 link, matching the reference. Route lookups show the forward path r27->r34->r01, so the link is on-path. No unrelated component is blamed.",
+        "evidence": [
+          "obs-0013",
+          "obs-0016",
+          "obs-0019",
+          "obs-0068",
+          "obs-0067"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "Explains an MTU mismatch: r01:eth2 has MTU 1400 while r34:eth1 has 1500. Full-size 1500-byte TCP segments are dropped while small ICMP pings pass. This is the reference mechanism (loss of full-size packets), not just a restated symptom.",
+        "evidence": [
+          "obs-0068",
+          "obs-0069",
+          "obs-0022",
+          "obs-0024",
+          "obs-0012"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The material claims are supported by supplied observations. The MTU values come from obs-0068/0069/0067. Matching 184 tx drops on r34:eth1 and 184 rx drops on r01:eth2 come from obs-0022/0024. The client sockets in obs-0012 show mss 1448/pmtu 1500, cwnd 1, only 38 bytes acked and repeated RTO backoff. Healthy ping is in obs-0005. Congestion is ruled out because the r03:eth2 queue drops equal the healthy reference's 43 (obs-0064 vs obs-0001), and endpoint CPU and NIC causes are ruled out (obs-0006 to obs-0009). Minor flaws: some cited ranges (obs-0025 to 0043, obs-0054 to 0061 apart from 0059) are absent, so the full hop list is unsupported, and r09:eth1 actually shows 0 drops in obs-0027. Neither affects the core causal claim.",
+        "evidence": [
+          "obs-0022",
+          "obs-0024",
+          "obs-0068",
+          "obs-0067",
+          "obs-0012",
+          "obs-0005",
+          "obs-0064",
+          "obs-0001",
+          "obs-0027"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

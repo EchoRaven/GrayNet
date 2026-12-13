@@ -1,0 +1,28 @@
+{
+  "detected": true,
+  "component": "r01:eth5",
+  "mechanism": "congestion",
+  "explanation": "Throughput is degraded. Two probes with the standard workload measured 22.65 and 22.64 Mbps, with loaded TCP RTT of about 131.7 ms (obs-0002, obs-0003). The healthy reference under the same workload is about 38 Mbps with a loaded RTT of about 100 ms (obs-0001). That is a drop of about 40%, well beyond the allowed 20%. Both samples gave the same result, so this is not normal variation. Idle ping is a normal 10.15 ms (obs-0012), so there is no added fixed delay and basic connectivity works.\n\nRouting is normal. The forward path is r07 \u2192 r03 \u2192 r01 \u2192 r06 and the return path is r06 \u2192 r01 \u2192 r03 (obs-0004, obs-0008, obs-0009, obs-0005, obs-0010). The endpoints are not overloaded. user-client uses almost no CPU, and user-server uses about 32% of its 0.1-core allocation with no throttling (obs-0006, obs-0007).\n\nIn the healthy reference, the queue that builds up is r03:eth1 (106 drops in obs-0001). Now r03:eth1 holds no backlog and its drop count is still 106, so it has stopped being the bottleneck (obs-0011, obs-0027). The queue has moved to r01:eth5, the egress toward r06. It held a steady 336\u2013375 KB (222\u2013248 packets) across repeated samples, with no drops (obs-0014, obs-0022). That standing queue is what pushes the loaded RTT above the reference. The ss output on the client shows the service flow's delivery rate is about 23 Mbps, with minimum RTT about 10 ms and cwnd limited (obs-0026).\n\nThe unmanaged traffic networks are idle: r01:eth6 and r03:eth4 each show only about 10 packets (obs-0020, obs-0023). Bytes received on r01:eth2 match bytes sent on r01:eth5 (obs-0021, obs-0019), so no other traffic shares the r01\u2192r06 link. r06:eth1 and r06:eth3 counters agree with this (obs-0024, obs-0025). The likely cause is that the usable capacity of the r01:eth5 \u2192 r06:eth1 link has been cut to about 22\u201323 Mbps, below the normal r03:eth1 bottleneck. The service flow now queues and saturates at r01:eth5, which explains both the lower throughput and the higher loaded RTT. No other independent fault was found.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0004",
+    "obs-0005",
+    "obs-0006",
+    "obs-0007",
+    "obs-0008",
+    "obs-0009",
+    "obs-0010",
+    "obs-0011",
+    "obs-0012",
+    "obs-0014",
+    "obs-0019",
+    "obs-0020",
+    "obs-0021",
+    "obs-0022",
+    "obs-0023",
+    "obs-0026",
+    "obs-0027"
+  ]
+}

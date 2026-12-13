@@ -1,0 +1,80 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Intermittent bursts of competing traffic congest the shaped link r35:eth2; the service recovers between bursts. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r35:eth2",
+      "mechanism": "congestion",
+      "explanation": "Service throughput is far below its healthy level. Three probes measured 6.8, 0.0 and 0.0 Mbps (obs-0002, obs-0003, obs-0052), against a healthy reference of about 37\u201338 Mbps under the same workload (obs-0001). Idle ping from client to server measured about 122 ms (obs-0041), against a 10.3 ms idle reference.\n\nPath: the route lookups and BGP table show that traffic in both directions follows r21\u2013r12\u2013r40\u2013r34\u2013r19\u2013r16\u2013r35\u2013r05\u2013r39\u2013r24\u2013r32\u2013r13\u2013r17\u2013r28 (obs-0004 to obs-0020, obs-0051). r21 has one uplink, and the AS path is the expected shortest path. The healthy reference also names r35:eth2 as this path's queue, so routing has not changed.\n\nBottleneck: queue counters on every other egress on the path show no backlog or drops (obs-0021 to obs-0034). Only r35:eth2, the link from r35 toward r05, is congested:\n- Its drop count keeps climbing: 43,291 \u2192 49,593 \u2192 57,165 \u2192 61,381 \u2192 69,321 (obs-0027, 0039, 0047, 0049, 0053).\n- The backlog is pinned at about 564 KB / 454 packets (obs-0049, obs-0053), which appears to be the queue's limit. This happens even when no service probe is running.\n- In the healthy reference, the same queue dropped only 66 packets in total (obs-0001).\n- When busy, the queue drains at about 40 Mbps (obs-0047 to obs-0049), which appears to be the link's capacity.\n\nCause: unmanaged traffic enters r35 on eth5 from 10.3.0.0/24 at up to about 46.6 Mbps (obs-0036, 0038, 0048, 0050). It leaves r35 on eth2 and exits r05:eth5 toward 10.4.0.0/24 (obs-0042, obs-0054). That rate alone exceeds the link's capacity. The service flow is left with almost no bandwidth, loses packets at the tail of the full queue, and waits about 110 ms in that queue.\n\nLocation of the delay: ping to r16, just before r35, is a steady 10.1 ms (obs-0043). Ping to addresses beyond r35:eth2 swings between 10 ms and 122 ms (obs-0044, obs-0046), which places the extra delay at that queue.\n\nRuled out: the endpoints are not overloaded. user-client CPU is near zero, and user-server uses 0.056 of its 0.1 allocated cores with almost no throttling (obs-0006, obs-0007). No interface errors or drops appear on r21, r12, r05 or r28 (obs-0035, obs-0037, obs-0042, obs-0055).\n\nDiagnosis: congestion on the r35:eth2 \u2192 r05:eth2 link, caused by heavy unmanaged cross traffic from r35:eth5.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0052",
+        "obs-0041",
+        "obs-0016",
+        "obs-0018",
+        "obs-0051",
+        "obs-0027",
+        "obs-0039",
+        "obs-0047",
+        "obs-0049",
+        "obs-0053",
+        "obs-0036",
+        "obs-0038",
+        "obs-0048",
+        "obs-0050",
+        "obs-0042",
+        "obs-0054",
+        "obs-0043",
+        "obs-0044",
+        "obs-0046",
+        "obs-0006",
+        "obs-0007",
+        "obs-0022",
+        "obs-0028"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r35:eth2, the r35\u2192r05 link, as the bottleneck. It attributes the problem to congestion from competing cross traffic that enters r35 on eth5 and fills the queue. That matches both the link and the mechanism in the reference. The answer also notes that ping latency swings between 10 ms and 122 ms, which fits intermittent bursts."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r35:eth2. It names r35:eth5 only as where the competing traffic enters, not as a separate fault. It explicitly rules out the endpoints and the other routers.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2054,
+      "cached_input_tokens": 1786,
+      "output_tokens": 424,
+      "total_input_tokens": 3842,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0191152
+    }
+  }
+}

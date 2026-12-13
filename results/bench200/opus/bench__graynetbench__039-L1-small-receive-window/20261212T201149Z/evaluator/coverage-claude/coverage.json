@@ -1,0 +1,72 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "user-server's TCP receive buffer limit is set too small, so its advertised window caps throughput; the network itself is healthy. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "user-server",
+      "mechanism": "endpoint_overload",
+      "explanation": "Throughput is degraded: three repeated standard-workload samples gave ~8.1\u20138.4 Mbps (obs-0002, obs-0005, obs-0027, obs-0031) versus a healthy reference of ~38 Mbps (obs-0001) \u2014 far outside the 20% tolerance and very consistent, so not normal variation. The network path is not the bottleneck: forward path r18:eth1\u2192r05:eth2\u2192r03:eth6\u2192r07:eth5\u2192r22 and return reverse (obs-0003/0004/0006-0009). Loaded TCP RTT is ~10.7\u201311.4 ms, essentially equal to idle ping RTT (10.1 ms, obs-0030), whereas healthy loaded RTT is 46\u2013100 ms because the flow normally fills the r03:eth6 queue. During a probe, qdisc overlimits/drops on r18:eth1 and r03:eth6 did not change (obs-0010/0012 vs obs-0028/0029); per-hop packet/byte counters match hop to hop with no interface drops/errors (obs-0017-0020, obs-0034-0039, obs-0042/0043), so there is no loss, queueing, delay, or reroute. Capturing the live flow on user-client with ss (obs-0045) shows the sender is rwnd_limited 99% of the time with snd_wnd only 12288 bytes (cwnd 23, notsent 105 KB queued, retrans 0/1). A 12 KB window at ~10 ms RTT caps throughput at ~9.8 Mbps, exactly matching the observed ~8 Mbps. Thus the receiving endpoint user-server is advertising a tiny TCP receive window (receiver not opening/draining its buffer \u2014 e.g. constrained receive buffer on the 0.1-core-allocated host), limiting the flow; CPU samples did not show throttling at the moments sampled (obs-0016, obs-0032, obs-0046), so the precise host-side cause is a receive-window limitation at the server rather than CPU throttling observed directly. Client-side is not the limit (it has data queued and is waiting on the peer's window).",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0027",
+        "obs-0031",
+        "obs-0030",
+        "obs-0010",
+        "obs-0012",
+        "obs-0028",
+        "obs-0029",
+        "obs-0034",
+        "obs-0035",
+        "obs-0036",
+        "obs-0037",
+        "obs-0042",
+        "obs-0043",
+        "obs-0045",
+        "obs-0046"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names user-server as the cause. It says the server advertises a tiny TCP receive window (snd_wnd 12288 bytes, rwnd_limited 99% of the time) and suggests a constrained receive buffer. It also says the network path is healthy. Both the location and the mechanism match the reference, even though the mechanism label is 'endpoint_overload'."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only user-server. It explicitly clears the network links, the router queues and the client side.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1704,
+      "cached_input_tokens": 1786,
+      "output_tokens": 368,
+      "total_input_tokens": 3492,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0162452
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly finds the service degraded. Two probes measured about 9.3 and 9.4 Mbps against a healthy reference of about 38 Mbps, far below the 20% tolerance. It also compares idle RTT with idle RTT and loaded RTT with loaded RTT.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0057",
+          "obs-0026"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The structured label is r11:eth3, but the explanation names the r11:eth1\u2013r05:eth2 link being down as the root cause. It places r11:eth3, the backup detour link via r28, as the resulting bottleneck. This matches the reference component and its alias, and it does not blame unrelated hops such as r21:eth1.",
+        "evidence": [
+          "obs-0028",
+          "obs-0030",
+          "obs-0008",
+          "obs-0010",
+          "obs-0043",
+          "obs-0058"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer describes the link failure, BGP failing over to a longer path through r11, r28 and r05, and the backup link r11:eth3 becoming the throughput bottleneck. This is the same as the reference: routing failover onto a lower-capacity backup link, with congestion as an accepted alias. The answer makes no unsupported claims about timing.",
+        "evidence": [
+          "obs-0028",
+          "obs-0027",
+          "obs-0043",
+          "obs-0058"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each material claim. r11:eth1 is operstate DOWN and r05:eth2 shows NO-CARRIER. The route lookups and the r06 BGP AS path show the detour through r11:eth3 and r28. The r11:eth3 qdisc shows a 133 KB backlog, and its drops rose from 97 to 106 between the two reads. The r21:eth1 counters stayed flat, which rules out that queue as the cause. Some side claims cite observations that are not in the dossier (obs-0045 to obs-0056, and the path error counters), but those claims are not material to the diagnosis.",
+        "evidence": [
+          "obs-0028",
+          "obs-0030",
+          "obs-0008",
+          "obs-0010",
+          "obs-0012",
+          "obs-0027",
+          "obs-0043",
+          "obs-0058",
+          "obs-0049",
+          "obs-0059"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

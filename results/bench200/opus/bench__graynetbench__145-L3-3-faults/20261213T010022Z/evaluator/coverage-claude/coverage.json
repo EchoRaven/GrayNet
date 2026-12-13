@@ -1,0 +1,100 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r03:eth1 toward r01; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r05:eth4 toward r09 overflows on bursts and drops packets."
+      },
+      {
+        "index": 3,
+        "fault": "A large added delay on r05:eth1 toward r01, which carries only the return path, so acknowledgments come back late."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r05",
+      "mechanism": "multiple",
+      "explanation": "Throughput is severely degraded: 0.25 and 0.50 Mbps (obs-0002, obs-0030), compared with a healthy reference of about 38 Mbps under the same workload (obs-0001). Loaded TCP RTT is about 215 ms, compared with a reference of about 50\u2013100 ms. Idle client-to-server ping is 215 ms, compared with a normal 10 ms (obs-0009). Endpoint CPU is nearly idle with no throttling (obs-0005, obs-0006), so endpoint overload is not the cause.\n\nPath tracing: forward traffic goes user-client\u2192r07\u2192r03\u2192r01\u2192r05\u2192r09\u2192user-server (obs-0003, obs-0007, obs-0010). Return traffic goes r09\u2192r05\u2192r01\u2192r03\u2192r07 (obs-0004, obs-0008, obs-0011). Routing is shortest-path and normal.\n\nI found two faults, both on r05:\n\n(1) Added delay on the r01\u2013r05 link, return direction, at r05:eth1. A ping from r01 to 10.200.12.2 takes about 200 ms (obs-0015). Every other backbone hop on and around the path takes about 0.06 ms (obs-0012, obs-0014, obs-0024\u20130027). r05:eth1's queue holds a backlog of 3\u20138 small packets even when the link is idle, with zero overlimits (obs-0019, obs-0032). That means packets are being held back on purpose, not queued because the link is full. The r01:eth4 side shows no backlog and no new drops (obs-0018, obs-0033); its counters still match the reference (85 drops). The 200 ms explains why RTT went from about 10/50\u2013100 ms to about 215 ms, and why TCP can't open its window to full speed.\n\n(2) Packet loss on the r05\u2192r09 link at r05:eth4, which carries the forward data. Drops rose from 409 of 3521 sent packets to 585 of 4835 across a probe (obs-0022, obs-0031), about 13% loss on the new traffic. Overlimits stay at 0 and the backlog stays at 0, so this is random loss, not queue overflow from congestion. The r05/r09 interface counters show no errors (obs-0028, obs-0029). This link also shows about 5 ms of RTT (obs-0013), so that is where the remaining extra delay sits.\n\nThe 10 ms on the client access link (obs-0017, obs-0034) matches the normal 10 ms idle baseline, so I treated it as expected.\n\nSteady loss of about 13% combined with a roughly 200 ms RTT explains the collapse to under 1 Mbps.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0030",
+        "obs-0009",
+        "obs-0005",
+        "obs-0006",
+        "obs-0003",
+        "obs-0004",
+        "obs-0007",
+        "obs-0008",
+        "obs-0010",
+        "obs-0011",
+        "obs-0015",
+        "obs-0012",
+        "obs-0014",
+        "obs-0024",
+        "obs-0027",
+        "obs-0019",
+        "obs-0032",
+        "obs-0018",
+        "obs-0033",
+        "obs-0022",
+        "obs-0031",
+        "obs-0013",
+        "obs-0028",
+        "obs-0029",
+        "obs-0017",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": false,
+        "reason": "The answer never mentions r03:eth1, the r03\u2013r01 link, or packet duplication. It names r05 as the only faulty component."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "The answer points at the right interface (packet loss at r05:eth4 toward r09), but it explicitly rules out the reference mechanism. It calls the drops 'random loss, not queue overflow from congestion', citing zero backlog and zero overlimits. The reference cause is a short queue overflowing on bursts, so the mechanism does not match. This one is borderline because the location and the symptom (loss) both match."
+      },
+      {
+        "index": 3,
+        "found": true,
+        "reason": "The answer names an added delay of about 200 ms on the r01\u2013r05 link in the return direction at r05:eth1, and says it delays the returning traffic. This matches the reference."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r05:eth1 (delay) and r05:eth4 (loss), and both are reference fault locations. It calls the 10 ms on the client access link expected, and it does not blame any other component.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2026,
+      "cached_input_tokens": 1786,
+      "output_tokens": 952,
+      "total_input_tokens": 3814,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0295352
+    }
+  }
+}

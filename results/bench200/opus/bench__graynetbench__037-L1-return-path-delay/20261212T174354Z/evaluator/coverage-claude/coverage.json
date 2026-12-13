@@ -1,0 +1,72 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r14:eth1, which carries only the return path. Data reaches the server promptly but TCP acknowledgments come back late, so round-trip time rises and throughput falls while the forward path looks clean. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r14:eth1",
+      "mechanism": "delay",
+      "explanation": "Throughput is about 19 Mbps against a healthy reference of about 38 Mbps (obs-0001, obs-0002, obs-0003). That is roughly a 50% drop, well past the 20% limit. Loaded TCP RTT is 330-354 ms against a reference of 45-114 ms, and idle client-to-server ping is 260 ms instead of about 10 ms (obs-0023). The forward path is r11-r21-r17-r23-r34-r09-r27-r10-r28-r15-r13-r16-r01-r14 (obs-0004, obs-0007-0020), and the return path goes r14 to r01 over the same link (obs-0021). Pings from the client to every hop up to r01 take about 10 ms (obs-0024-0027), but both of r14's addresses take 260 ms or more (obs-0028, obs-0029). A direct ping from r01 across to r14 takes a steady 250 ms (obs-0035). r01's link to r16 answers in 0.06 ms (obs-0040) and r14 reaches the server in 0.07 ms (obs-0030), so the extra delay is on the r01-r14 link alone. Neither end shows errors or drops, and no queue is building up (obs-0033, obs-0034, obs-0036, obs-0037). The ~250 ms is steady, which points to a fixed delay on the link rather than congestion or loss. r14:eth1, which sends toward r01 (ACK/return direction), is the only interface on this link whose queue counters show traffic (obs-0034); r01:eth2 shows none (obs-0033). One-way delay cannot be measured, so the direction is inferred, and r01:eth2 should also be checked. The extra RTT limits a single TCP flow to about half its normal throughput. Endpoint CPU is idle and not throttled (obs-0005, obs-0006). Drops on the r27:eth2 queue are normal: the healthy reference shows queueing and drops there too (obs-0001, obs-0022, obs-0039), and pings through r27 are normal.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0023",
+        "obs-0019",
+        "obs-0021",
+        "obs-0027",
+        "obs-0028",
+        "obs-0029",
+        "obs-0030",
+        "obs-0035",
+        "obs-0040",
+        "obs-0033",
+        "obs-0034",
+        "obs-0036",
+        "obs-0037",
+        "obs-0005",
+        "obs-0006"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r14:eth1 as the faulty component and gives 'delay' as the mechanism. It describes a steady added delay of about 250 ms on the r14-r01 link in the ACK/return direction, which raises RTT and cuts throughput. This matches the reference fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer says r01:eth2 'should also be checked' only as a caveat about which direction the delay is in. It does not blame r01:eth2, and it explicitly calls the drops on r27:eth2 normal. No other component is blamed as a cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1703,
+      "cached_input_tokens": 1786,
+      "output_tokens": 390,
+      "total_input_tokens": 3491,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0166802
+    }
+  }
+}

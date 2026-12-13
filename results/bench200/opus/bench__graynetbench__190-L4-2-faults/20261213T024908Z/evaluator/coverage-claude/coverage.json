@@ -1,0 +1,83 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "r04:eth4 toward r08 is down; routing fails over to a longer path across a lower-capacity backup link."
+      },
+      {
+        "index": 2,
+        "fault": "Packet loss on r14:eth1 toward r10; drops rise without a queue backlog. Decoys that must not be blamed: An unmanaged traffic network sends light steady traffic over r18:eth1, which stays below that link's capacity."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r14:eth1",
+      "mechanism": "multiple",
+      "explanation": "Throughput is clearly below the service level. Three probes measured 9.41, 8.35 and 9.15 Mbps (obs-0002, obs-0005, obs-0021). The healthy reference is about 38 Mbps (obs-0001), so this is roughly 75% lower, far outside the 20% tolerance. Loaded TCP RTT was only 12.5\u201314.4 ms, compared with 42\u2013100 ms loaded RTT in the reference. Idle ping is normal at 10.1 ms (obs-0026). So the flow is not filling a queue. It is being held back by packet loss. Two faults were found.\n\n(1) Main cause, random packet loss at r14:eth1 (r14 toward r10): r18 sends the forward traffic to r14 (obs-0003), and r14 sends it out eth1 to r10 (obs-0006). The egress queue on r14:eth1 shows drops with zero overlimits and no backlog (obs-0018: 383 drops out of 35,891 packets). That means packets are being discarded randomly, not because the queue is full. Across one probe the drops rose from 383 to 454 out of 7,162 packets sent (obs-0018 \u2192 obs-0022), about 1% loss. The interface shows no errors (obs-0024). About 1% loss at ~13 ms RTT limits a single TCP flow to about 10 Mbps, which matches the measured ~9 Mbps.\n\n(2) Second fault, r04\u2013r08 link down, causing a reroute: r04:eth4 is administratively down (no UP flag, operstate DOWN, obs-0012). Its peer r08:eth1 reports NO-CARRIER/LOWERLAYERDOWN (obs-0013), and the r04\u2013r08 BGP session is Active with no prefixes (obs-0014). Because of this, the only path through r02 to 10.2.0.0/24 is longer (65002 65004 65007 65008). r10 now forwards via r05 (obs-0008, obs-0010) instead of the reference path through r10:eth1 toward r02 (obs-0001). The forward path is now r18\u2192r14\u2192r10\u2192r05\u2192r07\u2192r08. The return path also goes r08\u2192r07\u2192r05\u2192r10 (obs-0004, obs-0007, obs-0009). The detour links are shaped: r10:eth2, r05:eth3 and r07:eth3 show overlimits, and r10:eth2 had a backlog (obs-0015, obs-0016, obs-0017, obs-0023). This path is not the intended one, but its queues show no drops. The loss at r14:eth1 is what mainly limits throughput.\n\nAll BGP sessions at r10 are up (obs-0011) and ping works, so basic connectivity is fine even though performance is not.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0021",
+        "obs-0026",
+        "obs-0003",
+        "obs-0006",
+        "obs-0018",
+        "obs-0022",
+        "obs-0024",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0008",
+        "obs-0010",
+        "obs-0004",
+        "obs-0007",
+        "obs-0009",
+        "obs-0015",
+        "obs-0023"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer identifies r04:eth4 down (peer r08:eth1 NO-CARRIER) causing a reroute onto a longer path over shaped detour links, which matches the link-down failover fault."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer names r14:eth1 toward r10 with random loss: drops with no backlog or overlimits, not caused by a full queue. This matches the injected loss fault."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The decoy r18:eth1 is only mentioned as part of the forwarding path. The shaped detour links are described as a consequence of fault 1, with no drops, and are not blamed as separate causes.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1998,
+      "cached_input_tokens": 1786,
+      "output_tokens": 770,
+      "total_input_tokens": 3786,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0257552
+    }
+  }
+}

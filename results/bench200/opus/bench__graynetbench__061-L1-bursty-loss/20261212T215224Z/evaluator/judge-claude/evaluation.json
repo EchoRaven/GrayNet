@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer reports the service as degraded. Four probes measured 2.6\u201310.7 Mbps against a healthy reference of about 38 Mbps, well outside the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0008",
+          "obs-0025"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r11:eth1, the r11\u2013r03 link, which matches the reference. Routing shows the forward path goes r35\u2192r11\u2192r03\u2192r01. The drop counter on r11:eth1 grows. Neither the upstream r35:eth1 nor the usual bottleneck r01:eth5 shows new drops, so those components are cleared.",
+        "evidence": [
+          "obs-0006",
+          "obs-0011",
+          "obs-0015",
+          "obs-0021",
+          "obs-0013",
+          "obs-0018",
+          "obs-0026",
+          "obs-0022",
+          "obs-0027"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies packet loss as the cause and rules out congestion. Drops increase while overlimits stay at 0 and the backlog stays empty, and loaded TCP RTT stays near the idle value. It calls the loss \"random\" while the reference says bursty. The observations cannot distinguish the two, and the core mechanism, loss on the link cutting TCP throughput, matches the reference.",
+        "evidence": [
+          "obs-0018",
+          "obs-0026",
+          "obs-0002",
+          "obs-0025",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support the material claims. The tc drop delta of 287 over about 8.1k sent packets (around 3.5%) comes with 0 overlimits and an empty backlog. Interface counters show r11:eth8 received 97,472 packets but r11:eth1 sent 96,488, and r03:eth5 received about the same smaller number. Loaded RTT of about 10.6 ms versus a 46\u2013101 ms loaded reference rules out congestion. The r01:eth5 drop count stays at 43, and r35 has no drops. Some cited IDs (such as obs-0007, obs-0012 and obs-0016 for the return path) are not in the dossier, but the core claims rest on observations that are present.",
+        "evidence": [
+          "obs-0017",
+          "obs-0019",
+          "obs-0014",
+          "obs-0018",
+          "obs-0026",
+          "obs-0022",
+          "obs-0027",
+          "obs-0013"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

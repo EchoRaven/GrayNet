@@ -1,0 +1,101 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet duplication on r04:eth1 toward r03; copies consume capacity on the downstream shaped link."
+      },
+      {
+        "index": 2,
+        "fault": "Highly variable delay (jitter) on r02:eth1 toward r01, which reorders segments."
+      },
+      {
+        "index": 3,
+        "fault": "A very short queue on r01:eth2 toward r11 overflows on bursts and drops packets."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r02:eth1",
+      "mechanism": "multiple",
+      "explanation": "Service is clearly degraded: two standard-workload probes gave 3.1 and 6.8 Mbps versus a healthy reference of ~38 Mbps (obs-0001, obs-0002, obs-0050), far outside the 20% tolerance; idle client->server ping is ~40 ms (with a DUP reply) versus the ~10 ms idle reference (obs-0006). Endpoints are idle/not throttled (obs-0007, obs-0008), so this is not endpoint overload. Routing is as expected: forward path r05->r04->r03->r02->r01->r11 (obs-0004), return r11->r01->r02->r03->r04->r05 (obs-0005). Three separate faults were found on the forward path:\n(1) Delay/jitter on r02:eth1 (r02->r01 link): per-hop pings are ~0.06 ms everywhere except r02<->r01, which shows 9-35 ms of highly variable RTT (obs-0018, obs-0027), compared with a steady ~5 ms on r01<->r11 (obs-0019). The r02:eth1 queue keeps a standing backlog of up to 9 packets even with only a ~3.5 Mbps flow on it, and never drops (obs-0012, obs-0032, obs-0052). That fits a delay/jitter element holding packets, not congestion. The added, variable latency inflates RTT and reorders packets, which hurts TCP.\n(2) Packet loss at r01:eth2 (r01->r11): the drop counter keeps rising (71->93->125->140) while backlog stays 0 and overlimits stay 0 (obs-0013, obs-0033, obs-0043, obs-0051). About 0.3-0.4% of forwarded packets are lost with no queue build-up, which means random loss rather than congestion drops. It cuts TCP's congestion window repeatedly.\n(3) Packet duplication at r04:eth1 (r04->r03): r04 receives ~109.8k data packets from r05 (obs-0045, obs-0046) but sends ~121.5k out eth1 (obs-0047), about 10% more. The extra packets carry on downstream (r02:eth2 rx obs-0048, r01:eth1 rx obs-0049, r11:eth3 tx 180 MB vs r05:eth3 rx 164 MB obs-0041/obs-0044). Pings across the r03-r04 link return DUP replies (obs-0016, obs-0028), and duplicate ACKs that look like losses further confuse TCP.\nThe reference-time shaper at r03:eth1 shows no new drops (still 65, overlimits unchanged; obs-0011, obs-0034), so shared-backbone congestion is ruled out. The combination of delay/jitter (r02:eth1), random loss (r01:eth2) and duplication (r04:eth1) explains the throughput collapse. r02:eth1 is given as the primary component; r01:eth2 and r04:eth1 are also causes.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0050",
+        "obs-0006",
+        "obs-0007",
+        "obs-0008",
+        "obs-0004",
+        "obs-0005",
+        "obs-0018",
+        "obs-0027",
+        "obs-0019",
+        "obs-0012",
+        "obs-0032",
+        "obs-0052",
+        "obs-0013",
+        "obs-0033",
+        "obs-0043",
+        "obs-0051",
+        "obs-0016",
+        "obs-0028",
+        "obs-0045",
+        "obs-0046",
+        "obs-0047",
+        "obs-0048",
+        "obs-0049",
+        "obs-0041",
+        "obs-0044",
+        "obs-0011",
+        "obs-0034"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer names r04:eth1 (r04->r03) with packet duplication, citing excess tx packets and DUP ping replies."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer names r02:eth1 (r02->r01) with highly variable delay/jitter that reorders packets."
+      },
+      {
+        "index": 3,
+        "found": false,
+        "reason": "Answer points at r01:eth2 but calls it random loss and explicitly says it is not congestion or queue drops. That contradicts the reference mechanism, a short queue overflowing on bursts."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "All blamed components (r02:eth1, r01:eth2, r04:eth1) are reference fault locations; r03:eth1 is mentioned only as ruled out.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2139,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1396,
+      "total_input_tokens": 3927,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0389802
+    }
+  }
+}

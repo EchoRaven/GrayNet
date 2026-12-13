@@ -1,0 +1,76 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. It compares repeated throughput probes of 1.21, 0.00 and 0.24 Mbps, with loaded RTT of about 300 ms, against a healthy reference of about 38 Mbps and 44-98 ms loaded RTT. It does not rely on reachability alone.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0069",
+          "obs-0030"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly finds four of the five faulty components: r23:eth2, r35:eth1, r30:eth3 and r12:eth1. It also correctly clears the r33:eth1 access shaper. However, it misses the r03:eth3 fault toward r66, even though the answer's own forward path goes through that hop. The task requires every cause to be reported, so the localization is incomplete.",
+        "evidence": [
+          "obs-0073",
+          "obs-0052",
+          "obs-0041",
+          "obs-0064",
+          "obs-0056"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The mechanisms given for the four causes it found match the reference: cross-traffic congestion at r23:eth2, a large added delay on the ACK path at r35:eth1, ACK loss with no backlog at r30:eth3, and jitter at r12:eth1. The fifth mechanism, jitter that reorders segments at r03:eth3, is missing, so the diagnosis is not complete.",
+        "evidence": [
+          "obs-0075",
+          "obs-0068",
+          "obs-0070",
+          "obs-0065"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited observations support each claimed cause. For r23:eth2, the queue deltas show about 48k drops and a 556 KB backlog, the r23:eth4 cross-traffic counters show heavy inbound traffic, and the qdisc on the flow's path at r12 moved only about 476 packets. For r35:eth1, one-hop pings are a steady 150 ms against about 0.05 ms on other links. For r30:eth3, the qdisc drops packets with no backlog and a one-hop ping lost 1 of 3. For r12:eth1, one-hop pings vary from 8 to 25 ms. Some IDs named in the explanation are not in this dossier (obs-0055 and obs-0004 to obs-0029, used for the routing claims), but these are not essential to the per-component findings.",
+        "evidence": [
+          "obs-0023",
+          "obs-0073",
+          "obs-0075",
+          "obs-0062",
+          "obs-0072",
+          "obs-0052",
+          "obs-0053",
+          "obs-0054",
+          "obs-0041",
+          "obs-0070",
+          "obs-0067",
+          "obs-0064",
+          "obs-0065"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

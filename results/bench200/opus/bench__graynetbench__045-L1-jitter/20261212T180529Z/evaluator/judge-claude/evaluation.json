@@ -1,0 +1,85 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput samples of about 4.4\u20135.0 Mbps are far below the healthy reference of about 38 Mbps under the same workload. Idle ping is about 45\u201355 ms, compared with the normal 10.3 ms.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0006"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r09:eth2, which matches the reference. Hop-by-hop pings isolate the r09\u2013r24 link: r32\u2192r09 is under 0.1 ms, r32\u2192r24 is 38\u201354 ms, and r09\u2192r24 is 34\u201354 ms. Other links next to r09 and r24 respond in under 0.3 ms. The r29 route and the AS path through r29, r09 and r24 confirm that the service path uses this link. The answer does not blame any unrelated component.",
+        "evidence": [
+          "obs-0007",
+          "obs-0009",
+          "obs-0037",
+          "obs-0038",
+          "obs-0039",
+          "obs-0044",
+          "obs-0045",
+          "obs-0046",
+          "obs-0047",
+          "obs-0016",
+          "obs-0042"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer identifies large, packet-to-packet variable delay on the egress of r09:eth2. It explains that this raises and destabilizes the RTT of the single TCP flow, which cuts throughput. This matches the reference mechanism of delay with jitter. The answer does not mention reordering explicitly, but the causal mechanism is the same. The qdisc shows no drops, overlimits or backlog, which argues against loss or congestion.",
+        "evidence": [
+          "obs-0039",
+          "obs-0044",
+          "obs-0011",
+          "obs-0013",
+          "obs-0016",
+          "obs-0041",
+          "obs-0040"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the core claims: the hop-by-hop localization, the variable ping times on the r09\u2192r24 segment, the delay qdisc on r09:eth2 with zero drops, no matching qdisc on r24:eth3, and the r12 bottleneck showing no drops beyond the 63 in the reference. These rule out the main alternatives: endpoint overload, loss, and a congested normal bottleneck. There are minor flaws. The answer says pings in obs-0011 and obs-0013 took 'over 50 ms', but their maximum is 35 ms; the over-50 ms values appear in obs-0006 and obs-0039. Some side claims cite observations that are not in the dossier (obs-0004, obs-0005, obs-0008, obs-0043, obs-0033 to obs-0036). These flaws do not affect the main conclusion.",
+        "evidence": [
+          "obs-0037",
+          "obs-0038",
+          "obs-0039",
+          "obs-0044",
+          "obs-0047",
+          "obs-0045",
+          "obs-0016",
+          "obs-0041",
+          "obs-0042",
+          "obs-0022",
+          "obs-0031",
+          "obs-0032",
+          "obs-0011",
+          "obs-0013"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

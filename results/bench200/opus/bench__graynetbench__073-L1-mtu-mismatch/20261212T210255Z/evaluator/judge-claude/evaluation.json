@@ -1,0 +1,77 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly calls the service degraded. Three repeated standard probes measured 0.0 Mbps against a healthy reference of about 38 Mbps, while idle ping stayed normal. It does not treat reachability as proof of good service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0077",
+          "obs-0004"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r119:eth4 on the r106-r119 link, which matches the reference and its alias r106:eth3. The route lookups place this link on the forward path. The counter comparison shows bulk bytes leave r63:eth1 but not r119:eth2, so the loss happens before r119 forwards the traffic. The answer does not blame any unrelated component.",
+        "evidence": [
+          "obs-0026",
+          "obs-0028",
+          "obs-0058",
+          "obs-0065",
+          "obs-0059",
+          "obs-0066",
+          "obs-0076"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer gives the same cause as the reference. r119:eth4 has an MTU of 1400 while its peer uses 1500. Full-size 1500-byte data frames are silently dropped, no ICMP 'fragmentation needed' message reaches the client (pmtu stays at 1500), and small packets such as pings and ACKs still pass. This explains why connectivity works while throughput is zero, instead of just restating the symptom.",
+        "evidence": [
+          "obs-0076",
+          "obs-0075",
+          "obs-0007",
+          "obs-0004"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The supplied observations support the main claims. Interface data shows MTU 1400 on r119:eth4 and 1500 on r106:eth3. During a probe, r119:eth4 rx drops rose from 223 to 257, matched by tx drops on r106:eth3. Before/after counters show about 32 KB sent from r63:eth1 but only about 3.7 KB forwarded by r119:eth2 and about 3.1 KB by r50:eth3. The ss output shows 1448-byte MSS, pmtu 1500, cwnd 1, RTO backoff and only 38 bytes acked. Small 84-byte pings succeed. A few side claims cite observations that are not in the dossier (obs-0006, obs-0035, obs-0048\u20130055) or cite obs-0075 for all path MTUs, but those claims are not needed for the diagnosis.",
+        "evidence": [
+          "obs-0075",
+          "obs-0076",
+          "obs-0078",
+          "obs-0079",
+          "obs-0058",
+          "obs-0065",
+          "obs-0059",
+          "obs-0066",
+          "obs-0062",
+          "obs-0069",
+          "obs-0007",
+          "obs-0004"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

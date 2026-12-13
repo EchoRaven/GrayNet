@@ -1,0 +1,91 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r02:eth6 toward r09; out-of-order delivery triggers spurious retransmissions."
+      },
+      {
+        "index": 2,
+        "fault": "A very short queue on r11:eth1 toward r01 overflows on bursts and drops packets."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r11:eth1",
+      "mechanism": "multiple",
+      "explanation": "Service is degraded. Three standard-workload probes gave 8.6, 12.0 and 12.0 Mbps (obs-0002, obs-0003, obs-0022). The healthy reference is about 38 Mbps (obs-0001), so throughput is far below the 20% tolerance. Loaded TCP RTT is about 27 ms, compared with about 99 ms in the reference. The low loaded RTT means the flow never fills the queue at the r01:eth1 bottleneck the way it does in healthy runs. Its window is being cut short by loss. Idle ping is 35 ms, compared with a 10 ms reference (obs-0027).\n\nThe path is r29 -> r11 -> r01 -> r02 -> r09 in both directions (obs-0004 to obs-0009). The endpoints are not overloaded (obs-0029, obs-0030).\n\nCause 1 (main throughput limiter): packet loss plus extra delay on r11:eth1, the r11 -> r01 link.\n- Its egress queue keeps dropping packets but shows zero overlimits, so a rate shaper or a full queue is not the reason. The drop counter went from 198 to 289 across a single probe, about 0.9% of roughly 9,900 packets, then rose to 350 (obs-0011, obs-0023, obs-0041).\n- In the same probe, r01:eth1, the link that is normally the bottleneck, recorded no new drops. Its drop counter stayed at the reference value of 104 (obs-0012, obs-0024).\n- The r11\u2013r01 link also has about 5 ms of RTT (obs-0032, obs-0039). Other backbone links measure about 0.06\u20130.09 ms (obs-0031, obs-0033, obs-0043, obs-0044, obs-0045).\n- Random loss like this keeps cutting TCP's sending window, which explains low throughput together with low loaded RTT.\n\nCause 2: extra, variable delay on r02:eth6, the r02 -> r09 link. Pings in both directions come back either at about 20 ms or at about 0.05 ms (obs-0034, obs-0037, obs-0038). The r02:eth6 egress queue was holding packets (22 KB) even though traffic was light (obs-0026). This jitter adds RTT and can reorder packets, which hurts TCP further.\n\nTotals check: about 10 ms on the client edge, which matches the healthy idle RTT (obs-0035), plus 5 ms on r11\u2013r01, plus 20 ms on r02\u2013r09 gives 35 ms. That matches the measured idle end-to-end RTT (obs-0027). Routing is the expected path and is not the cause.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0003",
+        "obs-0022",
+        "obs-0004",
+        "obs-0006",
+        "obs-0008",
+        "obs-0009",
+        "obs-0011",
+        "obs-0023",
+        "obs-0041",
+        "obs-0012",
+        "obs-0024",
+        "obs-0027",
+        "obs-0032",
+        "obs-0039",
+        "obs-0034",
+        "obs-0037",
+        "obs-0038",
+        "obs-0026",
+        "obs-0035",
+        "obs-0031",
+        "obs-0033",
+        "obs-0043",
+        "obs-0044",
+        "obs-0045",
+        "obs-0029",
+        "obs-0030"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "Answer names r02:eth6 (r02->r09) with extra variable delay/jitter that 'can reorder packets, which hurts TCP' \u2014 matching location and a compatible jitter/reordering mechanism."
+      },
+      {
+        "index": 2,
+        "found": true,
+        "reason": "Answer's primary cause is packet loss on r11:eth1 (r11->r01), shown by egress queue drop counter increases. Location matches and loss is compatible, though the answer questionably dismisses full-queue overflow and calls it random loss."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "Only r11:eth1 and r02:eth6 are blamed, both in the reference. r01:eth1 and routing are explicitly described as not the cause.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1990,
+      "cached_input_tokens": 1786,
+      "output_tokens": 1275,
+      "total_input_tokens": 3778,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.035815200000000005
+    }
+  }
+}

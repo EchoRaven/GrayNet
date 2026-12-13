@@ -1,0 +1,31 @@
+{
+  "detected": true,
+  "component": "r19:eth5",
+  "mechanism": "multiple",
+  "explanation": "Service is degraded. Two independent faults are on the forward path. Two probes measured 1.3 Mbps (obs-0002) and 7.8 Mbps (obs-0036). The healthy reference is about 38 Mbps under the same workload (obs-0001), so throughput is far below the 20% tolerance. Idle ping to the server was about 18.8 ms, compared with a normal 10.2 ms (obs-0005, obs-0001).\n\nThe path is the same in both directions (obs-0003, obs-0004, obs-0006 to obs-0022): r133-r111-r55-r27-r13-r03-r01-r04-r09-r19-r39-r79-r129.\n\n(1) Packet loss on r19:eth5, the r19 to r39 link. This is the main cause of the throughput collapse. Its queue had 642 drops with 0 overlimits and no backlog (obs-0032). During one probe it sent about 3,550 packets and dropped 116 more, about 3% (obs-0037). Drops without overlimits or a queue backlog mean packets are discarded at random, not because of congestion. The interface itself shows no errors (obs-0039, obs-0051), and a few idle pings over this hop saw no added delay (obs-0050). For comparison, r01:eth3 behaves like the healthy reference: shaping overlimits and the same 44 drops as the reference window, with no new drops during the probe (obs-0029, obs-0040).\n\n(2) Added delay on r79:eth3, the r79 to r129 link. From the client, ping RTT is about 10.2 ms to r19, r39 and r79, including r79's eth3 address (obs-0042, obs-0043, obs-0045, obs-0046). To r129's address across this link it rises to about 20.7 ms (obs-0044). A direct ping from r79 to r129 over one link took 5.7 to 13.6 ms with jitter (obs-0049), while a one-hop ping between r19 and r39 took about 0.05 ms (obs-0050). r79:eth3 has a non-default queue with traffic counters and no drops (obs-0034, obs-0038), which fits an added delay with jitter on that egress. The extra ~10 ms of idle RTT and the jitter further reduce throughput while the loss is also present.\n\nEndpoint overload is ruled out: CPU use on both hosts is 0 with no throttling (obs-0052, obs-0053). Routing is as expected on both forward and return paths.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0036",
+    "obs-0005",
+    "obs-0032",
+    "obs-0037",
+    "obs-0039",
+    "obs-0029",
+    "obs-0040",
+    "obs-0042",
+    "obs-0043",
+    "obs-0044",
+    "obs-0045",
+    "obs-0046",
+    "obs-0049",
+    "obs-0050",
+    "obs-0034",
+    "obs-0038",
+    "obs-0052",
+    "obs-0053",
+    "obs-0003",
+    "obs-0016",
+    "obs-0014"
+  ]
+}

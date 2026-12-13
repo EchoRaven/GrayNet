@@ -1,0 +1,33 @@
+{
+  "detected": true,
+  "component": "r111:eth1",
+  "mechanism": "multiple",
+  "explanation": "Service is degraded. Three standard-workload probes measured 6.79, 0.78 and 2.09 Mbps (obs-0002, obs-0003, obs-0067), against a healthy reference of about 38.0 Mbps with very little variation (obs-0001). That is far outside the 20% tolerance. Loaded TCP RTT stayed low at about 16 ms, compared with 55-110 ms in the reference. So the flow never fills a queue: it is held back by packet loss, not congestion. Idle ping RTT rose from 10.2 ms to 15.3 ms (obs-0006).\n\nForward path, traced with ip route get: r169 -> r111 -> r55 -> r27 -> r13 -> r03 -> r01 -> r04 -> r09 -> r19 -> r39 -> r79 -> r141 (obs-0004, 0007, 0009, 0011, 0013, 0015, 0017, 0019, 0021). The return path uses the same routers in reverse (obs-0005, 0008, 0010, 0012, 0014, 0016, 0018, 0020, 0022), so there is no routing anomaly.\n\nProblems found, all on the client-to-server direction:\n(1) Primary cause: random packet loss at r111:eth1, the egress toward r55. Its egress queue drops packets with overlimits=0 and backlog=0, so the drops are not caused by a full queue. Drops went 670 -> 740 -> 856 while sent packets went 14170 -> 15698 -> 17858, which is about 5% loss (obs-0025, obs-0053, obs-0068). The queue's counters are far lower than the interface's own transmit counter (about 23 MB vs 131 MB, obs-0039), which suggests this queue was added recently.\n(2) A second loss point at r55:eth1, the egress toward r27. It shows the same pattern: drops went 228 -> 253 -> 284 against 13913 -> 17519 packets, about 1.5% loss, again with no overlimits or backlog (obs-0026, obs-0052, obs-0069).\n(3) Extra delay on the same r55:eth1 link toward r27. That hop's RTT is about 5.1 ms (obs-0038), while every other backbone hop is about 0.06 ms (obs-0036, 0037, 0041-0049). The client edge accounts for the normal 10 ms (obs-0050). This explains the extra 5 ms in end-to-end idle RTT.\n\nRuled out:\n- Normal queueing at r01:eth3: it still shows the same 63 drops as the healthy reference (obs-0023).\n- r169:eth1: overlimits but 0 drops (obs-0024).\n- The other forward-path egress interfaces and every return-path egress interface: 0 drops (obs-0027-0035, 0054-0066).\n- The server-side edge: about 0.07 ms (obs-0051).\n- Endpoint CPU: both hosts idle with no throttling (obs-0070, obs-0071).\n\nConclusion: two separate loss points (about 5% at r111:eth1 and about 1.5% at r55:eth1) plus about 5 ms of added delay at r55:eth1 combine to cap the TCP throughput.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0067",
+    "obs-0006",
+    "obs-0007",
+    "obs-0009",
+    "obs-0025",
+    "obs-0053",
+    "obs-0068",
+    "obs-0039",
+    "obs-0026",
+    "obs-0052",
+    "obs-0069",
+    "obs-0038",
+    "obs-0036",
+    "obs-0037",
+    "obs-0041",
+    "obs-0050",
+    "obs-0051",
+    "obs-0023",
+    "obs-0024",
+    "obs-0057",
+    "obs-0070",
+    "obs-0071"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "detected": true,
+  "component": "r01:eth3",
+  "mechanism": "congestion",
+  "explanation": "Service throughput is consistently degraded: three standard-workload probes gave 15.1, 15.1 and 15.1 Mbps (obs-0002, obs-0003, obs-0039) vs a healthy reference of ~38 Mbps (obs-0001), far outside the 20% tolerance. Loaded TCP RTT (~111 ms) is within the reference's loaded range, and idle ping is normal at 10.2 ms with no loss (obs-0038), so this is not a delay or loss fault on the path. Routing is normal and symmetric (forward r177-r111-r55-r27-r13-r03-r01-r04-r09-r19-r39-r79-r144, return the reverse; obs-0004..obs-0021), and it traverses r01:eth3, the same queue the healthy reference measured. Of all forward egress queues, only r01:eth3 shows sustained queueing activity and drops (obs-0028, obs-0041, obs-0042/0045: drops 371->411->446, overlimits rising by ~34k). Between probes, with no service traffic running, r01:eth3 still transmitted ~6 MB in ~1.9 s (~25 Mbps) (obs-0042 vs obs-0045), exactly matching unmanaged traffic entering r01:eth6 (obs-0043 vs obs-0046) and exiting r04:eth7 (obs-0044 vs obs-0047). This ~25 Mbps of unmanaged cross traffic competes for the r01->r04 bottleneck link (r01:eth3), leaving the service flow only ~15 Mbps of the ~40 Mbps capacity. r177:eth1 has a shaper with a few overlimits but no drops, and its overlimits barely grew during a probe (obs-0022 vs obs-0040), so it is not the binding limit. Return-path queues are clean (obs-0048..obs-0051), and the endpoints show no CPU throttling (obs-0052, obs-0053). Conclusion: congestion on the r01:eth3 -> r04:eth1 link caused by unmanaged cross traffic from r01:eth6 to r04:eth7.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0003",
+    "obs-0039",
+    "obs-0038",
+    "obs-0016",
+    "obs-0028",
+    "obs-0041",
+    "obs-0042",
+    "obs-0045",
+    "obs-0043",
+    "obs-0046",
+    "obs-0044",
+    "obs-0047",
+    "obs-0022",
+    "obs-0040",
+    "obs-0048",
+    "obs-0050",
+    "obs-0052"
+  ]
+}

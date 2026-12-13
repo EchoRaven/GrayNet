@@ -1,0 +1,67 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Repeated probes at about 22.6\u201322.8 Mbps, against a healthy reference of about 38 Mbps, are well outside the 20% tolerance. The answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0004",
+          "obs-0069",
+          "obs-0085"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer blames r10:eth1. The reference fault is on r34:eth2 (r22:eth2 is an accepted alias). The answer considers r34:eth2 but explicitly rejects it as having no good evidence of a fault, so it names the wrong component.",
+        "evidence": [
+          "obs-0011",
+          "obs-0071",
+          "obs-0086"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The 'congestion' label matches the reference, but the explanation says a rate limiter on r10:eth1 holds the flow to about 22 Mbps by pacing packets. That causal story is attached to the wrong queue. The answer itself admits it found nothing that explains why r10:eth1 would be limited. A matching label with a wrong causal story is not correct.",
+        "evidence": [
+          "obs-0011",
+          "obs-0071",
+          "obs-0086",
+          "obs-0029"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The case for r10:eth1 rests on a rising overlimits counter, with 0 drops and 0 backlog when sampled. There is no healthy baseline for that interface, so overlimit growth alone does not show it is the bottleneck. The frozen r27:eth1 counters only show the bottleneck moved somewhere upstream, not that it is r10:eth1. The dismissal of r34:eth2 relies on observations obs-0070, obs-0077, obs-0080, obs-0081 and obs-0084, which are not in the dossier.",
+        "evidence": [
+          "obs-0011",
+          "obs-0071",
+          "obs-0086",
+          "obs-0029",
+          "obs-0072",
+          "obs-0087"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,73 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated probes are far below the healthy reference of about 38 Mbps, so the answer correctly reports degraded service rather than healthy service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0006",
+          "obs-0041",
+          "obs-0055"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "The answer correctly identifies r41:eth1 toward r40, but this is two-fault incident and the answer misses the second fault at r04:eth1 toward r03. It also explicitly says no second cause is supported, so the localization is incomplete.",
+        "evidence": [
+          "obs-0004",
+          "obs-0007",
+          "obs-0008",
+          "obs-0009",
+          "obs-0038",
+          "obs-0042",
+          "obs-0056"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "Packet loss on r41:eth1 is correctly identified as a cause that is not queue-related. However, the answer misses the packet duplication on r04:eth1, which wastes capacity on the downstream shaped link. It explicitly rules out any second cause, so the diagnosis is incomplete and contains a false claim.",
+        "evidence": [
+          "obs-0038",
+          "obs-0042",
+          "obs-0056",
+          "obs-0039",
+          "obs-0043",
+          "obs-0057"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "The r41:eth1 drop deltas, with zero overlimits and zero backlog, support the loss claim. However, the answer's own cited counters contradict its claim that there is no second cause. During windows that overlap, r03:eth1 sent more packets than r41:eth1 forwarded: about 2574 versus 1986, and about 5434 versus 4177. This excess points to duplication between r41 and r03. Some other claims cite observations that are not in the dossier (obs-0002, obs-0034/0035, obs-0047\u20130054), so those claims are unsupported.",
+        "evidence": [
+          "obs-0038",
+          "obs-0042",
+          "obs-0056",
+          "obs-0039",
+          "obs-0043",
+          "obs-0057"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

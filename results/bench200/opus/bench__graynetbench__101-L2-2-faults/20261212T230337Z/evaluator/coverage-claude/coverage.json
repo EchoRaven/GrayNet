@@ -1,0 +1,90 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "A large added delay on r01:eth4 toward r05, which carries only the return path, so acknowledgments come back late."
+      },
+      {
+        "index": 2,
+        "fault": "Packet reordering on r05:eth1 toward r01; out-of-order delivery triggers spurious retransmissions."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r01:eth4",
+      "mechanism": "delay",
+      "explanation": "Throughput is far below the healthy reference: 2.25, 1.98 and 6.01 Mbps versus 37.9-38.1 Mbps (obs-0002, obs-0005, obs-0027 vs obs-0001). Loaded TCP RTT is about 175 ms versus 43-102 ms in the reference. Idle ping from client to server takes 160-180 ms with no loss (obs-0008), where about 10 ms is normal. Both directions use r12-r05-r01-r07-r15 (obs-0003, 0004, 0006, 0007, 0011, 0012). Pinging each link: r12-r05, r01-r07, r07-r15 and r01-r02 are all under 0.1 ms (obs-0013, 0015, 0016, 0024), while r05->r01 is 150-170 ms (obs-0014) and r01->r05 is about 170 ms (obs-0022). So almost all of the path RTT is added on the r01-r05 link. r01:eth4, which sends return ACK traffic toward r05, keeps a standing backlog of small packets (18 packets / 1568 bytes, later 1 packet) with no drops (obs-0018, obs-0023). That pattern points to packets being held for a fixed time, not a capacity shortage. r05:eth1 carries the much larger data stream but has an empty queue and no drops (obs-0017), and neither side shows interface errors (obs-0020, obs-0021). The large RTT shrinks the throughput a window-limited single TCP flow can reach and slows its recovery from loss. Endpoints are not overloaded (obs-0009, obs-0010). Drops at r01:eth6 (obs-0019, obs-0028) match the normal queueing and drops the healthy reference shows at that interface, and the cross-traffic link r01:eth8 was nearly idle (obs-0032), so I don't count them as a separate fault. The queue configuration itself was not visible.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0005",
+        "obs-0027",
+        "obs-0008",
+        "obs-0003",
+        "obs-0004",
+        "obs-0006",
+        "obs-0007",
+        "obs-0011",
+        "obs-0012",
+        "obs-0013",
+        "obs-0014",
+        "obs-0015",
+        "obs-0016",
+        "obs-0022",
+        "obs-0024",
+        "obs-0017",
+        "obs-0018",
+        "obs-0023",
+        "obs-0020",
+        "obs-0021",
+        "obs-0009",
+        "obs-0010",
+        "obs-0019",
+        "obs-0028",
+        "obs-0032"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r01:eth4 as the component and gives delay as the mechanism. It says packets toward r05 carrying the return ACKs are held for a fixed time."
+      },
+      {
+        "index": 2,
+        "found": false,
+        "reason": "r05:eth1 appears only as healthy (empty queue, no drops). Reordering or out-of-order delivery is never named as a cause."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r01:eth4. It explicitly says the r01:eth6 drops are normal and not a separate fault.",
+    "found_all": false
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1735,
+      "cached_input_tokens": 1786,
+      "output_tokens": 397,
+      "total_input_tokens": 3523,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0169802
+    }
+  }
+}

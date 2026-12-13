@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports degraded service. Two throughput samples (2.87 and 4.97 Mbps) are far below the healthy reference of about 38 Mbps and well outside the 20% tolerance, even though ping works.",
+        "evidence": [
+          "obs-0001",
+          "obs-0003",
+          "obs-0058",
+          "obs-0007"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "It names r13:eth3, toward r28:eth3, which matches the reference component. The route lookups put r13:eth3 on the forward path, and its qdisc is the only cited queue with rising drops. It does not blame any unrelated component.",
+        "evidence": [
+          "obs-0014",
+          "obs-0017",
+          "obs-0021",
+          "obs-0023",
+          "obs-0036",
+          "obs-0056"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "It identifies packet loss at the r13:eth3 egress. Drops rise while backlog and overlimits stay at 0, so this is not congestion or rate limiting. Low loaded RTT plus loss-limited TCP throughput explains the symptom. The word 'random' doesn't contradict the reference's bursty loss: bursty loss is still loss, and the answer makes no specific time-pattern claim to check.",
+        "evidence": [
+          "obs-0023",
+          "obs-0036",
+          "obs-0056",
+          "obs-0003",
+          "obs-0058",
+          "obs-0001"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Three readings of the r13:eth3 drop counter rise from 807 to 1101 to 1363, which is about 4.5\u20136% of packets, with zero backlog. The r07:eth1 drop count stays at its baseline of 107. Transmit packets on r13:eth3 match receive packets on r28:eth3, so the wire is not losing packets. Both endpoint CPUs are near zero. Together these support the cause and rule out congestion, a bad wire and host overload. Weaknesses: several cited path and 'checked queue' observations are not in the dossier. Also, r22:eth3 shows 0 packets sent (obs-0063), which weakens the claimed downstream path. Neither point affects the central claim.",
+        "evidence": [
+          "obs-0018",
+          "obs-0022",
+          "obs-0023",
+          "obs-0036",
+          "obs-0056",
+          "obs-0027",
+          "obs-0059",
+          "obs-0004",
+          "obs-0005",
+          "obs-0063"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,75 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Three repeated standard-workload probes are all about 9\u20139.6 Mbps, against a healthy reference of about 38 Mbps. That drop is far outside the 20% tolerance, so the answer is right to call the service degraded.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0024"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer names r25:eth3, the r20:eth2\u2013r25:eth3 link, as the source of the inflated advertisement. The reference lists r25:eth3 as an accepted alias. The answer treats r20:eth1\u2192r02 as the congested detour, not the root cause, and it does not blame r09:eth2 or the unmanaged edges.",
+        "evidence": [
+          "obs-0037",
+          "obs-0033",
+          "obs-0007"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains the routing cause correctly. Routes r20 receives directly from r25 carry AS 65025 repeated six times. That makes the path through r02 shorter, so r20 picks the detour, which has less capacity and congests (drops and overlimits rise on r20:eth1). This matches the reference's inflated-AS-path routing diagnosis. Saying the prepending comes from r25 rather than r20 is explicitly acceptable under the reference.",
+        "evidence": [
+          "obs-0037",
+          "obs-0033",
+          "obs-0010",
+          "obs-0025",
+          "obs-0049"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "Each main claim has supporting evidence. obs-0037 shows the prepended path and the r02 path chosen by 'AS Path'. obs-0033 shows r20's kernel route out eth1. obs-0007 shows r08's forward path through 65020 65002 65025, and obs-0023 shows the return path goes r25\u2192r20 directly. Drops and overlimits on r20:eth1 rise across the tests (obs-0010, obs-0025, obs-0049). The usual bottleneck, r09:eth2, does not change (obs-0015, obs-0027, obs-0051). The unmanaged edge interfaces are idle (obs-0045, obs-0047), and the hosts show no CPU load or throttling (obs-0029, obs-0030). Together these rule out the plausible alternatives. One small issue: the interpretation of the r20:eth2 qdisc counter is slightly loose, but it does not affect the conclusion.",
+        "evidence": [
+          "obs-0037",
+          "obs-0033",
+          "obs-0007",
+          "obs-0023",
+          "obs-0010",
+          "obs-0025",
+          "obs-0049",
+          "obs-0015",
+          "obs-0027",
+          "obs-0051",
+          "obs-0045",
+          "obs-0047",
+          "obs-0029",
+          "obs-0030"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "Four repeated throughput samples of 12\u201315 Mbps are far below the ~38 Mbps healthy reference, which is well outside the 20% tolerance. The answer correctly reports degraded service.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0003",
+          "obs-0031",
+          "obs-0051"
+        ]
+      },
+      "localization": {
+        "status": "incorrect",
+        "reason": "Four reference locations are identified: r03:eth4, r10:eth6, r03:eth1 and r01:eth5. The return-path fault on r10:eth1 (toward r03) is missed entirely. The answer also asserts an extra 'added delay' fault on the r10\u2194r30 link, which the reference does not include. In a multi-fault case, missing one location and adding an unsupported one make the localization incomplete.",
+        "evidence": [
+          "obs-0025",
+          "obs-0056",
+          "obs-0043"
+        ]
+      },
+      "mechanism": {
+        "status": "incorrect",
+        "reason": "The jitter on r03:eth4 and the ACK-path loss on r03:eth1 and r01:eth5 are described correctly. However, the answer says the r10:eth6 drops are 'random drops, not congestion' because the queue stayed small. The real mechanism is a very short queue that overflows on bursts, so the answer rules out the actual cause. The bit-corruption mechanism is also missing.",
+        "evidence": [
+          "obs-0022",
+          "obs-0032",
+          "obs-0052",
+          "obs-0021",
+          "obs-0036",
+          "obs-0026",
+          "obs-0053",
+          "obs-0027",
+          "obs-0054"
+        ]
+      },
+      "grounding": {
+        "status": "incorrect",
+        "reason": "Some claims are well supported: the qdisc counter deltas support the r03:eth1 and r01:eth5 drops with empty queues, and the pings support jitter on r03\u2013r10. But the central claim that r10:eth6 loss is random rather than queue overflow is not supported. A backlog of 4\u20139 packets alongside drops fits a short queue overflowing. Nothing establishes that the link 'carries only the service traffic.' The 5 ms r10\u2192r30 delay is presented as a fault without a healthy comparison for that hop.",
+        "evidence": [
+          "obs-0022",
+          "obs-0032",
+          "obs-0047",
+          "obs-0043",
+          "obs-0042",
+          "obs-0046",
+          "obs-0033",
+          "obs-0034"
+        ]
+      }
+    },
+    "passed": false,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

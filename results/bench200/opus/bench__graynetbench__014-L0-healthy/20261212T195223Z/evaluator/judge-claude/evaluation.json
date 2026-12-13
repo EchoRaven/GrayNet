@@ -1,0 +1,74 @@
+{
+  "mode": "semantic",
+  "status": "completed",
+  "identity": {
+    "mode": "semantic",
+    "input_contract_version": 2,
+    "rubric_version": "graynet-diagnosis-v2",
+    "rubric_sha256": "303654bfd1690c0f185769a65a1a1f82d6d6ee3e5a467486caf115e581afab3b",
+    "model": {
+      "driver": "claude-code-host",
+      "model": "opus",
+      "reasoning_effort": null,
+      "timeout_seconds": 600,
+      "cli_version": "2.1.326 (Claude Code)"
+    }
+  },
+  "identity_sha256": "44e57ce37473675fc2b25f7594a366557800d216eef254f931ee9e573791abee",
+  "judgment": {
+    "dimensions": {
+      "detection": {
+        "status": "correct",
+        "reason": "The answer correctly reports the service as healthy. It does this by comparing repeated throughput samples with the healthy reference, not by relying on reachability. The three probes measured about 38.0 Mbps, and the reference range is 37.89\u201337.98 Mbps, so they fall well within the 20% tolerance.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0015"
+        ]
+      },
+      "localization": {
+        "status": "correct",
+        "reason": "The answer does not invent a faulty component. It traces the forward path r16\u2192r12\u2192r01\u2192r32\u2192r38 and the first return hop r38\u2192r32, and finds nothing faulty on them. It correctly treats the queueing at r01:eth7 as normal.",
+        "evidence": [
+          "obs-0003",
+          "obs-0004",
+          "obs-0006",
+          "obs-0007",
+          "obs-0008"
+        ]
+      },
+      "mechanism": {
+        "status": "correct",
+        "reason": "The answer explains why the measurements are normal. Throughput matches the reference. Loaded TCP RTT is at or below the reference range. Idle ping (obs-0010) matches the 10.12 ms reference. The elevated ping in obs-0009 is plausibly leftover queueing from a probe that finished about 0.3 s earlier. The r01:eth7 drops are consistent with the reference, which also shows queueing and drops at that interface. Host CPU rules out an endpoint bottleneck.",
+        "evidence": [
+          "obs-0001",
+          "obs-0009",
+          "obs-0010",
+          "obs-0011",
+          "obs-0016",
+          "obs-0017",
+          "obs-0018"
+        ]
+      },
+      "grounding": {
+        "status": "correct",
+        "reason": "The cited numbers match the observations. The drop count at r01:eth7 stayed at 215 before and after the third probe (obs-0011, obs-0016). Queues at r12:eth1, r16:eth1 and r32:eth6 had no backlog or drops. Several throughput samples compared against the same-workload reference support the healthy verdict, and the queue, route and CPU checks rule out the obvious alternative causes.",
+        "evidence": [
+          "obs-0001",
+          "obs-0002",
+          "obs-0005",
+          "obs-0015",
+          "obs-0011",
+          "obs-0012",
+          "obs-0013",
+          "obs-0014",
+          "obs-0016"
+        ]
+      }
+    },
+    "passed": true,
+    "rubric_version": "graynet-diagnosis-v2"
+  },
+  "error": null
+}

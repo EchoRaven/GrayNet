@@ -1,0 +1,30 @@
+{
+  "detected": true,
+  "component": "r07:eth1",
+  "mechanism": "multiple",
+  "explanation": "Service is degraded. Three probes measured 6.4, 1.0 and 2.3 Mbps (obs-0002, obs-0004, obs-0020). The healthy reference under the same workload is about 38 Mbps (obs-0001). That is far below the allowed 20% band.\n\nRouting looks normal. The forward path is r02 -> r01 -> r08 -> r07 -> r06 (obs-0003, obs-0005, obs-0006, obs-0007), which matches the reference path that runs through the r08:eth2 bottleneck. The return path is r06 -> r05 -> r04 -> r03 -> r02 (obs-0008), as expected from the tie-break on lowest router ID. Neither endpoint is overloaded: CPU is near zero and there is no throttling (obs-0014, obs-0015).\n\nThe main cause is random packet loss on the forward path. Loaded TCP RTT is only about 16 ms, compared with about 100 ms in the reference, and the r08:eth2 bottleneck queue shows no new drops or overlimits (obs-0011, obs-0023). So the flow never builds a queue: TCP keeps backing off because packets are being lost.\n\nTwo forward-path egress interfaces have queues whose counters are far below their interface TX totals, which suggests the queues were installed recently. Both drop packets with zero overlimits and zero backlog, which points to random loss rather than a full queue (congestion):\n- **r07:eth1** (link to r06:eth1): during one probe, sent went up by about 2,612 packets and dropped by 159, roughly 5.7% loss (obs-0012 -> obs-0022). Its interface TX count is 84,652 packets (obs-0018).\n- **r02:eth1** (link to r01:eth1): sent went up by about 3,727 packets and dropped by 62, roughly 1.6% loss (obs-0009 -> obs-0021). Its interface TX count is 85,332 packets (obs-0019).\n\nAn idle ping also lost 1 of 3 packets (obs-0030).\n\nA secondary problem, with lower confidence, is extra delay on the return path. Idle ping RTT is now about 15 ms against a 10 ms reference (obs-0030, obs-0001). r04:eth1, on the return/ACK path, has a recently installed queue: 5,182 packets in the queue counters versus 40,503 in the interface counters, with no drops (obs-0027, obs-0031). This fits about 5 ms of added delay. It only adds a little to the throughput loss compared with the packet loss.\n\nThe component field names r07:eth1, the interface with the highest loss. r02:eth1 has the same kind of loss, and r04:eth1 adds delay.",
+  "evidence": [
+    "obs-0001",
+    "obs-0002",
+    "obs-0004",
+    "obs-0020",
+    "obs-0003",
+    "obs-0005",
+    "obs-0006",
+    "obs-0007",
+    "obs-0008",
+    "obs-0009",
+    "obs-0021",
+    "obs-0012",
+    "obs-0022",
+    "obs-0011",
+    "obs-0023",
+    "obs-0018",
+    "obs-0019",
+    "obs-0014",
+    "obs-0015",
+    "obs-0030",
+    "obs-0027",
+    "obs-0031"
+  ]
+}

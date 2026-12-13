@@ -1,0 +1,68 @@
+{
+  "dossier": {
+    "reference_faults": [
+      {
+        "index": 1,
+        "fault": "Packet reordering on r11:eth3: out-of-order delivery triggers spurious retransmissions. Exact rates, values, and schedules are not required."
+      }
+    ],
+    "reference_is_healthy": false,
+    "answer": {
+      "detected": true,
+      "component": "r11:eth3",
+      "mechanism": "delay",
+      "explanation": "Service throughput is badly degraded. Two probes gave 2.33 Mbps and 1.82 Mbps (obs-0002, obs-0046). The healthy reference is about 38 Mbps (obs-0001), so throughput is roughly 5% of normal. The endpoints are not the cause. Client and server CPU are idle and not throttled (obs-0008, obs-0009). Forward path traced hop by hop: r08, r02, r17, r11, r30, r20, r16, r23, r06, r05, r13, r25, r35, r18 (obs-0005, 0010, 0014, 0019, 0020, 0022, 0024, 0027, 0028, 0030, 0032, 0033). Return traffic uses a different path through r03 and r32 (obs-0006, 0011, 0066). Interface error and drop counters are zero on every hop I read. I did not rule out loss that tc does not count. The r16:eth2 queue still shows 87 drops, the same as in the healthy reference (obs-0026 vs obs-0001), so there is no congestion at the usual bottleneck. Loaded TCP RTT is only about 24-26 ms (obs-0002, obs-0046), far below the healthy loaded RTT of about 100 ms. The path is therefore not queue-saturated, and the slowdown comes from something that cripples TCP without building a queue. The r11 to r30 link (r11:eth3 to r30:eth1) adds about 30 ms of extra latency. Pings across it are intermittently 30 ms and otherwise about 0.07 ms. From r11 to r30 the replies were 30.1 ms, then 0.09 ms, then 0.08 ms (obs-0057, obs-0061). From r30 to r11 all three were 30.1 ms (obs-0062). Pings between other adjacent hops stayed at about 0.06-0.1 ms (obs-0055, 0056, 0058, 0059, 0060, 0063, 0064). Pings from r08 and the client to farther hops show the same 30 ms spikes (obs-0049, 0051, 0052, 0053, 0054). The client-to-server ping was 10.3, 40.3, 40.3 ms against a normal idle RTT of about 10 ms. Healthy idle RTT is 10.295 ms (obs-0001). r11:eth3 also carries a traffic-counting qdisc while the other routers I checked on the path have none (obs-0021, obs-0044, obs-0047). Only r08:eth1 and r16:eth2 also have counting qdiscs; r16:eth2 is the known healthy bottleneck queue and r08:eth1 shows overlimits with no drops (obs-0016). A delay that applies to only some packets would reorder TCP segments and cause spurious retransmissions. That would explain the very low throughput at low RTT. This conclusion is an inference from ping latency and qdisc counters; I could not read the qdisc configuration directly, and there is no direct loss evidence. The fault is on the r11:eth3 / r30:eth1 link, and r11:eth3 is the most likely injection point. I found no second independent fault.",
+      "evidence": [
+        "obs-0001",
+        "obs-0002",
+        "obs-0046",
+        "obs-0026",
+        "obs-0019",
+        "obs-0057",
+        "obs-0061",
+        "obs-0062",
+        "obs-0049",
+        "obs-0021",
+        "obs-0044",
+        "obs-0047",
+        "obs-0008",
+        "obs-0009"
+      ]
+    }
+  },
+  "verdict": {
+    "faults": [
+      {
+        "index": 1,
+        "found": true,
+        "reason": "The answer names r11:eth3 (the r11-r30 link) as the faulty component. Its mechanism label is 'delay', but the explanation says some packets are delayed, which reorders TCP segments and causes spurious retransmissions. That matches the reference fault of reordering with spurious retransmissions."
+      }
+    ],
+    "blamed_healthy_component": false,
+    "blamed_reason": "The answer blames only r11:eth3 and the r11-r30 link. It says r16:eth2 and r08:eth1 are not faulty and explicitly reports no second fault.",
+    "found_all": true
+  },
+  "metadata": {
+    "driver": "claude-code-host",
+    "model": "opus",
+    "reasoning_effort": null,
+    "timeout_seconds": 600,
+    "cli_version": "2.1.326 (Claude Code)",
+    "resolved_model": "claude-opus-5-5",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2001,
+      "cached_input_tokens": 1786,
+      "output_tokens": 385,
+      "total_input_tokens": 3789,
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "num_turns": 2,
+      "list_cost_usd": 0.0180702
+    }
+  }
+}
